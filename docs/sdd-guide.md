@@ -52,3 +52,4 @@ Caso intermedio: un bug. Si el bug revela que la spec no cubría un caso, añado
 | M1 | Los errores se concentran en los límites; uso intervalos semiabiertos [inicio, fin). | No definí si los extremos de la ventana estaban incluidos ni probé "demasiado pronto". |
 | M1 | Un escenario BDD también está en lenguaje de negocio; lo ejecutable es su automatización. | Confundí el escenario con el test. |
 | M1 | `CLAUDE.md` se carga solo; la spec hay que indicársela al agente. | Di por hecho que Claude Code leía la spec en cada sesión. |
+| M1 | Un criterio solo verifica lo que hace su requisito. | En CA-CHK-01.7 exigí "no presentado", que es efecto de otro RF y de un proceso que se ejecuta aparte → test que falla a veces. |
