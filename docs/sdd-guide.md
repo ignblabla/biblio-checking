@@ -59,3 +59,4 @@ Caso intermedio: un bug. Si el bug revela que la spec no cubría un caso, añado
 | M3 | El cliente no es de confianza: toda regla se valida en el servidor con datos del servidor; la BD arbitra la concurrencia. | — |
 | M5 | Clarificar = convertir cada ambigüedad en una decisión escrita, aunque sea "riesgo aceptado, se revisa en X". Las preguntas valiosas son las que nadie había escrito. | Confundí "resolver el problema" con "eliminar la ambigüedad". |
 | M6 | El plan traduce cada RF/RNF a decisiones concretas, con trazabilidad y estrategia de pruebas por criterio; solo las decisiones difíciles de revertir merecen ADR. | — |
+| M7 | Tarea = un commit, revisable en ≤30 min, que deja todo en verde, con requisitos, alcance/fuera, tests, "hecho cuando" y commit. Las tareas humanas también van en la lista. | — |
