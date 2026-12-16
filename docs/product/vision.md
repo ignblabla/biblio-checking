@@ -1,6 +1,6 @@
 # Visión de producto
 
-> Estado: borrador v0.2 · Fecha: 2026-12-16
+> Estado: borrador v0.3 · Fecha: 2026-12-16
 > Este documento es el filtro de alcance: una feature que no contribuye a esta visión no entra.
 > Términos en cursiva: ver `docs/glossary.md`.
 
@@ -64,6 +64,7 @@ sirven para decidir qué datos guardar y qué flujos optimizar.
 - No envía emails reales en desarrollo ni en la demo.
 - No se integra con sistemas de identidad externos (inicio de sesión universitario, Google…).
 - Un solo idioma: español.
+- Sin comunicación entre usuarios: no hay chat ni mensajería entre estudiantes.
 - No hay pantalla de superadministración: bibliotecas, administradores y asignaciones se cargan como datos iniciales (D-01).
 
 ## 7. Principios de producto
