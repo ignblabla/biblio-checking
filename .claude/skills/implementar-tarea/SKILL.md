@@ -31,7 +31,9 @@ Antes de crear o modificar nada, preséntame:
 - Cómo vas a comprobar el "Hecho cuando" de la tarea.
 
 Si la tarea es ambigua, o si para hacerla necesitas una decisión que no está en `plan.md`, **pregúntame**
-antes de proponer el plan. Una decisión nueva se escribe primero en el plan, no en el código.
+antes de proponer el plan, con opciones y tu recomendación. Una decisión nueva se escribe primero en el plan,
+no en el código: **no edites `plan.md` ni `spec.md` tú**; propón el texto exacto, yo lo actualizo y hago commit,
+y después continúas. Ante dos interpretaciones válidas, no elijas en silencio la más permisiva: pregunta.
 
 **No implementes nada hasta que apruebe el plan.**
 
@@ -41,6 +43,9 @@ antes de proponer el plan. Una decisión nueva se escribe primero en el plan, no
 - Crea y modifica archivos **solo con la herramienta de edición de archivos**, nunca con comandos de shell
   (`cat >`, `echo >`, here-docs…), para que pueda revisar cada archivo.
 - Ejecuta los comandos **de uno en uno**, cada uno con un propósito claro.
+- Los scripts de shell que borran, mueven o sobrescriben archivos empiezan con `set -euo pipefail` y comprueban
+  el directorio de trabajo antes de escribir; aborta si no es el esperado. Las pruebas que modifican archivos
+  (mutaciones, casos negativos) se hacen en una copia temporal, nunca en el repositorio.
 - No modifiques `specs/`, `docs/` ni `CLAUDE.md`, salvo lo indicado en el paso 6.
 - Nunca debilites, borres ni omitas un test para que pase. Si crees que un test está mal, para y explícalo.
 
@@ -64,6 +69,7 @@ antes de proponer el plan. Una decisión nueva se escribe primero en el plan, no
 **Verificación:** tabla comprobación → resultado
 **Decisiones tomadas:** … (quién la tomó: yo / tú / el plan)
 **Fuera de alcance detectado:** propuestas que NO he implementado
+**Consecuencias en otras tareas:** decisiones de esta tarea que afectan a tareas posteriores
 **Dudas abiertas:** …
 **Commit propuesto:** el mensaje indicado en tasks.md
 ```
