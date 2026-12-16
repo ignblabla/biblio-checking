@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.4** · Fecha: 2026-12-16 (D-F00-12 y §4 precisados durante T-F00-02) · Deriva de: `spec.md` v0.2
+> Estado: **v0.4** · Fecha: 2026-12-16 (D-F00-12 y §4 precisados durante T-F00-02, incluida la versión no vacía) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -90,6 +90,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | API y BD operativas | `200` | `{ "estado": "ok", "bd": "ok", "version": "abc1234" }` |
 | BD inaccesible o lenta (> 2 s) | `503` | `{ "estado": "degradado", "bd": "error", "version": "abc1234" }` |
 
+- `version` es un **texto no vacío** (el identificador corto del commit o `local`, CA-F00-01.4).
 - **Solo son válidas estas dos combinaciones** (`ok`+`ok` y `degradado`+`error`). `RespuestaSalud` es una unión discriminada por `estado`, así que una respuesta incoherente (p. ej. `estado: "ok"` con `bd: "error"`) es inválida tanto en validación como en el tipo TypeScript.
 - El cuerpo se valida con el esquema `RespuestaSalud` de `packages/compartido` (en la API al responder, en la web al recibir).
 - Nunca incluye cadenas de conexión, nombres de host ni mensajes de error de la BD (CA-F00-01.3). El detalle del fallo va solo al log.
