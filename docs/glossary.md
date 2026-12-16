@@ -1,0 +1,89 @@
+# Glosario
+
+> Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
+> Estado: v0.1 (Módulo 2) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
+> "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
+
+## 1. Personas, roles y acceso
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Usuario | Persona con cuenta en SitioLibre, sea cual sea su rol. | `usuario` | No es sinónimo de *estudiante*: un administrador también es usuario. |
+| Estudiante | Usuario que consulta disponibilidad y hace reservas para sí mismo. | `estudiante` | Evitar "alumno", "cliente", "lector". |
+| Administrador | Usuario que gestiona las bibliotecas que tiene asignadas: sus salas, puestos, horarios, cierres y normas. | `administrador` | Evitar "admin" en specs y en la interfaz (sí en conversación). No existe un superadministrador en la interfaz (D-01). |
+| Rol | Tipo de usuario que determina qué acciones puede realizar: estudiante o administrador. | `rol` | No confundir con *asignación*: el rol dice qué tipo de usuario eres; la asignación, sobre qué bibliotecas actúas. |
+| Asignación | Relación que autoriza a un administrador a gestionar una biblioteca concreta. Un administrador puede tener varias. | `asignacion` | No confundir con *rol*. Sin asignación, un administrador no puede gestionar ninguna biblioteca. |
+| Registro | Creación de una cuenta de estudiante por parte de la propia persona. | `registro` | No confundir con *check-in* (confirmar llegada al puesto). Los administradores no se registran: se crean como datos iniciales. |
+| Titular | Estudiante al que pertenece una reserva. | `titular` | Evitar "propietario", "dueño". |
+| Datos iniciales | Información que se carga en el sistema sin pasar por la interfaz: bibliotecas, administradores, asignaciones y datos de demo. | `datos_iniciales` | No es una funcionalidad para usuarios (D-01). |
+
+## 2. Espacios
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Biblioteca | Edificio o centro con dirección, horario y zona horaria propios, que contiene una o varias salas. | `biblioteca` | Evitar "centro", "sede". |
+| Sala | Espacio dentro de una biblioteca que agrupa puestos. | `sala` | No es una reserva de sala completa: solo se reservan puestos (no-objetivo). |
+| Puesto | Lugar individual de estudio, dentro de una sala, que se reserva por franjas. | `puesto` | Evitar "asiento", "sitio", "plaza". No es una sala. |
+| Código de puesto | Identificador visible y único dentro de una sala que permite reconocer un puesto (p. ej. P-12). | `codigo_puesto` | No confundir con el identificador interno del sistema. |
+| Puesto habilitado | Puesto que puede reservarse porque no está fuera de servicio. | `habilitado` | **No confundir con *disponible***: un puesto habilitado puede no estar disponible en una franja porque ya está reservado. |
+| Vista de sala | Representación de una sala que muestra sus puestos y su disponibilidad en una franja. | `vista_sala` | Evitar "mapa" en specs, para no sugerir un mapa geográfico. |
+
+## 3. Tiempo
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Zona horaria de la biblioteca | Zona horaria en la que se interpretan todas las horas de una biblioteca: horario, franjas, ventanas y plazos. | `zona_horaria` | Nunca la del dispositivo del usuario. |
+| Franja | Intervalo de tiempo semiabierto [inicio, fin) en la zona horaria de la biblioteca. | `franja` | Evitar "slot", "tramo", "turno". |
+| Horario | Conjunto de horas de apertura y de cierre habituales de una biblioteca o sala para cada día de la semana. | `horario` | No confundir con *franja* (un intervalo concreto) ni con *cierre excepcional*. |
+| Hora de apertura | Momento del día a partir del cual una biblioteca o sala está abierta según su horario. | `hora_apertura` | — |
+| Hora de cierre | Momento del día a partir del cual una biblioteca o sala deja de estar abierta según su horario. Es el extremo excluido del periodo de apertura. | `hora_cierre` | **No confundir con *cierre excepcional***. |
+| Cierre excepcional | Periodo en que una biblioteca o sala no abre aunque su horario habitual diga que sí (festivo, obras). | `cierre_excepcional` | No confundir con la *hora de cierre* diaria del horario. |
+| Disponible | Dicho de un puesto en una franja: está habilitado, la biblioteca está abierta durante toda la franja y no tiene ninguna reserva activa que se solape con ella. | `disponible` | **No confundir con *habilitado***: "disponible" siempre se refiere a una franja concreta. |
+| Ventana de check-in | Franja durante la cual el titular puede hacer check-in: [inicio de la reserva − X, inicio + Y). X e Y los fija la norma de uso (provisional, F06). | `ventana_check_in` | No confundir con la franja de la reserva. |
+
+## 4. Reserva
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Reserva | Derecho de un titular a ocupar un puesto concreto durante una franja concreta. | `reserva` | Evitar "booking", "cita". |
+| Reserva activa | Reserva que ocupa su puesto e impide que otra se solape con ella: estados *pendiente de pago*, *confirmada* o *en uso*. | `activa` (cualidad derivada del estado, no un estado) | No es un estado propio. |
+| Check-in | Confirmación de que el titular está presente en el puesto reservado. Préstamo aceptado del inglés (excepción documentada a los identificadores en español). | `check_in` | **No confundir con *registro*** (creación de cuenta). |
+| Cancelación | Fin anticipado de una reserva antes de que empiece, por decisión del titular, de un administrador o del sistema (p. ej. por un cierre excepcional). Se guarda quién la originó. | `cancelacion` | **"Cancelar" no implica siempre al titular**: el origen cambia las consecuencias (penalización, reembolso, aviso). |
+| Modificación | Cambio de puesto o de franja de una reserva existente (provisional, F06). | `modificacion` | Pendiente de decidir en F06 si conserva la misma reserva o equivale a cancelar y crear otra. |
+| Historial | Lista de las reservas de un estudiante, en cualquier estado, incluidas las pasadas. | `historial` | — |
+
+### Estados de la reserva
+
+Los estados concuerdan en femenino con *reserva*. Las transiciones entre estados las define cada spec, no este glosario.
+
+| Estado | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Pendiente de pago | Reserva creada que espera a que se complete un pago para confirmarse (provisional, F09). | `pendiente_pago` | — |
+| Confirmada | Reserva vigente que todavía no ha empezado a usarse. | `confirmada` | — |
+| En uso | Reserva cuyo titular ha hecho check-in y cuya franja no ha terminado (desde F06). | `en_uso` | — |
+| Finalizada | Reserva cuya franja ha terminado después de haberse usado (o, antes de existir el check-in, tras estar confirmada). | `finalizada` | No confundir con *cancelada*. |
+| Cancelada | Reserva terminada por una cancelación. | `cancelada` | Ver *cancelación*: guarda su origen. |
+| No presentada | Reserva cuya ventana de check-in se cerró sin check-in (desde F06). Genera una falta. | `no_presentada` | Sustituye a `no_presentado` del ejercicio del M1 (concordancia con *reserva*). |
+
+## 5. Normas
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Norma de uso | Regla configurable por el administrador que limita cómo se reserva y se usa una biblioteca. | `norma` | Evitar "regla", "política", "configuración". |
+| Duración máxima de reserva | Tiempo máximo que puede abarcar una reserva. | `duracion_maxima` | No confundir con un límite diario o semanal por estudiante (si existe, será otra norma). |
+| Antelación máxima de reserva | Tiempo máximo entre el momento de reservar y el inicio de la reserva. | `antelacion_maxima` | **No confundir con *plazo de cancelación***: "antelación" a secas es ambiguo y no se usa sola. |
+| Plazo de cancelación | Tiempo mínimo antes del inicio de una reserva hasta el que el titular puede cancelarla. | `plazo_cancelacion` | **No confundir con *antelación máxima de reserva***. |
+| Falta | Registro de que un titular no se presentó a una reserva. | `falta` | **No confundir con *penalización***: la falta es el hecho; la penalización, su consecuencia. |
+| Penalización | Restricción que se aplica a un estudiante al acumular faltas según las normas de uso (provisional, F05/F06). | `penalizacion` | Evitar "sanción", "multa", "bloqueo". |
+
+## 6. Comunicación y pagos
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Notificación | Mensaje que SitioLibre envía a un usuario dentro de la aplicación y/o por email (provisional, F07). | `notificacion` | Evitar "aviso", "alerta", "mensaje". |
+| Recordatorio | Notificación que se envía antes del inicio de una reserva (provisional, F07). | `recordatorio` | Es un tipo de notificación, no un concepto aparte. |
+| Lista de espera | Cola de estudiantes interesados en un puesto o franja que no está disponible (provisional, F08). | `lista_espera` | Qué se espera exactamente (puesto concreto, cualquier puesto de una sala…) se decidirá en F08. |
+| Solicitud de espera | Inscripción de un estudiante en una lista de espera (provisional, F08). | `solicitud_espera` | No es una reserva: no ocupa ningún puesto. |
+| Pago | Cobro simulado asociado a una reserva (provisional, F09; motivo pendiente, D-03). | `pago` | Evitar "cobro", "transacción". |
+| Reembolso | Devolución total o parcial de un pago (provisional, F09). | `reembolso` | Evitar "devolución". |
