@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.1** · Fecha: 2026-12-16 · Deriva de: `spec.md` v0.2
+> Estado: **v0.2** · Fecha: 2026-12-16 (D-F00-02 precisado durante T-F00-01) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -67,7 +67,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | ID | Decisión | Motivo |
 |---|---|---|
 | D-F00-01 | pnpm workspaces, versión fijada en `packageManager`. En CI se instala con `pnpm/action-setup`. | Monorepo de ADR-0001. Node 26 ya no incluye Corepack, así que pnpm se instala explícitamente. |
-| D-F00-02 | Calidad: ESLint (configuración plana + typescript-eslint) y Prettier. | Estándar del ecosistema; lo comprueba la CI (RNF-F00-02). |
+| D-F00-02 | Calidad: ESLint (configuración plana + typescript-eslint) y Prettier. `pnpm lint` ejecuta ESLint **y** `prettier --check`; el formato se corrige con `pnpm exec prettier --write .` (sin script propio). Finales de línea **LF** en todo el repo (`.gitattributes` + Prettier). Prettier no formatea Markdown (`*.md` en `.prettierignore`). | Estándar del ecosistema; lo comprueba la CI (RNF-F00-02). LF evita que la CI (Linux) falle por archivos con CRLF creados en Windows. Las specs y documentos se escriben a mano y no deben reformatearse automáticamente. (Decidido al implementar T-F00-01.) |
 | D-F00-03 | Tests: Vitest (unitarios e integración) y Playwright + `@axe-core/playwright` (E2E y accesibilidad). | Stack fijado en CLAUDE.md; axe automatiza la parte comprobable de RNF-F00-09. |
 | D-F00-04 | `app.ts` separado de `servidor.ts`. | Los tests de integración usan `app.inject()` de Fastify: peticiones HTTP simuladas sin abrir puertos. |
 | D-F00-05 | Conexión a PostgreSQL con el driver `pg` y Drizzle; tiempo de conexión máx. 2 s y consulta de salud máx. 2 s. | Garantiza responder en ≤ 5 s aunque la BD no responda (CA-F00-01.2). |
