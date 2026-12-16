@@ -9,7 +9,7 @@
 
 | Tarea | Título | Resp. | Depende de | Requisitos | Estado |
 |---|---|---|---|---|---|
-| T-F00-01 | Monorepo y herramientas de calidad | 🤖 | — | RNF-F00-01, RNF-F00-02 | ⬜ |
+| T-F00-01 | Monorepo y herramientas de calidad | 🤖 | — | RNF-F00-01, RNF-F00-02 | ✅ |
 | T-F00-02 | Contrato compartido `RespuestaSalud` | 🤖 | 01 | RF-F00-01 | ⬜ |
 | T-F00-03 | Configuración de la API y versión | 🤖 | 01 | RNF-F00-05, CA-F00-01.4 | ⬜ |
 | T-F00-04 | Crear el proyecto de Neon | 🧑 | — | RNF-F00-03, D-F00-08 | ⬜ |

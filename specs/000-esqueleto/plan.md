@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.2** · Fecha: 2026-12-16 (D-F00-02 precisado durante T-F00-01) · Deriva de: `spec.md` v0.2
+> Estado: **v0.3** · Fecha: 2026-12-16 (D-F00-02 precisado y §2 completado durante T-F00-01) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -27,6 +27,8 @@ LOCAL                                   CI (GitHub Actions)                 DEMO
 .
 ├── .github/workflows/ci.yml
 ├── .env.example
+├── .gitattributes                   # finales de línea LF (D-F00-02)
+├── .prettierignore                  # *.md, pnpm-lock.yaml, dist (D-F00-02)
 ├── .node-version                     # 26 (lo leen Render y las herramientas locales)
 ├── docker-compose.yml                # PostgreSQL local
 ├── package.json                      # scripts de la raíz; campo packageManager con la versión de pnpm
