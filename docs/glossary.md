@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.1 (Módulo 2) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.2 (Módulo 2) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -16,6 +16,7 @@
 | Asignación | Relación que autoriza a un administrador a gestionar una biblioteca concreta. Un administrador puede tener varias. | `asignacion` | No confundir con *rol*. Sin asignación, un administrador no puede gestionar ninguna biblioteca. |
 | Registro | Creación de una cuenta de estudiante por parte de la propia persona. | `registro` | No confundir con *check-in* (confirmar llegada al puesto). Los administradores no se registran: se crean como datos iniciales. |
 | Titular | Estudiante al que pertenece una reserva. | `titular` | Evitar "propietario", "dueño". |
+| Cuenta de demo | Cuenta precargada, de estudiante o de administrador, con la que cualquier visitante puede probar la demo pública sin registrarse (P3). | `cuenta_demo` | Forma parte de los *datos iniciales*. |
 | Datos iniciales | Información que se carga en el sistema sin pasar por la interfaz: bibliotecas, administradores, asignaciones y datos de demo. | `datos_iniciales` | No es una funcionalidad para usuarios (D-01). |
 
 ## 2. Espacios
@@ -39,7 +40,8 @@
 | Hora de apertura | Momento del día a partir del cual una biblioteca o sala está abierta según su horario. | `hora_apertura` | — |
 | Hora de cierre | Momento del día a partir del cual una biblioteca o sala deja de estar abierta según su horario. Es el extremo excluido del periodo de apertura. | `hora_cierre` | **No confundir con *cierre excepcional***. |
 | Cierre excepcional | Periodo en que una biblioteca o sala no abre aunque su horario habitual diga que sí (festivo, obras). | `cierre_excepcional` | No confundir con la *hora de cierre* diaria del horario. |
-| Disponible | Dicho de un puesto en una franja: está habilitado, la biblioteca está abierta durante toda la franja y no tiene ninguna reserva activa que se solape con ella. | `disponible` | **No confundir con *habilitado***: "disponible" siempre se refiere a una franja concreta. |
+| Disponible | Dicho de un puesto en una franja: está habilitado, su biblioteca y su sala están abiertas durante toda la franja y no tiene ninguna reserva activa que se solape con ella. | `disponible` | **No confundir con *habilitado***: "disponible" siempre se refiere a una franja concreta. |
+| Solapamiento | Dos franjas se solapan si comparten algún instante: inicio A < fin B y inicio B < fin A. Por ser semiabiertas, 10:00–12:00 y 12:00–14:00 no se solapan. | `solapamiento` | Evitar "conflicto", "choque", "coincidencia". |
 | Ventana de check-in | Franja durante la cual el titular puede hacer check-in: [inicio de la reserva − X, inicio + Y). X e Y los fija la norma de uso (provisional, F06). | `ventana_check_in` | No confundir con la franja de la reserva. |
 
 ## 4. Reserva
@@ -51,6 +53,7 @@
 | Check-in | Confirmación de que el titular está presente en el puesto reservado. Préstamo aceptado del inglés (excepción documentada a los identificadores en español). | `check_in` | **No confundir con *registro*** (creación de cuenta). |
 | Cancelación | Fin anticipado de una reserva antes de que empiece, por decisión del titular, de un administrador o del sistema (p. ej. por un cierre excepcional). Se guarda quién la originó. | `cancelacion` | **"Cancelar" no implica siempre al titular**: el origen cambia las consecuencias (penalización, reembolso, aviso). |
 | Modificación | Cambio de puesto o de franja de una reserva existente (provisional, F06). | `modificacion` | Pendiente de decidir en F06 si conserva la misma reserva o equivale a cancelar y crear otra. |
+| Ocupación | Proporción de puestos con reserva activa sobre los puestos habilitados de una sala o biblioteca, en una franja. | `ocupacion` | No confundir con *disponible* (dato de un puesto); la ocupación es un dato agregado. |
 | Historial | Lista de las reservas de un estudiante, en cualquier estado, incluidas las pasadas. | `historial` | — |
 
 ### Estados de la reserva
@@ -62,7 +65,7 @@ Los estados concuerdan en femenino con *reserva*. Las transiciones entre estados
 | Pendiente de pago | Reserva creada que espera a que se complete un pago para confirmarse (provisional, F09). | `pendiente_pago` | — |
 | Confirmada | Reserva vigente que todavía no ha empezado a usarse. | `confirmada` | — |
 | En uso | Reserva cuyo titular ha hecho check-in y cuya franja no ha terminado (desde F06). | `en_uso` | — |
-| Finalizada | Reserva cuya franja ha terminado después de haberse usado (o, antes de existir el check-in, tras estar confirmada). | `finalizada` | No confundir con *cancelada*. |
+| Finalizada | Reserva cuya franja ha terminado sin haber sido cancelada ni marcada como no presentada. | `finalizada` | No confundir con *cancelada*. |
 | Cancelada | Reserva terminada por una cancelación. | `cancelada` | Ver *cancelación*: guarda su origen. |
 | No presentada | Reserva cuya ventana de check-in se cerró sin check-in (desde F06). Genera una falta. | `no_presentada` | Sustituye a `no_presentado` del ejercicio del M1 (concordancia con *reserva*). |
 
@@ -87,3 +90,11 @@ Los estados concuerdan en femenino con *reserva*. Las transiciones entre estados
 | Solicitud de espera | Inscripción de un estudiante en una lista de espera (provisional, F08). | `solicitud_espera` | No es una reserva: no ocupa ningún puesto. |
 | Pago | Cobro simulado asociado a una reserva (provisional, F09; motivo pendiente, D-03). | `pago` | Evitar "cobro", "transacción". |
 | Reembolso | Devolución total o parcial de un pago (provisional, F09). | `reembolso` | Evitar "devolución". |
+
+## 7. Preguntas abiertas del glosario
+
+| ID | Pregunta | Se resolverá en |
+|---|---|---|
+| G-01 | *Cancelación* solo cubre reservas que no han empezado. ¿Qué ocurre si un cierre excepcional o un administrador interrumpe una reserva *en uso*? | F05 / F06 |
+| G-02 | *Pendiente de pago* cuenta como reserva activa y bloquea el puesto. ¿Durante cuánto tiempo, si el pago no llega? | F09 |
+| G-03 | En una cancelación provocada por un cierre excepcional, ¿el origen es el administrador que creó el cierre o el sistema que la ejecuta? | F05 |
