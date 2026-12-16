@@ -22,6 +22,8 @@ Contexto del producto (léelo cuando necesites entender el porqué):
 4. Si spec, plan y código se contradicen, **avisa**. No lo resuelvas por tu cuenta.
 5. No modifiques `specs/`, `docs/adr/` ni `docs/glossary.md` salvo petición explícita.
 6. No amplíes el alcance: nada que no pida la tarea, aunque parezca útil. Propónlo aparte.
+7. IDs de trazabilidad (NN = número de feature): historias `HU-FNN-01`; requisitos `RF-FNN-01` y
+   `RNF-FNN-01`; criterios `CA-FNN-01.1` (criterio 1 de RF-FNN-01) y `CA-RNF-FNN-01.1`; tareas `T-FNN-01`.
 
 ## Stack (detalle y motivos en los ADR)
 

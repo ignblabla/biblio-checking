@@ -1,0 +1,127 @@
+# F00 · Esqueleto andante — Especificación
+
+> Estado: **borrador v0.1** (pendiente de clarificación) · Fecha: 2026-12-16
+> Rama: `feature/000-esqueleto` · Feature: F00 (`docs/product/feature-map.md`)
+> Relacionado con: `docs/product/vision.md` §7 ("siempre una versión funcionando"), ADR-0001, ADR-0002, ADR-0003
+
+## 1. Problema
+
+Antes de construir funcionalidades de negocio necesitamos una base técnica que funcione de extremo a extremo:
+una web y una API que se comunican, una base de datos conectada, verificaciones automáticas en cada cambio
+y una demo pública desplegada. Sin ella, cada feature se integraría y desplegaría por primera vez al final,
+cuando los problemas de entorno (planes gratuitos, configuración, despliegue) son más caros de corregir.
+
+F00 no aporta valor directo a estudiantes ni administradores: su valor es **reducir el riesgo** y permitir
+que cada feature posterior termine desplegada.
+
+## 2. Actores
+
+| Actor | Descripción |
+|---|---|
+| Desarrollador | El propietario del proyecto y Claude Code, trabajando en local. |
+| Evaluadora (P3) | Persona que abre la demo pública desde un enlace (vision.md §3). |
+| Sistema de integración continua | Proceso automático que verifica cada cambio. |
+
+## 3. Historias de usuario
+
+- **HU-F00-01** · Como **desarrollador**, quiero levantar la web, la API y la base de datos en local siguiendo
+  unas pocas instrucciones, para empezar a trabajar sin configuraciones manuales.
+- **HU-F00-02** · Como **desarrollador**, quiero que cada cambio se verifique automáticamente,
+  para no integrar código que rompe el proyecto.
+- **HU-F00-03** · Como **evaluadora**, quiero abrir la demo pública y ver que está en marcha,
+  para saber que el proyecto funciona de verdad.
+- **HU-F00-04** · Como **desarrollador**, quiero consultar si la API y la base de datos están operativas,
+  para diagnosticar problemas en la demo.
+
+## 4. Requisitos funcionales
+
+### RF-F00-01 · Consulta de salud del sistema
+La API ofrece una consulta pública de *salud del sistema* que indica si la API está en marcha y si puede
+comunicarse con la base de datos. (HU-F00-04)
+
+- **CA-F00-01.1** (todo operativo)
+  Given la API y la base de datos funcionan
+  When se consulta la salud del sistema
+  Then la respuesta indica éxito, con estado general "ok" y base de datos "ok"
+- **CA-F00-01.2** (base de datos inaccesible)
+  Given la API funciona y la base de datos no responde
+  When se consulta la salud del sistema
+  Then la respuesta indica "servicio no disponible", con estado general "degradado" y base de datos "error"
+  And la respuesta llega en 5 segundos o menos
+- **CA-F00-01.3** (sin fuga de información)
+  Given cualquier estado del sistema
+  When se consulta la salud del sistema
+  Then la respuesta no contiene datos de conexión, credenciales, nombres de servidores internos ni trazas de error
+
+### RF-F00-02 · Página de inicio con el estado del sistema
+La web muestra una página de inicio con el nombre del producto y el estado del sistema, obtenido de la
+consulta de salud. (HU-F00-03)
+
+- **CA-F00-02.1** (operativo)
+  Given el sistema está operativo
+  When la evaluadora abre la página de inicio
+  Then ve el nombre "SitioLibre" y el texto "Sistema operativo"
+- **CA-F00-02.2** (degradado)
+  Given la base de datos no responde
+  When la evaluadora abre la página de inicio
+  Then ve el texto "Sistema con incidencias"
+- **CA-F00-02.3** (API inaccesible)
+  Given la API no responde
+  When la evaluadora abre la página de inicio
+  Then ve el texto "No se puede conectar con el servidor"
+- **CA-F00-02.4** (accesibilidad del estado)
+  Given cualquiera de los tres estados anteriores
+  Then el estado se comunica con texto (no solo con color)
+  And los lectores de pantalla anuncian el estado cuando se carga
+
+> Pendiente de clarificación P-02: ¿la página muestra también la versión desplegada?
+
+## 5. Requisitos no funcionales
+
+Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integración continua o **[revisión]** manual.
+
+| ID | Requisito | Verificación |
+|---|---|---|
+| **RNF-F00-01** | **Entorno local reproducible:** con Node.js 26, pnpm y Docker instalados, se levantan web, API y base de datos siguiendo el README, con un máximo de 3 comandos tras clonar. (HU-F00-01) | [revisión] en un clon limpio |
+| **RNF-F00-02** | **Integración continua:** cada push y cada pull request ejecutan comprobación de tipos, lint y todos los tests. (HU-F00-02) | [CI] |
+| **RNF-F00-03** | **Despliegue de la demo:** la demo pública se actualiza a partir de la rama principal. (Modo pendiente de P-01) | [revisión] |
+| **RNF-F00-04** | **Mismo origen:** web y API se sirven desde el mismo origen; las rutas de la web cargan la aplicación (incluso al recargar una ruta interna) y las rutas inexistentes de la API responden "no encontrado" con el formato de error uniforme. (ADR-0001) | [test] |
+| **RNF-F00-05** | **Secretos y configuración:** ningún secreto en el repositorio; todas las variables documentadas en `.env.example`; si falta una variable obligatoria, la API no arranca y lo indica con un mensaje claro. | [test] + [revisión] |
+| **RNF-F00-06** | **Logs estructurados:** cada petición deja un registro con identificador de petición, método, ruta, código de respuesta y duración, sin datos personales ni secretos. | [test] |
+| **RNF-F00-07** | **Errores uniformes:** toda respuesta de error de la API tiene el mismo formato (código y mensaje legible) y nunca incluye trazas internas. | [test] |
+| **RNF-F00-08** | **Migraciones:** existe un mecanismo de migraciones versionadas; al desplegar se aplican antes de servir la nueva versión, y si fallan la versión anterior sigue en servicio. (ADR-0002) | [revisión] en el primer despliegue |
+| **RNF-F00-09** | **Accesibilidad base:** la página de inicio declara el idioma español, tiene título de página y un encabezado principal, y cumple el contraste de WCAG 2.2 AA. | [test] automático de accesibilidad |
+
+Criterios de los RNF verificables por test:
+
+- **CA-RNF-F00-04.1** Given la aplicación desplegada o en local, When se recarga el navegador en una ruta interna de la web, Then se muestra la aplicación (no un error del servidor).
+- **CA-RNF-F00-04.2** Given cualquier estado, When se pide una ruta de la API que no existe, Then se responde "no encontrado" con el formato de error uniforme.
+- **CA-RNF-F00-05.1** Given falta una variable de entorno obligatoria, When se arranca la API, Then no arranca y el mensaje indica qué variable falta (sin mostrar valores de otras).
+- **CA-RNF-F00-06.1** Given se atiende una petición, Then queda un registro con identificador de petición, método, ruta, código y duración.
+- **CA-RNF-F00-07.1** Given se produce un error inesperado en la API, When se responde al cliente, Then la respuesta usa el formato uniforme, con un mensaje genérico y sin trazas.
+
+## 6. Casos límite
+
+- **Base de datos en reposo** (el plan gratuito la suspende tras unos minutos sin uso): la primera consulta tarda más,
+  pero debe completarse dentro del límite de CA-F00-01.2.
+- **Servidor de la demo dormido** (plan gratuito): la primera visita tras inactividad tarda ~1 minuto.
+  No lo controlamos; se documentará en el README.
+- **Recarga en una ruta interna** de la web: cubierto por CA-RNF-F00-04.1.
+- **Migración fallida al desplegar:** cubierto por RNF-F00-08.
+
+## 7. Fuera de alcance
+
+- Cualquier funcionalidad de negocio, tabla de dominio o autenticación (F01 en adelante).
+- Datos de demo y cuentas de demo (F01/F02).
+- Dominio propio para la demo.
+- Monitorización y alertas automáticas.
+- Tests E2E más allá de la página de inicio.
+
+## 8. Preguntas abiertas (se resuelven en la clarificación)
+
+| ID | Pregunta | Propuesta | Estado |
+|---|---|---|---|
+| P-01 | ¿La demo se despliega automáticamente al fusionar en la rama principal con la CI en verde, o de forma manual? | Automático tras CI en verde | Pendiente |
+| P-02 | ¿La página de inicio muestra la versión desplegada (identificador corto del commit)? | Sí, solo el identificador corto | Pendiente |
+| P-03 | ¿Hace falta un entorno intermedio de pruebas (*staging*) además de local, CI y demo? | No: coste y complejidad sin beneficio en un proyecto individual | Pendiente |
+| P-04 | ¿Se protege la rama principal para que solo se pueda fusionar mediante pull request con la CI en verde? | Sí (requiere repositorio público en el plan gratuito de GitHub) | Pendiente |

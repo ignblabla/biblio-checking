@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.2 (Módulo 2) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.3 (F00) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -91,7 +91,14 @@ Los estados concuerdan en femenino con *reserva*. Las transiciones entre estados
 | Pago | Cobro simulado asociado a una reserva (provisional, F09; motivo pendiente, D-03). | `pago` | Evitar "cobro", "transacción". |
 | Reembolso | Devolución total o parcial de un pago (provisional, F09). | `reembolso` | Evitar "devolución". |
 
-## 7. Preguntas abiertas del glosario
+## 7. Términos técnicos
+
+| Término | Definición | Identificador | Evitar / no confundir con |
+|---|---|---|---|
+| Salud del sistema | Estado de funcionamiento de la API y de su conexión con la base de datos: "ok" o "degradado". | `salud` | Evitar "health", "estado" a secas (choca con *estado de la reserva*). |
+| Versión desplegada | Identificador corto del commit que está en servicio en la demo. | `version` | — |
+
+## 8. Preguntas abiertas del glosario
 
 | ID | Pregunta | Se resolverá en |
 |---|---|---|
