@@ -1,0 +1,210 @@
+# F00 · Esqueleto andante — Plan técnico
+
+> Estado: **v0.1** · Fecha: 2026-12-16 · Deriva de: `spec.md` v0.2
+> Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
+> Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
+
+## 1. Visión general
+
+```
+LOCAL                                   CI (GitHub Actions)                 DEMO (Render + Neon, región Frankfurt)
+┌──────────────┐  /api (proxy Vite)     ┌──────────────────────────┐        ┌───────────────────────────────┐
+│ web (Vite)   │ ─────────────┐         │ job "verificar":         │        │ Servicio web Render (gratis)  │
+│ :5173        │              ▼         │ tipos · lint · tests ·   │ checks │  Fastify :PORT                │
+└──────────────┘     ┌──────────────┐   │ build · E2E              │ ─────► │  ├─ /api/*  → API             │
+                     │ api Fastify  │   │ servicio postgres (CI)   │  en    │  └─ resto   → SPA (index.html)│
+                     │ :3000        │   └──────────────────────────┘ verde  └──────────────┬────────────────┘
+                     └──────┬───────┘                                                      │ DATABASE_URL (TLS)
+                     ┌──────▼───────┐                                       ┌──────────────▼────────────────┐
+                     │ PostgreSQL   │                                       │ PostgreSQL en Neon (gratis)   │
+                     │ Docker :5432 │                                       └───────────────────────────────┘
+                     └──────────────┘
+```
+
+## 2. Estructura del repositorio
+
+```
+.
+├── .github/workflows/ci.yml
+├── .env.example
+├── .node-version                     # 26 (lo leen Render y las herramientas locales)
+├── docker-compose.yml                # PostgreSQL local
+├── package.json                      # scripts de la raíz; campo packageManager con la versión de pnpm
+├── pnpm-workspace.yaml               # apps/*, packages/*
+├── tsconfig.base.json                # TypeScript estricto compartido
+├── eslint.config.js · .prettierrc
+├── README.md
+├── apps/
+│   ├── api/
+│   │   ├── drizzle.config.ts
+│   │   ├── drizzle/                  # migraciones SQL versionadas
+│   │   └── src/
+│   │       ├── servidor.ts           # arranque: lee config, construye la app y escucha
+│   │       ├── app.ts                # construirApp(config): registra plugins y rutas (testeable sin red)
+│   │       ├── config.ts             # validación de variables de entorno con Zod
+│   │       ├── bd/cliente.ts         # conexión PostgreSQL (pg + Drizzle) con tiempos de espera
+│   │       ├── plugins/errores.ts    # formato uniforme de errores y 404 de /api
+│   │       ├── plugins/web.ts        # sirve la SPA compilada y el fallback a index.html
+│   │       └── modulos/salud/
+│   │           ├── ruta.ts           # GET /api/salud
+│   │           └── servicio.ts       # comprobarSalud(): consulta a la BD con límite de tiempo
+│   └── web/
+│       ├── index.html                # lang="es", <title>SitioLibre</title>
+│       ├── vite.config.ts            # proxy /api → http://localhost:3000
+│       └── src/
+│           ├── main.tsx
+│           ├── paginas/PaginaInicio.tsx
+│           └── servicios/salud.ts    # obtenerSalud() con límite de tiempo
+├── packages/
+│   └── compartido/src/salud.ts       # esquema Zod RespuestaSalud (contrato web ↔ api)
+└── e2e/                              # tests Playwright
+```
+
+## 3. Decisiones técnicas de detalle
+
+Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR existentes.
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| D-F00-01 | pnpm workspaces, versión fijada en `packageManager`. En CI se instala con `pnpm/action-setup`. | Monorepo de ADR-0001. Node 26 ya no incluye Corepack, así que pnpm se instala explícitamente. |
+| D-F00-02 | Calidad: ESLint (configuración plana + typescript-eslint) y Prettier. | Estándar del ecosistema; lo comprueba la CI (RNF-F00-02). |
+| D-F00-03 | Tests: Vitest (unitarios e integración) y Playwright + `@axe-core/playwright` (E2E y accesibilidad). | Stack fijado en CLAUDE.md; axe automatiza la parte comprobable de RNF-F00-09. |
+| D-F00-04 | `app.ts` separado de `servidor.ts`. | Los tests de integración usan `app.inject()` de Fastify: peticiones HTTP simuladas sin abrir puertos. |
+| D-F00-05 | Conexión a PostgreSQL con el driver `pg` y Drizzle; tiempo de conexión máx. 2 s y consulta de salud máx. 2 s. | Garantiza responder en ≤ 5 s aunque la BD no responda (CA-F00-01.2). |
+| D-F00-06 | Logs con el logger integrado de Fastify (pino, JSON). Identificador de petición: se reutiliza la cabecera `x-request-id` si llega, o se genera un UUID; se devuelve en la respuesta. Se ocultan las cabeceras `authorization` y `cookie`. | RNF-F00-06. |
+| D-F00-07 | Mismo origen: `@fastify/static` sirve `apps/web/dist`; cualquier `GET` fuera de `/api` que no sea un archivo devuelve `index.html`. En local, Vite redirige `/api` a la API. | RNF-F00-04, ADR-0001. |
+| D-F00-08 | PostgreSQL local en Docker con la **misma versión mayor** que el proyecto de Neon (se fija al crearlo). | ADR-0002: mismo motor en local, CI y demo. |
+| D-F00-09 | Versión = primeros 7 caracteres de `RENDER_GIT_COMMIT` (variable que Render define en cada despliegue); si no existe, `local`. | CA-F00-01.4 sin configuración manual. |
+| D-F00-10 | Migraciones en el **build command** de Render, después de compilar. Si fallan, el build falla, el despliegue se cancela y sigue la versión anterior. | RNF-F00-08. El *pre-deploy command* de Render solo está disponible en planes de pago. |
+| D-F00-11 | Primera migración: migración base vacía generada con `drizzle-kit` (sin tablas de dominio). | Deja listo y probado el mecanismo sin adelantar el modelo de datos de F01. |
+
+## 4. Contrato de la API
+
+### `GET /api/salud` (público)
+
+| Situación | Código | Cuerpo |
+|---|---|---|
+| API y BD operativas | `200` | `{ "estado": "ok", "bd": "ok", "version": "abc1234" }` |
+| BD inaccesible o lenta (> 2 s) | `503` | `{ "estado": "degradado", "bd": "error", "version": "abc1234" }` |
+
+- El cuerpo se valida con el esquema `RespuestaSalud` de `packages/compartido` (en la API al responder, en la web al recibir).
+- Nunca incluye cadenas de conexión, nombres de host ni mensajes de error de la BD (CA-F00-01.3). El detalle del fallo va solo al log.
+
+### Formato uniforme de error (todas las rutas `/api`)
+
+```json
+{ "error": { "codigo": "NO_ENCONTRADO", "mensaje": "Recurso no encontrado", "idPeticion": "…" } }
+```
+
+| Caso | Código HTTP | `codigo` |
+|---|---|---|
+| Ruta `/api/...` inexistente | `404` | `NO_ENCONTRADO` |
+| Error no controlado | `500` | `ERROR_INTERNO` (mensaje genérico; traza solo en el log) |
+
+## 5. Configuración (variables de entorno)
+
+Validadas al arrancar con Zod en `config.ts`. Si falta una obligatoria, el proceso termina con un mensaje que nombra la variable, sin imprimir valores (CA-RNF-F00-05.1).
+
+| Variable | Obligatoria | Local | Demo | Descripción |
+|---|---|---|---|---|
+| `DATABASE_URL` | Sí | `postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre` | Cadena de Neon (con TLS) | Conexión a PostgreSQL |
+| `PORT` | No | `3000` | La define Render | Puerto de la API |
+| `NODE_ENV` | No | `development` | `production` | Entorno |
+| `LOG_LEVEL` | No | `info` | `info` | Nivel de log |
+| `RENDER_GIT_COMMIT` | No | — | La define Render | Origen de la versión (D-F00-09) |
+
+`.env` está en `.gitignore`; `.env.example` documenta todas sin secretos reales.
+
+## 6. Web: página de inicio
+
+- `obtenerSalud()` llama a `/api/salud` con un límite de 6 s (por encima de los 5 s del servidor) y valida la respuesta con `RespuestaSalud`.
+- Estados de la página (texto exacto de la spec):
+
+| Resultado | Texto | Versión |
+|---|---|---|
+| `200` + `estado: "ok"` | "Sistema operativo" | "Versión abc1234" |
+| `503` + `estado: "degradado"` | "Sistema con incidencias" | "Versión abc1234" |
+| Error de red, tiempo agotado o respuesta inválida | "No se puede conectar con el servidor" | No se muestra |
+| Mientras carga | "Comprobando el estado del sistema…" | — |
+
+- Accesibilidad: `<html lang="es">`, `<title>`, un único `<h1>SitioLibre</h1>`, el estado dentro de un elemento con `role="status"` (los lectores de pantalla lo anuncian al cambiar), y el estado expresado con texto; el color es solo apoyo (CA-F00-02.4, RNF-F00-09).
+
+## 7. Base de datos y migraciones
+
+- `docker-compose.yml`: servicio `bd` con la imagen oficial de PostgreSQL (versión de D-F00-08), usuario/contraseña/base `sitiolibre`, puerto `5432`, volumen con nombre para conservar datos y comprobación de salud del contenedor.
+- Scripts de `apps/api`: `bd:generar` (nueva migración), `bd:migrar` (aplica las pendientes).
+- Regla (ADR-0002): una migración aplicada nunca se edita.
+
+## 8. Integración continua (`.github/workflows/ci.yml`)
+
+- Disparadores: `push` a cualquier rama y `pull_request` hacia `main`.
+- Un único job, **`verificar`** (su nombre es el que exigirá la protección de `main`), en Ubuntu con un servicio `postgres` de la misma versión que local:
+  1. Checkout · instalar pnpm · Node 26 con caché de pnpm · `pnpm install --frozen-lockfile`
+  2. `pnpm tipos` · `pnpm lint` · `pnpm test` (unitarios + integración contra el servicio postgres)
+  3. `pnpm build` · aplicar migraciones · instalar Chromium de Playwright · arrancar la app compilada · `pnpm e2e`
+- Cancela ejecuciones anteriores de la misma rama si llega un push nuevo.
+
+## 9. Despliegue
+
+**Neon:** proyecto `sitiolibre`, región Frankfurt (la misma que Render para reducir latencia). Su `DATABASE_URL` se guarda como variable secreta en Render, nunca en el repo.
+
+**Render:** servicio web gratuito `sitiolibre`, región Frankfurt, rama `main`.
+
+| Ajuste | Valor |
+|---|---|
+| Build command | `pnpm install --frozen-lockfile && pnpm build && pnpm --filter api bd:migrar` |
+| Start command | `pnpm --filter api start` |
+| Auto-Deploy | **After CI Checks Pass** (RNF-F00-03) |
+| Health check path | `/api/salud` |
+| Variables | `DATABASE_URL` (secreta), `NODE_ENV=production` |
+
+Consecuencia aceptada: como el health check usa `/api/salud`, si Neon no responde durante un despliegue, el nuevo despliegue no se activa y sigue la versión anterior.
+
+**Protección de `main` (RNF-F00-10):** regla (*ruleset*) en GitHub sobre `main`: exigir pull request, exigir que el check `verificar` pase, bloquear force push y borrado, sin lista de excepciones.
+
+## 10. Estrategia de pruebas de F00
+
+| Criterio | Nivel | Cómo |
+|---|---|---|
+| CA-F00-01.1 | Integración | `app.inject` contra PostgreSQL real → `200`, `estado: ok` |
+| CA-F00-01.2 | Integración | App configurada con una BD inaccesible → `503`, `degradado`, y duración < 5 s |
+| CA-F00-01.3 | Integración | En ambos casos, el cuerpo no contiene la cadena de conexión, el host ni texto de error |
+| CA-F00-01.4 | Unitario | Cálculo de versión con y sin `RENDER_GIT_COMMIT` |
+| CA-F00-02.1 | E2E | Página con sistema real → "SitioLibre" y "Sistema operativo" |
+| CA-F00-02.2, 02.3, 03.2 | E2E | Playwright intercepta `/api/salud` en el navegador (503 / fallo de red) |
+| CA-F00-02.4 | E2E | El estado está dentro de `role="status"` y es texto |
+| CA-F00-03.1 | E2E | Respuesta interceptada con versión `abc1234` → "Versión abc1234" |
+| CA-RNF-F00-04.1 | E2E | Navegar directamente a `/ruta-interna-de-prueba` → se muestra la app |
+| CA-RNF-F00-04.2 | Integración | `GET /api/no-existe` → `404` con formato uniforme |
+| CA-RNF-F00-05.1 | Unitario | `config.ts` sin `DATABASE_URL` → error que nombra la variable |
+| CA-RNF-F00-06.1 | Integración | Capturar el log de una petición y comprobar sus campos |
+| CA-RNF-F00-07.1 | Integración | Ruta de prueba que lanza un error (solo en tests) → `500` uniforme sin traza |
+| RNF-F00-09 | E2E | axe sin infracciones en la página de inicio |
+| RNF-F00-01, 03, 08, 10 | Revisión | Lista de comprobación en `traceability.md` (M9) |
+
+## 11. Trazabilidad requisito → diseño
+
+| Requisito | Dónde se resuelve |
+|---|---|
+| RF-F00-01 | §4 contrato, `modulos/salud/`, D-F00-05, D-F00-09 |
+| RF-F00-02 | §6, `PaginaInicio.tsx`, `servicios/salud.ts` |
+| RF-F00-03 | §6 (versión), D-F00-09 |
+| RNF-F00-01 | §2, §7, README, `docker-compose.yml` |
+| RNF-F00-02 | §8 |
+| RNF-F00-03 | §9 (Auto-Deploy After CI Checks Pass) |
+| RNF-F00-04 | D-F00-07, `plugins/web.ts`, `plugins/errores.ts` |
+| RNF-F00-05 | §5, `config.ts` |
+| RNF-F00-06 | D-F00-06 |
+| RNF-F00-07 | §4 (formato de error), `plugins/errores.ts` |
+| RNF-F00-08 | D-F00-10, D-F00-11, §7 |
+| RNF-F00-09 | §6 (accesibilidad), D-F00-03 |
+| RNF-F00-10 | §9 (ruleset) |
+
+## 12. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Límites de los planes gratuitos cambian | Revisión al desplegar (ADR-0001, seguimiento) |
+| Primera visita lenta (servidor dormido ~1 min) | Documentado en el README; aceptado |
+| Consulta de salud pública consume cómputo de Neon (C-05) | Aceptado; revisión en M10 |
+| Diferencias de versión de PostgreSQL entre local, CI y Neon | D-F00-08: misma versión mayor en los tres |
