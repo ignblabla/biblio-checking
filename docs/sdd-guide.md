@@ -55,3 +55,5 @@ Caso intermedio: un bug. Si el bug revela que la spec no cubría un caso, añado
 | M1 | Un criterio solo verifica lo que hace su requisito. | En CA-CHK-01.7 exigí "no presentado", que es efecto de otro RF y de un proceso que se ejecuta aparte → test que falla a veces. |
 | M2 | La visión es un filtro de alcance: §6 descarta lo explícito; si no aparece, decido con visión, personas y flujos (§1, §3, §4), y busco la necesidad de fondo antes de rechazar. | Justifiqué un rechazo con los no-objetivos cuando no estaba en ellos. |
 | M2 | El glosario fija un concepto = una palabra = un identificador; los términos con doble sentido se desambiguan explícitamente. | "Disponible" como campo del puesto habría bloqueado puestos libres en otras franjas. |
+| M3 | CLAUDE.md = reglas permanentes y transversales (<200 líneas), que remiten a specs y ADR sin copiarlos; los ADR guardan las opciones descartadas. | Riesgo: poner reglas de negocio de una feature en CLAUDE.md → doble fuente de verdad y valores fijos en el código. |
+| M3 | El cliente no es de confianza: toda regla se valida en el servidor con datos del servidor; la BD arbitra la concurrencia. | — |
