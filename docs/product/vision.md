@@ -1,13 +1,13 @@
 # Visión de producto
 
-> Estado: borrador v0.1 · Fecha: 2026-12-14
+> Estado: borrador v0.2 · Fecha: 2026-12-16
 > Este documento es el filtro de alcance: una feature que no contribuye a esta visión no entra.
 > Términos en cursiva: ver `docs/glossary.md`.
 
 ## 1. Declaración de visión
 Para **estudiantes** que necesitan un sitio fiable donde estudiar
 y que hoy pierden tiempo yendo a bibliotecas llenas o encuentran puestos "guardados" por gente que no viene,
-**BiblioChecking** es una aplicación web de reserva de puestos de estudio
+**SitioLibre** es una aplicación web de reserva de puestos de estudio
 que permite asegurar un *puesto* concreto en una *franja* antes de salir de casa.
 A diferencia de las hojas de reserva en papel o de "el primero que llega",
 comprueba que cada puesto reservado se usa de verdad (check-in y liberación automática)
@@ -15,7 +15,8 @@ y da a cada biblioteca el control de sus propias normas.
 
 ## 2. Problema
 - **Estudiantes:** incertidumbre ("¿habrá sitio?"), desplazamientos inútiles y puestos ocupados por una mochila sin nadie.
-- **Bibliotecas:** sin datos de ocupación real, normas difíciles de aplicar (máximo de horas, ausencias) y cambios de horario que los usuarios no conocen a tiempo.
+- **Bibliotecas:** sin datos de ocupación real, normas difíciles de aplicar (máximo de horas, ausencias)
+  y cambios de horario que los usuarios no conocen a tiempo.
 
 ## 3. Personas (proto-personas: hipótesis sin investigación con usuarios)
 
@@ -27,7 +28,7 @@ y da a cada biblioteca el control de sus propias normas.
 
 ### P2 · Javier, administrador de biblioteca (principal)
 - **Objetivo:** que los puestos se usen y que las normas se cumplan sin tener que vigilar.
-- **Contexto:** usa el ordenador en horario laboral; gestiona salas y horarios; programa cierres por festivos.
+- **Contexto:** usa el ordenador en horario laboral; gestiona las salas y horarios de las bibliotecas que tiene asignadas; programa cierres por festivos.
 - **Frustraciones:** reservas fantasma, normas aplicadas de forma desigual, quejas por cierres no anunciados.
 - **Necesita:** configurar espacios, horarios, cierres y normas, y que las penalizaciones se apliquen solas.
 
@@ -42,7 +43,7 @@ y da a cada biblioteca el control de sus propias normas.
 2. **Acudir (P1):** recibir recordatorio → hacer check-in en la ventana → usar el puesto.
    Si no hace check-in, la reserva se libera y se registra una falta.
 3. **Gestionar mis reservas (P1):** cancelar, modificar, ver el historial; apuntarse a la lista de espera si no hay sitio.
-4. **Administrar (P2):** configurar bibliotecas, salas y puestos → horarios, cierres y normas → consultar ocupación y faltas.
+4. **Administrar (P2):** en sus bibliotecas asignadas, configurar salas y puestos → horarios, cierres y normas → consultar ocupación y faltas.
 
 ## 5. Objetivos y métricas (hipótesis)
 | Objetivo | Métrica orientativa | Implicación de diseño |
@@ -63,6 +64,7 @@ sirven para decidir qué datos guardar y qué flujos optimizar.
 - No envía emails reales en desarrollo ni en la demo.
 - No se integra con sistemas de identidad externos (inicio de sesión universitario, Google…).
 - Un solo idioma: español.
+- No hay pantalla de superadministración: bibliotecas, administradores y asignaciones se cargan como datos iniciales (D-01).
 
 ## 7. Principios de producto
 - **Móvil primero para el estudiante, escritorio para el administrador.**
@@ -73,6 +75,6 @@ sirven para decidir qué datos guardar y qué flujos optimizar.
 ## 8. Decisiones abiertas
 | ID | Pregunta | Estado |
 |---|---|---|
-| D-01 | Alcance organizativo: ¿quién crea bibliotecas y administradores, y qué bibliotecas gestiona cada administrador? | Pendiente (alumno) |
-| D-02 | Nombre del producto | Pendiente (alumno) |
+| D-01 | Alcance organizativo: ¿quién crea bibliotecas y administradores, y qué bibliotecas gestiona cada administrador? | **Resuelta (2026-12-16):** cada administrador gestiona solo las bibliotecas que tiene asignadas. Bibliotecas, administradores y asignaciones se crean como datos iniciales, sin pantalla de superadministración. En la interfaz hay dos roles: estudiante y administrador. |
+| D-02 | Nombre del producto | **Resuelta (2026-12-16):** SitioLibre. |
 | D-03 | ¿Por qué y cuándo se paga una reserva? | Se resolverá en M5 de F09 |

@@ -1,13 +1,13 @@
 # Mapa de features
 
-> Estado: v0.1 · Deriva de: `docs/product/vision.md`
+> Estado: v0.2 · Deriva de: `docs/product/vision.md`
 > Cada feature es vertical (UI + API + datos + tests) y termina desplegada.
 
 ## 1. Story map
 
 | | Acceder | Descubrir | Reservar | Acudir | Gestionar mis reservas | Administrar |
 |---|---|---|---|---|---|---|
-| **R1 · MVP** | Registro, login, roles, perfil (F01) | Disponibilidad por fecha y franja, vista de sala (F03) | Reservar puesto (F04) | — | Cancelar, historial (F04) | Bibliotecas, salas, puestos, horarios (F02) |
+| **R1 · MVP** | Registro, login, roles, perfil (F01) | Disponibilidad por fecha y franja, vista de sala (F03) | Reservar puesto (F04) | — | Cancelar, historial (F04) | Datos de sus bibliotecas, salas, puestos, horarios (F02) |
 | **R2 · Uso real** | | | Normas aplicadas al reservar (F05) | Check-in, no presentado (F06) | Modificar (F06) | Normas y cierres excepcionales (F05) |
 | **R3 · Comunicación** | | | | Recordatorio (F07) | Notificaciones, lista de espera (F07, F08) | |
 | **R4 · Pagos** | | | Pago simulado (F09) | | Reembolso (F09) | |
@@ -20,8 +20,8 @@ es la base técnica sobre la que se entrega todo lo demás.
 | ID | Feature | Para quién y para qué | Depende de | MoSCoW | Entrega | Riesgo principal |
 |---|---|---|---|---|---|---|
 | F00 | Esqueleto andante | Equipo: poder desplegar desde el día 1 | — | Must | R1 | Configuración de entornos gratuitos |
-| F01 | Cuentas y roles | P1/P2: identificarse y acceder solo a lo suyo | F00 | Must | R1 | Seguridad (autenticación, autorización) |
-| F02 | Catálogo de espacios | P2: ofrecer sus puestos | F01 | Must | R1 | Bajo (CRUD) |
+| F01 | Cuentas y roles | P1/P2: identificarse y acceder solo a lo suyo | F00 | Must | R1 | Seguridad (autenticación, autorización por rol y por biblioteca asignada) |
+| F02 | Catálogo de espacios | P2: ofrecer los puestos de sus bibliotecas asignadas | F01 | Must | R1 | Autorización sobre recursos: un admin no puede tocar bibliotecas que no tiene asignadas |
 | F03 | Disponibilidad | P1: saber si hay sitio y dónde | F02 | Must | R1 | Zonas horarias, rendimiento de la consulta |
 | F04 | Reservar y cancelar | P1: asegurarse un puesto | F03 | Must | R1 | **Concurrencia** (doble reserva) |
 | F05 | Normas de uso y cierres | P2: aplicar sus reglas sin vigilar | F04 | Should | R2 | Cambia reglas de F04 en funcionamiento |
