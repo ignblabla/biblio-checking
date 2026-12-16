@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.3** · Fecha: 2026-12-16 (D-F00-02 precisado y §2 completado durante T-F00-01) · Deriva de: `spec.md` v0.2
+> Estado: **v0.4** · Fecha: 2026-12-16 (D-F00-12 y §4 precisados durante T-F00-02) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -79,6 +79,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-09 | Versión = primeros 7 caracteres de `RENDER_GIT_COMMIT` (variable que Render define en cada despliegue); si no existe, `local`. | CA-F00-01.4 sin configuración manual. |
 | D-F00-10 | Migraciones en el **build command** de Render, después de compilar. Si fallan, el build falla, el despliegue se cancela y sigue la versión anterior. | RNF-F00-08. El *pre-deploy command* de Render solo está disponible en planes de pago. |
 | D-F00-11 | Primera migración: migración base vacía generada con `drizzle-kit` (sin tablas de dominio). | Deja listo y probado el mecanismo sin adelantar el modelo de datos de F01. |
+| D-F00-12 | `packages/compartido` se consume **como código fuente TypeScript**, sin paso de compilación: su `package.json` exporta `./src/*.ts`. Solo se permite sintaxis TypeScript "borrable" (sin `enum` ni `namespace`), impuesta por el compilador con `erasableSyntaxOnly`; los imports relativos llevan extensión `.ts`. | Node 26 ejecuta TypeScript de forma nativa y Vite también lo entiende: no hay un `dist` que pueda quedarse desactualizado ni un paso extra en CI. La restricción de sintaxis la comprueba el compilador, no la memoria. (Decidido al implementar T-F00-02; afecta a T-F00-07, 08 y 09.) |
 
 ## 4. Contrato de la API
 
@@ -89,6 +90,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | API y BD operativas | `200` | `{ "estado": "ok", "bd": "ok", "version": "abc1234" }` |
 | BD inaccesible o lenta (> 2 s) | `503` | `{ "estado": "degradado", "bd": "error", "version": "abc1234" }` |
 
+- **Solo son válidas estas dos combinaciones** (`ok`+`ok` y `degradado`+`error`). `RespuestaSalud` es una unión discriminada por `estado`, así que una respuesta incoherente (p. ej. `estado: "ok"` con `bd: "error"`) es inválida tanto en validación como en el tipo TypeScript.
 - El cuerpo se valida con el esquema `RespuestaSalud` de `packages/compartido` (en la API al responder, en la web al recibir).
 - Nunca incluye cadenas de conexión, nombres de host ni mensajes de error de la BD (CA-F00-01.3). El detalle del fallo va solo al log.
 
