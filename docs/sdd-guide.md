@@ -57,3 +57,4 @@ Caso intermedio: un bug. Si el bug revela que la spec no cubría un caso, añado
 | M2 | El glosario fija un concepto = una palabra = un identificador; los términos con doble sentido se desambiguan explícitamente. | "Disponible" como campo del puesto habría bloqueado puestos libres en otras franjas. |
 | M3 | CLAUDE.md = reglas permanentes y transversales (<200 líneas), que remiten a specs y ADR sin copiarlos; los ADR guardan las opciones descartadas. | Riesgo: poner reglas de negocio de una feature en CLAUDE.md → doble fuente de verdad y valores fijos en el código. |
 | M3 | El cliente no es de confianza: toda regla se valida en el servidor con datos del servidor; la BD arbitra la concurrencia. | — |
+| M5 | Clarificar = convertir cada ambigüedad en una decisión escrita, aunque sea "riesgo aceptado, se revisa en X". Las preguntas valiosas son las que nadie había escrito. | Confundí "resolver el problema" con "eliminar la ambigüedad". |
