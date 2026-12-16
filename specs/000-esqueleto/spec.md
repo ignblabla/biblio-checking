@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Especificación
 
-> Estado: **borrador v0.1** (pendiente de clarificación) · Fecha: 2026-12-16
+> Estado: **v0.2 clarificada, lista para el plan** · Fecha: 2026-12-16 (ver §9 Clarificaciones)
 > Rama: `feature/000-esqueleto` · Feature: F00 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §7 ("siempre una versión funcionando"), ADR-0001, ADR-0002, ADR-0003
 
@@ -36,8 +36,8 @@ que cada feature posterior termine desplegada.
 ## 4. Requisitos funcionales
 
 ### RF-F00-01 · Consulta de salud del sistema
-La API ofrece una consulta pública de *salud del sistema* que indica si la API está en marcha y si puede
-comunicarse con la base de datos. (HU-F00-04)
+La API ofrece una consulta pública de *salud del sistema* que indica si la API está en marcha, si puede
+comunicarse con la base de datos y qué *versión desplegada* está en servicio. (HU-F00-04)
 
 - **CA-F00-01.1** (todo operativo)
   Given la API y la base de datos funcionan
@@ -52,10 +52,15 @@ comunicarse con la base de datos. (HU-F00-04)
   Given cualquier estado del sistema
   When se consulta la salud del sistema
   Then la respuesta no contiene datos de conexión, credenciales, nombres de servidores internos ni trazas de error
+- **CA-F00-01.4** (versión)
+  Given la versión desplegada es el commit `abc1234`
+  When se consulta la salud del sistema
+  Then la respuesta incluye la versión `abc1234`
+  And en una ejecución local sin versión desplegada, la versión es `local`
 
 ### RF-F00-02 · Página de inicio con el estado del sistema
 La web muestra una página de inicio con el nombre del producto y el estado del sistema, obtenido de la
-consulta de salud. (HU-F00-03)
+consulta de salud al cargar la página. (HU-F00-03)
 
 - **CA-F00-02.1** (operativo)
   Given el sistema está operativo
@@ -74,7 +79,17 @@ consulta de salud. (HU-F00-03)
   Then el estado se comunica con texto (no solo con color)
   And los lectores de pantalla anuncian el estado cuando se carga
 
-> Pendiente de clarificación P-02: ¿la página muestra también la versión desplegada?
+### RF-F00-03 · Versión visible en la página de inicio
+La página de inicio muestra la versión desplegada, para comprobar qué versión está en la demo. (HU-F00-03, P-02)
+
+- **CA-F00-03.1**
+  Given la consulta de salud informa de la versión `abc1234`
+  When la evaluadora abre la página de inicio
+  Then ve el texto "Versión abc1234"
+- **CA-F00-03.2**
+  Given la API no responde
+  When la evaluadora abre la página de inicio
+  Then no se muestra ninguna versión (solo el mensaje de CA-F00-02.3)
 
 ## 5. Requisitos no funcionales
 
@@ -82,15 +97,16 @@ Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integr
 
 | ID | Requisito | Verificación |
 |---|---|---|
-| **RNF-F00-01** | **Entorno local reproducible:** con Node.js 26, pnpm y Docker instalados, se levantan web, API y base de datos siguiendo el README, con un máximo de 3 comandos tras clonar. (HU-F00-01) | [revisión] en un clon limpio |
-| **RNF-F00-02** | **Integración continua:** cada push y cada pull request ejecutan comprobación de tipos, lint y todos los tests. (HU-F00-02) | [CI] |
-| **RNF-F00-03** | **Despliegue de la demo:** la demo pública se actualiza a partir de la rama principal. (Modo pendiente de P-01) | [revisión] |
+| **RNF-F00-01** | **Entorno local reproducible:** con Node.js 26, pnpm y Docker instalados, se levantan web, API y base de datos siguiendo el README con un máximo de 3 comandos tras clonar y copiar `.env.example` a `.env`; la instalación de dependencias cuenta como comando. (HU-F00-01) | [revisión] en un clon limpio |
+| **RNF-F00-02** | **Integración continua:** cada push a cualquier rama y cada pull request ejecutan comprobación de tipos, lint y todos los tests, incluido el test E2E de la página de inicio. (HU-F00-02) | [CI] |
+| **RNF-F00-03** | **Despliegue continuo de la demo:** cada integración en la rama principal con la CI en verde despliega la demo automáticamente, sin pasos manuales. Si la CI falla, no se despliega. (P-01) | [revisión] en el primer despliegue |
 | **RNF-F00-04** | **Mismo origen:** web y API se sirven desde el mismo origen; las rutas de la web cargan la aplicación (incluso al recargar una ruta interna) y las rutas inexistentes de la API responden "no encontrado" con el formato de error uniforme. (ADR-0001) | [test] |
 | **RNF-F00-05** | **Secretos y configuración:** ningún secreto en el repositorio; todas las variables documentadas en `.env.example`; si falta una variable obligatoria, la API no arranca y lo indica con un mensaje claro. | [test] + [revisión] |
 | **RNF-F00-06** | **Logs estructurados:** cada petición deja un registro con identificador de petición, método, ruta, código de respuesta y duración, sin datos personales ni secretos. | [test] |
 | **RNF-F00-07** | **Errores uniformes:** toda respuesta de error de la API tiene el mismo formato (código y mensaje legible) y nunca incluye trazas internas. | [test] |
 | **RNF-F00-08** | **Migraciones:** existe un mecanismo de migraciones versionadas; al desplegar se aplican antes de servir la nueva versión, y si fallan la versión anterior sigue en servicio. (ADR-0002) | [revisión] en el primer despliegue |
 | **RNF-F00-09** | **Accesibilidad base:** la página de inicio declara el idioma español, tiene título de página y un encabezado principal, y cumple el contraste de WCAG 2.2 AA. | [test] automático de accesibilidad |
+| **RNF-F00-10** | **Rama principal protegida:** solo se integra mediante pull request con la CI en verde; no se permiten pushes directos, tampoco del propietario. (P-04) | [revisión] de la configuración de GitHub |
 
 Criterios de los RNF verificables por test:
 
@@ -116,12 +132,26 @@ Criterios de los RNF verificables por test:
 - Dominio propio para la demo.
 - Monitorización y alertas automáticas.
 - Tests E2E más allá de la página de inicio.
+- Entorno intermedio de pruebas (*staging*): solo local, CI y demo (P-03).
+- Actualización automática del estado en la página de inicio sin recargar.
+- Límite de frecuencia de la consulta de salud (riesgo aceptado, ver C-05; se revisará en M10).
 
-## 8. Preguntas abiertas (se resuelven en la clarificación)
+## 8. Preguntas abiertas
 
-| ID | Pregunta | Propuesta | Estado |
+Ninguna. Todas resueltas en §9.
+
+## 9. Clarificaciones
+
+### Sesión 2026-12-16
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
 |---|---|---|---|
-| P-01 | ¿La demo se despliega automáticamente al fusionar en la rama principal con la CI en verde, o de forma manual? | Automático tras CI en verde | Pendiente |
-| P-02 | ¿La página de inicio muestra la versión desplegada (identificador corto del commit)? | Sí, solo el identificador corto | Pendiente |
-| P-03 | ¿Hace falta un entorno intermedio de pruebas (*staging*) además de local, CI y demo? | No: coste y complejidad sin beneficio en un proyecto individual | Pendiente |
-| P-04 | ¿Se protege la rama principal para que solo se pueda fusionar mediante pull request con la CI en verde? | Sí (requiere repositorio público en el plan gratuito de GitHub) | Pendiente |
+| P-01 | ¿Despliegue automático o manual? | Automático al integrar en la rama principal con la CI en verde | RNF-F00-03 |
+| P-02 | ¿Mostrar la versión desplegada? | Sí, solo el identificador corto del commit | RF-F00-01 (CA-F00-01.4), nuevo RF-F00-03 |
+| P-03 | ¿Entorno de *staging*? | No: local, CI y demo | Fuera de alcance |
+| P-04 | ¿Proteger la rama principal? | Sí, sin excepciones (repositorio público) | Nuevo RNF-F00-10 |
+| C-01 | "3 comandos": ¿cuentan la instalación de dependencias y la copia del `.env`? | La instalación de dependencias cuenta; copiar `.env.example` no | RNF-F00-01 |
+| C-02 | ¿La página de inicio refresca el estado sola? | No: se consulta al cargar | RF-F00-02, fuera de alcance |
+| C-03 | ¿La CI ejecuta también el test E2E? | Sí, el de la página de inicio | RNF-F00-02 |
+| C-04 | ¿Qué versión se muestra en local? | `local` | CA-F00-01.4 |
+| C-05 | La consulta de salud es pública y cada consulta usa la base de datos (consume horas del plan gratuito de Neon y puede usarse para abusar del servicio). ¿Se limita? | No en F00: riesgo aceptado y documentado | Fuera de alcance; revisar en M10 |
