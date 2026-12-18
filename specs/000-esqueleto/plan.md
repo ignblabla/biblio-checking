@@ -76,10 +76,17 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-06 | Logs con el logger integrado de Fastify (pino, JSON). Identificador de petición: se reutiliza la cabecera `x-request-id` si llega, o se genera un UUID; se devuelve en la respuesta. Se ocultan las cabeceras `authorization` y `cookie`. | RNF-F00-06. |
 | D-F00-07 | Mismo origen: `@fastify/static` sirve `apps/web/dist`; cualquier `GET` fuera de `/api` que no sea un archivo devuelve `index.html`. En local, Vite redirige `/api` a la API. | RNF-F00-04, ADR-0001. |
 | D-F00-08 | PostgreSQL local en Docker con la **misma versión mayor** que el proyecto de Neon (se fija al crearlo). | ADR-0002: mismo motor en local, CI y demo. |
-| D-F00-09 | Versión = primeros 7 caracteres de `RENDER_GIT_COMMIT` (variable que Render define en cada despliegue); si no existe **o está vacía**, `local` (el contrato exige una versión no vacía, §4). | CA-F00-01.4 sin configuración manual. |
+| D-F00-09 | Versión = primeros 7 caracteres de `RENDER_GIT_COMMIT` (variable que Render define en cada despliegue); si no existe, está vacía **o solo contiene espacios**, `local` (el contrato exige una versión no vacía, §4). | CA-F00-01.4 sin configuración manual. |
 | D-F00-10 | Migraciones en el **build command** de Render, después de compilar. Si fallan, el build falla, el despliegue se cancela y sigue la versión anterior. | RNF-F00-08. El *pre-deploy command* de Render solo está disponible en planes de pago. |
 | D-F00-11 | Primera migración: migración base vacía generada con `drizzle-kit` (sin tablas de dominio). | Deja listo y probado el mecanismo sin adelantar el modelo de datos de F01. |
 | D-F00-12 | `packages/compartido` se consume **como código fuente TypeScript**, sin paso de compilación: su `package.json` exporta `./src/*.ts`. Solo se permite sintaxis TypeScript "borrable" (sin `enum` ni `namespace`), impuesta por el compilador con `erasableSyntaxOnly`; los imports relativos llevan extensión `.ts`. | Node 26 ejecuta TypeScript de forma nativa y Vite también lo entiende: no hay un `dist` que pueda quedarse desactualizado ni un paso extra en CI. La restricción de sintaxis la comprueba el compilador, no la memoria. (Decidido al implementar T-F00-02; afecta a T-F00-07, 08 y 09.) |
+
+### Preguntas abiertas para tareas posteriores
+
+| ID | Pregunta | Se decide en |
+|---|---|---|
+| Q-F00-01 | ¿Cómo carga la API el archivo `.env` en local? (p. ej. la opción `--env-file` de Node, sin dependencias) | T-F00-06 |
+| Q-F00-02 | ¿La API se ejecuta como TypeScript nativo de Node 26 (coherente con D-F00-12) o compilada a JavaScript? Afecta a `build` y `start` (§9) | T-F00-09 |
 
 ## 4. Contrato de la API
 
@@ -111,9 +118,9 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 Validadas al arrancar con Zod en `config.ts`. Si falta una obligatoria, el proceso termina con un mensaje que nombra la variable, sin imprimir valores (CA-RNF-F00-05.1).
 
 Reglas (precisadas al implementar T-F00-03):
-- **Valores por defecto** si una variable opcional falta: los de la columna "Local".
+- **Valores por defecto** si una variable opcional falta: los de la columna "Local". Una variable opcional **con valor vacío cuenta como ausente** (`PORT=` → 3000).
 - **Valores aceptados:** `PORT` entero de 1 a 65535; `NODE_ENV` `development` | `production` | `test` (`test` lo fija Vitest);
-  `LOG_LEVEL` `fatal` | `error` | `warn` | `info` | `debug` | `trace` | `silent`. Un valor fuera de lista es un error de arranque.
+  `LOG_LEVEL` `fatal` | `error` | `warn` | `info` | `debug` | `trace` | `silent`. Un valor no válido se trata igual que una variable obligatoria ausente: la API no arranca y el mensaje nombra la variable sin mostrar su valor.
 - **`DATABASE_URL`:** obligatoria, no vacía y con esquema `postgres://` o `postgresql://`; así una errata se detecta al arrancar.
 - **Versión (D-F00-09):** se recortan los espacios de `RENDER_GIT_COMMIT`; si queda vacía o no existe → `local`.
 - **Ningún mensaje de error muestra valores** de variables, solo sus nombres.
