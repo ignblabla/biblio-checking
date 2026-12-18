@@ -1,0 +1,23 @@
+# PostgreSQL local para desarrollo y tests de integración (plan de F00, §7 y D-F00-08).
+# Usuario, contraseña y base son valores de desarrollo, no secretos (coinciden con .env.example).
+services:
+  bd:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: sitiolibre
+      POSTGRES_PASSWORD: sitiolibre
+      POSTGRES_DB: sitiolibre
+    ports:
+      # Solo en la interfaz local: otros equipos de la red no pueden llegar a la base de datos de desarrollo.
+      - '127.0.0.1:5432:5432'
+    volumes:
+      # Desde la imagen 18, los datos viven en /var/lib/postgresql/18/docker: se monta el directorio padre.
+      - datos-bd:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U sitiolibre -d sitiolibre']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  datos-bd:
