@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.3 (F00) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.4 (F00) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -96,6 +96,7 @@ Los estados concuerdan en femenino con *reserva*. Las transiciones entre estados
 | Término | Definición | Identificador | Evitar / no confundir con |
 |---|---|---|---|
 | Salud del sistema | Estado de funcionamiento de la API y de su conexión con la base de datos: "ok" o "degradado". | `salud` | Evitar "health", "estado" a secas (choca con *estado de la reserva*). |
+| Configuración (de la aplicación) | Conjunto de valores técnicos con los que arranca la API (conexión a la base de datos, puerto, entorno, nivel de log, versión), leídos de variables de entorno. | `config` | **No confundir con *norma de uso***: las normas las configura un administrador para su biblioteca; la configuración es técnica y la fija quien despliega. |
 | Versión desplegada | Identificador corto del commit que está en servicio en la demo. | `version` | — |
 
 ## 8. Preguntas abiertas del glosario

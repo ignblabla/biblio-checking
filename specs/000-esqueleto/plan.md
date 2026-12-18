@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.4** · Fecha: 2026-12-16 (D-F00-12 y §4 precisados durante T-F00-02, incluida la versión no vacía) · Deriva de: `spec.md` v0.2
+> Estado: **v0.5** · Fecha: 2026-12-16 (§5 precisado durante T-F00-03) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -109,6 +109,16 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 ## 5. Configuración (variables de entorno)
 
 Validadas al arrancar con Zod en `config.ts`. Si falta una obligatoria, el proceso termina con un mensaje que nombra la variable, sin imprimir valores (CA-RNF-F00-05.1).
+
+Reglas (precisadas al implementar T-F00-03):
+- **Valores por defecto** si una variable opcional falta: los de la columna "Local".
+- **Valores aceptados:** `PORT` entero de 1 a 65535; `NODE_ENV` `development` | `production` | `test` (`test` lo fija Vitest);
+  `LOG_LEVEL` `fatal` | `error` | `warn` | `info` | `debug` | `trace` | `silent`. Un valor fuera de lista es un error de arranque.
+- **`DATABASE_URL`:** obligatoria, no vacía y con esquema `postgres://` o `postgresql://`; así una errata se detecta al arrancar.
+- **Versión (D-F00-09):** se recortan los espacios de `RENDER_GIT_COMMIT`; si queda vacía o no existe → `local`.
+- **Ningún mensaje de error muestra valores** de variables, solo sus nombres.
+- **Identificadores** (en español, según CLAUDE.md): tipo `Config` con `{ urlBd, puerto, entorno, nivelLog, version }`;
+  funciones `obtenerConfig(variables)` y `obtenerVersion(commit)`; error `ErrorConfig`.
 
 | Variable | Obligatoria | Local | Demo | Descripción |
 |---|---|---|---|---|
