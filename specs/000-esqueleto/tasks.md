@@ -17,7 +17,7 @@
 | T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ✅ |
 | T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ✅ |
 | T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ✅ |
-| T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ⬜ |
+| T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ✅ |
 | T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ⬜ |
 | T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ⬜ |
 | T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ⬜ |
@@ -138,6 +138,7 @@ graph LR
 - **Hecho cuando:** `pnpm e2e` en verde en local, con axe sin infracciones.
 - **Notas de T-F00-06:** fuera de `NODE_ENV=production` la API escucha solo en `localhost` (D-F00-17): Playwright (y CI en T-F00-12) debe usar `http://localhost:3000`.
 - **Notas de T-F00-08:** sin test automático hasta aquí: los textos en pantalla de CA-F00-02.1 a 02.3, CA-F00-02.4, CA-F00-03.1, CA-F00-03.2 y RNF-F00-09 (solo hubo verificación manual). Cubrir también la API caída de verdad (no solo `/api/salud` interceptada). La versión está fuera de `role="status"` a propósito: se anuncia el estado, no la versión. Las comprobaciones de accesibilidad, en el navegador limpio de Playwright: las extensiones del navegador inyectan elementos en el DOM.
+- **Notas de T-F00-09:** ejecutar `pnpm build` **antes** de arrancar la API para los E2E: fuera de producción la API arranca aunque falte la web y los E2E fallarían con un 404. `HEAD` en rutas internas responde 404 (D-F00-21 solo da la web a los `GET`), sin test propio.
 - **Commit:** `test: añadir tests E2E y de accesibilidad de la página de inicio`
 
 ### T-F00-11 · README de arranque · 🤖 + 🧑 · RNF
@@ -148,6 +149,7 @@ graph LR
 - **Verificación (🧑):** clonar el repo en otra carpeta y seguir el README al pie de la letra.
 - **Notas de T-F00-05:** `README.md` ya existe (lo creó GitHub): se modifica, no se crea. Incluir un apartado de problemas frecuentes: el puerto 5432 debe estar libre (un PostgreSQL instalado en el sistema lo ocupa) y el arranque de la BD es `docker compose up -d --wait`.
 - **Notas de T-F00-08:** `pnpm dev` arranca la API y la web a la vez (la web en `http://localhost:5173`).
+- **Notas de T-F00-09:** para ver la app compilada en local: `pnpm build` y `pnpm --filter api start` (`http://localhost:3000`). Si se recompila la web, hay que reiniciar la API.
 - **Hecho cuando:** el clon limpio arranca siguiendo solo el README.
 - **Commit:** `docs: añadir README con instrucciones de arranque`
 
@@ -157,6 +159,7 @@ graph LR
 - **Hecho cuando:** tras el push, el check `verificar` aparece **en verde** en GitHub para el último commit
   de la rama.
 - **Notas de T-F00-07:** los tests de integración usan la URL fija `postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre` (no leen `DATABASE_URL`, D-F00-18): el servicio `postgres` de CI debe usar esas credenciales, esa base de datos y el puerto 5432, y el job debe esperar a que esté listo antes de `pnpm test`.
+- **Notas de T-F00-09:** en el job, `pnpm test` va antes de `pnpm build` (los tests no necesitan `dist`), y `pnpm build` antes de arrancar la API para los E2E.
 - **Commit:** `ci: añadir workflow de verificación`
 
 ### T-F00-13 · Proteger `main` · 🧑 · RNF
@@ -173,6 +176,7 @@ graph LR
   Auto-Deploy en **After CI Checks Pass**; health check `/api/salud`.
 - **Notas de T-F00-06:** `NODE_ENV=production` es imprescindible: sin ella la API escucha solo en `localhost` y Render no puede llegar a ella (D-F00-17).
 - **Notas de T-F00-08:** `vite` y `@vitejs/plugin-react` son `devDependencies` de `apps/web`: si el build de Render las omite (Q-F00-03), también fallará la compilación de la web.
+- **Notas de T-F00-09:** si el build de Render no genera la web, la API no arranca en producción (código 1, D-F00-21) y sigue en servicio la versión anterior.
 - **Hecho cuando:** el servicio está configurado (el primer despliegue llegará al fusionar en T-F00-15).
 - **Commit:** ninguno.
 
