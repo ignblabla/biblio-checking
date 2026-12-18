@@ -32,7 +32,7 @@ LOCAL                                   CI (GitHub Actions)                 DEMO
 ├── .node-version                     # 26 (lo leen Render y las herramientas locales)
 ├── docker-compose.yml                # PostgreSQL local
 ├── package.json                      # scripts de la raíz; campo packageManager con la versión de pnpm
-├── pnpm-workspace.yaml               # apps/*, packages/*
+├── pnpm-workspace.yaml               # apps/*, packages/*; scripts de instalación permitidos o denegados (D-F00-15)
 ├── tsconfig.base.json                # TypeScript estricto compartido
 ├── eslint.config.js · .prettierrc
 ├── README.md
@@ -83,7 +83,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-12 | `packages/compartido` se consume **como código fuente TypeScript**, sin paso de compilación: su `package.json` exporta `./src/*.ts`. Solo se permite sintaxis TypeScript "borrable" (sin `enum` ni `namespace`), impuesta por el compilador con `erasableSyntaxOnly`; los imports relativos llevan extensión `.ts`. | Node 26 ejecuta TypeScript de forma nativa y Vite también lo entiende: no hay un `dist` que pueda quedarse desactualizado ni un paso extra en CI. La restricción de sintaxis la comprueba el compilador, no la memoria. (Decidido al implementar T-F00-02; afecta a T-F00-07, 08 y 09.) |
 | D-F00-13 | **Carga de `.env` (resuelve Q-F00-01):** `drizzle.config.ts` y el arranque de la API (T-F00-06) cargan el `.env` de la raíz con `process.loadEnvFile` de Node **solo si existe**; no sobrescribe variables ya definidas. Después se valida con `obtenerConfig()`. En Render no hay `.env`: se usan las variables del servicio. | Sin dependencias; un único mecanismo para herramientas y API. (Decidido al implementar T-F00-05.) |
 | D-F00-14 | **Nombres de la capa de datos:** `crearConexionBd(urlBd)` devuelve `ConexionBd = { bd, pool }` (`pool` permite cerrar la conexión). No se usa la palabra "cliente" en identificadores: en el glosario es un sinónimo prohibido de *estudiante*. | Un concepto = una palabra (glosario). (Decidido al implementar T-F00-05.) |
-| D-F00-15 | **Scripts de instalación de dependencias denegados por defecto.** Cada paquete que quiera ejecutar un script al instalarse se declara explícitamente en `pnpm-workspace.yaml`: `esbuild` (dependencia de drizzle-kit) **denegado**, porque funciona con su binario opcional por plataforma. Permitir un script nuevo requiere actualizar esta decisión. | Mínimo privilegio frente a ataques a la cadena de suministro: se ejecuta el menor código de terceros posible en local, CI y Render. (Decidido al implementar T-F00-05.) |
+| D-F00-15 | **Scripts de instalación de dependencias, denegados por defecto.** pnpm 12 hace fallar `pnpm install` si una dependencia tiene scripts de instalación sin decidir. Se **deniegan** los de `esbuild` (llega con `drizzle-kit`): funciona con su binario precompilado, que llega como paquete opcional por plataforma (`@esbuild/*`). La decisión se registra en `pnpm-workspace.yaml` (`pnpm approve-builds '!esbuild'`). Cualquier dependencia nueva con scripts de instalación se decide de forma explícita (permitir o denegar) y se anota aquí. | Mínimo privilegio frente a ataques a la cadena de suministro: se ejecuta el menor código de terceros posible en local, CI y Render, y `pnpm install --frozen-lockfile` no falla. (Decidido al implementar T-F00-05.) |
 
 ### Preguntas abiertas para tareas posteriores
 
