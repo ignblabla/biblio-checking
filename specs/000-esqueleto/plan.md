@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.6** · Fecha: 2026-12-16 (D-F00-08 fijado en T-F00-04: PostgreSQL 18) · Deriva de: `spec.md` v0.2
+> Estado: **v0.7** · Fecha: 2026-12-16 (D-F00-13/14 y §2 durante T-F00-05) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -44,7 +44,8 @@ LOCAL                                   CI (GitHub Actions)                 DEMO
 │   │       ├── servidor.ts           # arranque: lee config, construye la app y escucha
 │   │       ├── app.ts                # construirApp(config): registra plugins y rutas (testeable sin red)
 │   │       ├── config.ts             # validación de variables de entorno con Zod
-│   │       ├── bd/cliente.ts         # conexión PostgreSQL (pg + Drizzle) con tiempos de espera
+│   │       ├── bd/conexion.ts        # crearConexionBd(urlBd): conexión PostgreSQL (pg + Drizzle) con tiempo de conexión
+│       ├── bd/esquema.ts         # esquema de Drizzle (vacío en F00; F01 añade tablas)
 │   │       ├── plugins/errores.ts    # formato uniforme de errores y 404 de /api
 │   │       ├── plugins/web.ts        # sirve la SPA compilada y el fallback a index.html
 │   │       └── modulos/salud/
@@ -69,10 +70,10 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | ID | Decisión | Motivo |
 |---|---|---|
 | D-F00-01 | pnpm workspaces, versión fijada en `packageManager`. En CI se instala con `pnpm/action-setup`. | Monorepo de ADR-0001. Node 26 ya no incluye Corepack, así que pnpm se instala explícitamente. |
-| D-F00-02 | Calidad: ESLint (configuración plana + typescript-eslint) y Prettier. `pnpm lint` ejecuta ESLint **y** `prettier --check`; el formato se corrige con `pnpm exec prettier --write .` (sin script propio). Finales de línea **LF** en todo el repo (`.gitattributes` + Prettier). Prettier no formatea Markdown (`*.md` en `.prettierignore`). | Estándar del ecosistema; lo comprueba la CI (RNF-F00-02). LF evita que la CI (Linux) falle por archivos con CRLF creados en Windows. Las specs y documentos se escriben a mano y no deben reformatearse automáticamente. (Decidido al implementar T-F00-01.) |
+| D-F00-02 | Calidad: ESLint (configuración plana + typescript-eslint) y Prettier. `pnpm lint` ejecuta ESLint **y** `prettier --check`; el formato se corrige con `pnpm exec prettier --write .` (sin script propio). Finales de línea **LF** en todo el repo (`.gitattributes` + Prettier). Prettier no formatea Markdown (`*.md` en `.prettierignore`) ni archivos generados (`pnpm-lock.yaml`, `apps/api/drizzle/meta/`). | Estándar del ecosistema; lo comprueba la CI (RNF-F00-02). LF evita que la CI (Linux) falle por archivos con CRLF creados en Windows. Las specs y documentos se escriben a mano y no deben reformatearse automáticamente. (Decidido al implementar T-F00-01.) |
 | D-F00-03 | Tests: Vitest (unitarios e integración) y Playwright + `@axe-core/playwright` (E2E y accesibilidad). | Stack fijado en CLAUDE.md; axe automatiza la parte comprobable de RNF-F00-09. |
 | D-F00-04 | `app.ts` separado de `servidor.ts`. | Los tests de integración usan `app.inject()` de Fastify: peticiones HTTP simuladas sin abrir puertos. |
-| D-F00-05 | Conexión a PostgreSQL con el driver `pg` y Drizzle; tiempo de conexión máx. 2 s y consulta de salud máx. 2 s. | Garantiza responder en ≤ 5 s aunque la BD no responda (CA-F00-01.2). |
+| D-F00-05 | Conexión a PostgreSQL con el driver `pg` y Drizzle. `bd/conexion.ts` fija el **tiempo de conexión máx. 2 s**; el **límite de 2 s de la consulta de salud** lo aplica `comprobarSalud()` (T-F00-07). No se limita globalmente la duración de las demás consultas. | Garantiza responder en ≤ 5 s aunque la BD no responda (CA-F00-01.2). |
 | D-F00-06 | Logs con el logger integrado de Fastify (pino, JSON). Identificador de petición: se reutiliza la cabecera `x-request-id` si llega, o se genera un UUID; se devuelve en la respuesta. Se ocultan las cabeceras `authorization` y `cookie`. | RNF-F00-06. |
 | D-F00-07 | Mismo origen: `@fastify/static` sirve `apps/web/dist`; cualquier `GET` fuera de `/api` que no sea un archivo devuelve `index.html`. En local, Vite redirige `/api` a la API. | RNF-F00-04, ADR-0001. |
 | D-F00-08 | PostgreSQL local en Docker con la **misma versión mayor** que el proyecto de Neon: **PostgreSQL 18** (proyecto `sitiolibre` creado el 2026-12-18 en AWS Europe Central 1, Frankfurt). | ADR-0002: mismo motor en local, CI y demo. |
@@ -80,12 +81,14 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-10 | Migraciones en el **build command** de Render, después de compilar. Si fallan, el build falla, el despliegue se cancela y sigue la versión anterior. | RNF-F00-08. El *pre-deploy command* de Render solo está disponible en planes de pago. |
 | D-F00-11 | Primera migración: migración base vacía generada con `drizzle-kit` (sin tablas de dominio). | Deja listo y probado el mecanismo sin adelantar el modelo de datos de F01. |
 | D-F00-12 | `packages/compartido` se consume **como código fuente TypeScript**, sin paso de compilación: su `package.json` exporta `./src/*.ts`. Solo se permite sintaxis TypeScript "borrable" (sin `enum` ni `namespace`), impuesta por el compilador con `erasableSyntaxOnly`; los imports relativos llevan extensión `.ts`. | Node 26 ejecuta TypeScript de forma nativa y Vite también lo entiende: no hay un `dist` que pueda quedarse desactualizado ni un paso extra en CI. La restricción de sintaxis la comprueba el compilador, no la memoria. (Decidido al implementar T-F00-02; afecta a T-F00-07, 08 y 09.) |
+| D-F00-13 | **Carga de `.env` (resuelve Q-F00-01):** `drizzle.config.ts` y el arranque de la API (T-F00-06) cargan el `.env` de la raíz con `process.loadEnvFile` de Node **solo si existe**; no sobrescribe variables ya definidas. Después se valida con `obtenerConfig()`. En Render no hay `.env`: se usan las variables del servicio. | Sin dependencias; un único mecanismo para herramientas y API. (Decidido al implementar T-F00-05.) |
+| D-F00-14 | **Nombres de la capa de datos:** `crearConexionBd(urlBd)` devuelve `ConexionBd = { bd, pool }` (`pool` permite cerrar la conexión). No se usa la palabra "cliente" en identificadores: en el glosario es un sinónimo prohibido de *estudiante*. | Un concepto = una palabra (glosario). (Decidido al implementar T-F00-05.) |
 
 ### Preguntas abiertas para tareas posteriores
 
 | ID | Pregunta | Se decide en |
 |---|---|---|
-| Q-F00-01 | ¿Cómo carga la API el archivo `.env` en local? (p. ej. la opción `--env-file` de Node, sin dependencias) | T-F00-06 |
+| ~~Q-F00-01~~ | ~~¿Cómo carga la API el archivo `.env` en local?~~ | **Resuelta en T-F00-05 → D-F00-13** |
 | Q-F00-02 | ¿La API se ejecuta como TypeScript nativo de Node 26 (coherente con D-F00-12) o compilada a JavaScript? Afecta a `build` y `start` (§9) | T-F00-09 |
 
 ## 4. Contrato de la API

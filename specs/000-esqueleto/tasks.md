@@ -81,10 +81,10 @@ graph LR
 - **Commit:** ninguno.
 
 ### T-F00-05 · PostgreSQL local y migraciones · 🤖 · técnica
-- **Requisitos:** RNF-F00-01, RNF-F00-08 · **Plan:** §7, D-F00-05, D-F00-08, D-F00-11
+- **Requisitos:** RNF-F00-01, RNF-F00-08 · **Plan:** §7, D-F00-05, D-F00-08, D-F00-11, D-F00-13, D-F00-14
 - **Alcance:** `docker-compose.yml` (PostgreSQL con la versión de T-F00-04, volumen con nombre, comprobación
   de salud del contenedor); `drizzle.config.ts`; migración base vacía; scripts `bd:generar` y `bd:migrar`;
-  `bd/cliente.ts` con los tiempos de espera de D-F00-05.
+  `bd/esquema.ts` (vacío) y `bd/conexion.ts` con el tiempo de conexión de D-F00-05; carga de `.env` según D-F00-13.
 - **Hecho cuando:** con `docker compose up -d` y `pnpm --filter api bd:migrar`, la migración se aplica sin
   errores, y ejecutarla dos veces no falla (no hay nada pendiente la segunda vez).
 - **Commit:** `feat: añadir PostgreSQL local con Docker y migraciones con Drizzle`
