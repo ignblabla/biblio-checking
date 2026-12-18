@@ -13,7 +13,7 @@
 | T-F00-02 | Contrato compartido `RespuestaSalud` | 🤖 | 01 | RF-F00-01 | ✅ |
 | T-F00-03 | Configuración de la API y versión | 🤖 | 01 | RNF-F00-05, CA-F00-01.4 | ✅ |
 | T-F00-04 | Crear el proyecto de Neon | 🧑 | — | RNF-F00-03, D-F00-08 | ✅ |
-| T-F00-05 | PostgreSQL local y migraciones | 🤖 | 03, 04 | RNF-F00-01, RNF-F00-08 | ⬜ |
+| T-F00-05 | PostgreSQL local y migraciones | 🤖 | 03, 04 | RNF-F00-01, RNF-F00-08 | ✅ |
 | T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ⬜ |
 | T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ⬜ |
 | T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ⬜ |
@@ -104,6 +104,7 @@ graph LR
   que la respuesta tarda < 5 s; CA-F00-01.3 (el cuerpo no contiene la cadena de conexión, el host ni texto
   de error) en ambos casos; CA-F00-01.4 (la respuesta incluye la versión).
 - **Hecho cuando:** tests en verde y la respuesta cumple el esquema de T-F00-02.
+- **Notas de T-F00-05:** usar `crearConexionBd` y cerrar el `pool` al parar la app. Cuando una consulta falla, Drizzle envuelve el error como `Failed query: <sql>`: ese texto solo puede ir al log, **nunca** a la respuesta (CA-F00-01.3).
 - **Commit:** `feat: añadir consulta de salud del sistema`
 
 ### T-F00-08 · Web: página de inicio · 🤖 · RF
@@ -139,6 +140,7 @@ graph LR
   clonar y copiar `.env.example`, tabla de scripts, nota sobre la primera visita lenta en la demo.
   (El README de portfolio completo llega en M12.)
 - **Verificación (🧑):** clonar el repo en otra carpeta y seguir el README al pie de la letra.
+- **Notas de T-F00-05:** `README.md` ya existe (lo creó GitHub): se modifica, no se crea. Incluir un apartado de problemas frecuentes: el puerto 5432 debe estar libre (un PostgreSQL instalado en el sistema lo ocupa) y el arranque de la BD es `docker compose up -d --wait`.
 - **Hecho cuando:** el clon limpio arranca siguiendo solo el README.
 - **Commit:** `docs: añadir README con instrucciones de arranque`
 

@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.7** · Fecha: 2026-12-16 (D-F00-13/14 y §2 durante T-F00-05) · Deriva de: `spec.md` v0.2
+> Estado: **v0.7** · Fecha: 2026-12-16 (D-F00-13/14/15 y §7 durante T-F00-05) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -158,7 +158,7 @@ Reglas (precisadas al implementar T-F00-03):
 
 ## 7. Base de datos y migraciones
 
-- `docker-compose.yml`: servicio `bd` con la imagen oficial de PostgreSQL (versión de D-F00-08), usuario/contraseña/base `sitiolibre`, puerto `5432`, volumen con nombre para conservar datos y comprobación de salud del contenedor.
+- `docker-compose.yml`: servicio `bd` con la imagen oficial de PostgreSQL (versión de D-F00-08), usuario/contraseña/base `sitiolibre`, puerto `5432` **publicado solo en `127.0.0.1`** (una red compartida no puede llegar a la base de datos de desarrollo), volumen con nombre para conservar datos y comprobación de salud del contenedor.
 - Scripts de `apps/api`: `bd:generar` (nueva migración), `bd:migrar` (aplica las pendientes).
 - Regla (ADR-0002): una migración aplicada nunca se edita.
 
