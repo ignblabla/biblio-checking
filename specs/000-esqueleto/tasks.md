@@ -14,7 +14,7 @@
 | T-F00-03 | Configuración de la API y versión | 🤖 | 01 | RNF-F00-05, CA-F00-01.4 | ✅ |
 | T-F00-04 | Crear el proyecto de Neon | 🧑 | — | RNF-F00-03, D-F00-08 | ✅ |
 | T-F00-05 | PostgreSQL local y migraciones | 🤖 | 03, 04 | RNF-F00-01, RNF-F00-08 | ✅ |
-| T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ⬜ |
+| T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ✅ |
 | T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ⬜ |
 | T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ⬜ |
 | T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ⬜ |
@@ -105,6 +105,7 @@ graph LR
   de error) en ambos casos; CA-F00-01.4 (la respuesta incluye la versión).
 - **Hecho cuando:** tests en verde y la respuesta cumple el esquema de T-F00-02.
 - **Notas de T-F00-05:** usar `crearConexionBd` y cerrar el `pool` al parar la app. Cuando una consulta falla, Drizzle envuelve el error como `Failed query: <sql>`: ese texto solo puede ir al log, **nunca** a la respuesta (CA-F00-01.3).
+- **Notas de T-F00-06:** registrar la ruta sobre `construirApp`; la conexión a la BD se crea en ella (o se recibe) y se cierra en `onClose` (`servidor.ts` ya llama a `app.close()` con SIGINT/SIGTERM). El `503` se construye **explícitamente**: una excepción no controlada acabaría como `500 ERROR_INTERNO`. Los tests pueden usar `opciones.destinoLog` para comprobar que el texto `Failed query` aparece en el log y no en el cuerpo.
 - **Commit:** `feat: añadir consulta de salud del sistema`
 
 ### T-F00-08 · Web: página de inicio · 🤖 · RF
@@ -124,6 +125,7 @@ graph LR
   `GET /api/no-existe` sigue devolviendo el 404 uniforme (no el HTML).
 - **Hecho cuando:** tras `pnpm build` y `pnpm --filter api start`, `http://localhost:3000` muestra la página
   de inicio y recargar en una ruta interna también.
+- **Notas de T-F00-06:** el cambio se hace en `setNotFoundHandler` de `plugins/errores.ts` (`GET` fuera de `/api` → `index.html`, D-F00-16); CA-RNF-F00-04.2 debe seguir en verde. Al decidir Q-F00-02: `servidor.ts` resuelve el `.env` con `import.meta.dirname` + `../../../.env`; si `start` usa código compilado, comprobar que esa ruta sigue apuntando a la raíz del repo.
 - **Commit:** `feat: servir la web desde la API en el mismo origen`
 
 ### T-F00-10 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
@@ -132,6 +134,7 @@ graph LR
   script `e2e`. Estados degradado y sin API mediante interceptación de `/api/salud` en el navegador.
   Cada test lleva en su nombre el ID del criterio.
 - **Hecho cuando:** `pnpm e2e` en verde en local, con axe sin infracciones.
+- **Notas de T-F00-06:** fuera de `NODE_ENV=production` la API escucha solo en `localhost` (D-F00-17): Playwright (y CI en T-F00-12) debe usar `http://localhost:3000`.
 - **Commit:** `test: añadir tests E2E y de accesibilidad de la página de inicio`
 
 ### T-F00-11 · README de arranque · 🤖 + 🧑 · RNF
@@ -163,6 +166,7 @@ graph LR
 - **Pasos:** crear el servicio web gratuito `sitiolibre` (Frankfurt, rama `main`) con los ajustes de la tabla
   de §9; añadir `DATABASE_URL` de Neon como variable secreta y `NODE_ENV=production`;
   Auto-Deploy en **After CI Checks Pass**; health check `/api/salud`.
+- **Notas de T-F00-06:** `NODE_ENV=production` es imprescindible: sin ella la API escucha solo en `localhost` y Render no puede llegar a ella (D-F00-17).
 - **Hecho cuando:** el servicio está configurado (el primer despliegue llegará al fusionar en T-F00-15).
 - **Commit:** ninguno.
 
