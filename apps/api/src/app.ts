@@ -7,7 +7,9 @@ import {
   type FastifyRequest,
   LogController,
 } from 'fastify';
+import { crearConexionBd } from './bd/conexion.ts';
 import type { Config } from './config.ts';
+import { registrarRutaSalud } from './modulos/salud/ruta.ts';
 import { registrarErrores, responderError } from './plugins/errores.ts';
 
 /** Cabecera con el identificador de petición, de entrada y de salida (D-F00-06). */
@@ -111,6 +113,19 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
   });
 
   registrarErrores(app);
+
+  // D-F00-18: la conexión se crea aquí (no conecta hasta la primera consulta) y se cierra con la app.
+  const conexion = crearConexionBd(config.urlBd);
+  // Una conexión inactiva que cierra la BD (p. ej. al suspenderse Neon) emite `error` en el pool:
+  // sin este manejador, tumbaría el proceso.
+  conexion.pool.on('error', (error) => {
+    app.log.warn({ err: error }, 'error en una conexion inactiva con la base de datos');
+  });
+  app.addHook('onClose', async () => {
+    await conexion.pool.end();
+  });
+
+  registrarRutaSalud(app, conexion, config.version);
 
   return app;
 }
