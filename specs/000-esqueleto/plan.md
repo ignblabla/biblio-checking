@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.5** · Fecha: 2026-12-16 (§5 precisado durante T-F00-03) · Deriva de: `spec.md` v0.2
+> Estado: **v0.6** · Fecha: 2026-12-16 (D-F00-08 fijado en T-F00-04: PostgreSQL 18) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -75,7 +75,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-05 | Conexión a PostgreSQL con el driver `pg` y Drizzle; tiempo de conexión máx. 2 s y consulta de salud máx. 2 s. | Garantiza responder en ≤ 5 s aunque la BD no responda (CA-F00-01.2). |
 | D-F00-06 | Logs con el logger integrado de Fastify (pino, JSON). Identificador de petición: se reutiliza la cabecera `x-request-id` si llega, o se genera un UUID; se devuelve en la respuesta. Se ocultan las cabeceras `authorization` y `cookie`. | RNF-F00-06. |
 | D-F00-07 | Mismo origen: `@fastify/static` sirve `apps/web/dist`; cualquier `GET` fuera de `/api` que no sea un archivo devuelve `index.html`. En local, Vite redirige `/api` a la API. | RNF-F00-04, ADR-0001. |
-| D-F00-08 | PostgreSQL local en Docker con la **misma versión mayor** que el proyecto de Neon (se fija al crearlo). | ADR-0002: mismo motor en local, CI y demo. |
+| D-F00-08 | PostgreSQL local en Docker con la **misma versión mayor** que el proyecto de Neon: **PostgreSQL 18** (proyecto `sitiolibre` creado el 2026-12-18 en AWS Europe Central 1, Frankfurt). | ADR-0002: mismo motor en local, CI y demo. |
 | D-F00-09 | Versión = primeros 7 caracteres de `RENDER_GIT_COMMIT` (variable que Render define en cada despliegue); si no existe, está vacía **o solo contiene espacios**, `local` (el contrato exige una versión no vacía, §4). | CA-F00-01.4 sin configuración manual. |
 | D-F00-10 | Migraciones en el **build command** de Render, después de compilar. Si fallan, el build falla, el despliegue se cancela y sigue la versión anterior. | RNF-F00-08. El *pre-deploy command* de Render solo está disponible en planes de pago. |
 | D-F00-11 | Primera migración: migración base vacía generada con `drizzle-kit` (sin tablas de dominio). | Deja listo y probado el mecanismo sin adelantar el modelo de datos de F01. |

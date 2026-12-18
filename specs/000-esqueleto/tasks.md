@@ -12,7 +12,7 @@
 | T-F00-01 | Monorepo y herramientas de calidad | 🤖 | — | RNF-F00-01, RNF-F00-02 | ✅ |
 | T-F00-02 | Contrato compartido `RespuestaSalud` | 🤖 | 01 | RF-F00-01 | ✅ |
 | T-F00-03 | Configuración de la API y versión | 🤖 | 01 | RNF-F00-05, CA-F00-01.4 | ✅ |
-| T-F00-04 | Crear el proyecto de Neon | 🧑 | — | RNF-F00-03, D-F00-08 | ⬜ |
+| T-F00-04 | Crear el proyecto de Neon | 🧑 | — | RNF-F00-03, D-F00-08 | ✅ |
 | T-F00-05 | PostgreSQL local y migraciones | 🤖 | 03, 04 | RNF-F00-01, RNF-F00-08 | ⬜ |
 | T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ⬜ |
 | T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ⬜ |
