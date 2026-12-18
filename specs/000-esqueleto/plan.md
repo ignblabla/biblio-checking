@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.9** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07) · Deriva de: `spec.md` v0.2
+> Estado: **v0.10** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -87,6 +87,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-16 | **Errores (`plugins/errores.ts`):** los errores 4xx que genera Fastify (p. ej. URL mal codificada) conservan su código HTTP y responden `PETICION_NO_VALIDA` con el mensaje genérico "Petición no válida", **incluidos los que Fastify gestiona fuera de `setErrorHandler`** (opción `frameworkErrors`: URL mal codificada, parámetro demasiado largo), que también devuelven la cabecera `x-request-id`; cualquier otro error responde `500 ERROR_INTERNO` y su traza va **solo al log**. El manejador de "no encontrado" responde el 404 uniforme en todas las rutas hasta T-F00-09, que hará que los `GET` fuera de `/api` devuelvan la SPA. | RNF-F00-07 en todas las respuestas de error y códigos HTTP correctos (CLAUDE.md). (Decidido al implementar T-F00-06.) |
 | D-F00-17 | **Arranque (`servidor.ts`):** escucha en `0.0.0.0` si `NODE_ENV=production` (lo exige Render) y en `localhost` en los demás entornos (no expone la API a la red local). Carga el `.env` de la raíz (D-F00-13) con una ruta resuelta desde `import.meta.dirname`. Si la configuración no es válida, escribe el mensaje de `ErrorConfig` y termina con código 1 (completa CA-RNF-F00-05.1). Con `SIGINT`/`SIGTERM` cierra la app (`app.close()`). En desarrollo, `pnpm --filter api dev` ejecuta `node --watch src/servidor.ts` (TypeScript nativo de Node; el arranque en producción sigue pendiente de Q-F00-02). | Coherente con §7 (PostgreSQL solo en `127.0.0.1`); Render envía `SIGTERM` al reemplazar una instancia. (Decidido al implementar T-F00-06.) |
 | D-F00-18 | **Consulta de salud (`comprobarSalud`, T-F00-07):** ejecuta `select 1` con el pool de `pg` directamente, sin Drizzle, porque Drizzle no permite fijar un límite a una sola consulta (**excepción a ADR-0002, limitada a esta consulta**; el resto del acceso a datos sigue con Drizzle). Compite con un temporizador de 2 s que abarca **toda** la comprobación (obtener la conexión y consultar). Si gana el temporizador o la consulta falla, responde `503 degradado` y el detalle va **solo al log**. Lo que pierde la carrera no ocupa el pool indefinidamente: si aún estaba conectando, lo corta el tiempo de conexión de 2 s del pool (D-F00-05), que destruye el socket; si la consulta ya se había enviado, lleva `query_timeout: 2000` solo en esa consulta: al vencer, `pg` la rechaza y el pool retira y destruye esa conexión en lugar de devolverla. En el peor caso, la conexión queda liberada ≤ 4 s después de empezar (lo verifica un test: `pool.totalCount === 0` tras el 503). **Cobertura de tests:** la liberación sí tiene tests (`D-F00-18 · liberación`, que comprueban `totalCount` y el cierre del socket desde el servidor falso); el **límite de 2 s de toda la comprobación no tiene test propio**: CA-F00-01.2 (< 5 s) se cumple aun sin la carrera (peor caso ~4 s con los timeouts de `pg`), y un test de ese límite dependería del tiempo y sería frágil en CI (riesgo aceptado). La carrera se mantiene como defensa en profundidad: no depende de cómo implemente `pg` sus timeouts. `@types/pg` no declara `query_timeout` por consulta, así que se amplía el tipo `QueryConfig` (sin `any`). El pool escucha su evento `error` (conexiones inactivas que cierra la BD, p. ej. cuando Neon se suspende) y lo registra en lugar de tumbar el proceso. La conexión se crea en `construirApp` y se cierra en `onClose`. **Tests de integración:** usan la URL fija del PostgreSQL de Docker (nunca `DATABASE_URL`, para no apuntar a Neon por error). La BD que no responde se simula sin mocks con un servidor TCP local que acepta y nunca contesta, un puerto cerrado y un proxy TCP hacia el PostgreSQL real que se congela después de conectar (consulta colgada). | CA-F00-01.2 sin simular la BD con mocks; si la BD se cuelga, el pool no se agota. (Decidido al preparar T-F00-07.) |
+| D-F00-19 | **Web (T-F00-08):** `obtenerSalud()` (`apps/web/src/servicios/salud.ts`) devuelve `RespuestaSalud` **solo** si la combinación es la del contrato (§4): `200` + `estado: "ok"` o `503` + `estado: "degradado"`, con el cuerpo válido según `RespuestaSalud`. Cualquier otra combinación (p. ej. `200` + `degradado`, `500` con cuerpo válido, cuerpo no JSON), un error de red o no recibir respuesta en 6 s devuelve `null` ("No se puede conectar con el servidor"); nunca rechaza. El límite usa `AbortController` + `setTimeout` (comprobable con temporizadores simulados). Script `dev` de la raíz: `pnpm -r --parallel --if-present run dev` (API y web a la vez). `apps/web` tiene los scripts `dev`, `build` (`vite build`), `tipos` y `test`. | Un código HTTP incoherente con el cuerpo indica un intermediario o un fallo, no un estado del sistema: los estados imposibles se tratan como error. (Decidido al preparar T-F00-08.) |
 
 ### Preguntas abiertas para tareas posteriores
 
@@ -148,7 +149,7 @@ Reglas (precisadas al implementar T-F00-03):
 
 ## 6. Web: página de inicio
 
-- `obtenerSalud()` llama a `/api/salud` con un límite de 6 s (por encima de los 5 s del servidor) y valida la respuesta con `RespuestaSalud`.
+- `obtenerSalud()` llama a `/api/salud` con un límite de 6 s (por encima de los 5 s del servidor) y valida la respuesta con `RespuestaSalud` y la coherencia entre código HTTP y estado (D-F00-19).
 - Estados de la página (texto exacto de la spec):
 
 | Resultado | Texto | Versión |
@@ -218,7 +219,7 @@ Consecuencia aceptada: como el health check usa `/api/salud`, si Neon no respond
 | Requisito | Dónde se resuelve |
 |---|---|
 | RF-F00-01 | §4 contrato, `modulos/salud/`, D-F00-05, D-F00-09, D-F00-18 |
-| RF-F00-02 | §6, `PaginaInicio.tsx`, `servicios/salud.ts` |
+| RF-F00-02 | §6, `PaginaInicio.tsx`, `servicios/salud.ts`, D-F00-19 |
 | RF-F00-03 | §6 (versión), D-F00-09 |
 | RNF-F00-01 | §2, §7, README, `docker-compose.yml` |
 | RNF-F00-02 | §8 |

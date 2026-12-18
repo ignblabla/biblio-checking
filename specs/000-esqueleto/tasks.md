@@ -113,8 +113,9 @@ graph LR
 - **Alcance:** `apps/web` con Vite + React + TypeScript; proxy `/api` → `localhost:3000`; `index.html` con
   `lang="es"` y título; `servicios/salud.ts` (límite 6 s, valida con `RespuestaSalud`); `PaginaInicio.tsx`
   con los cuatro estados y textos exactos de §6, el estado en `role="status"`.
+- **Tests (unitarios, Vitest en `apps/web`, entorno node, `fetch` sustituido):** combinaciones válidas (`200`+`ok`, `503`+`degradado`) e inválidas de código y cuerpo (D-F00-19); error de red; límite de 6 s con temporizadores simulados (a 5999 ms sigue esperando; a 6000 ms → sin conexión).
 - **Hecho cuando:** con BD y API en marcha, `pnpm dev` muestra "Sistema operativo" y "Versión local";
-  al parar la API, al recargar se ve "No se puede conectar con el servidor". (Los tests automáticos llegan en T-F00-10.)
+  al parar la API, al recargar se ve "No se puede conectar con el servidor". Tests unitarios de `obtenerSalud()` en verde (los E2E llegan en T-F00-10).
 - **Commit:** `feat: crear página de inicio con el estado del sistema`
 
 ### T-F00-09 · Servir la web desde la API · 🤖 · RNF
