@@ -61,3 +61,4 @@ Caso intermedio: un bug. Si el bug revela que la spec no cubría un caso, añado
 | M6 | El plan traduce cada RF/RNF a decisiones concretas, con trazabilidad y estrategia de pruebas por criterio; solo las decisiones difíciles de revertir merecen ADR. | — |
 | M7 | Tarea = un commit, revisable en ≤30 min, que deja todo en verde, con requisitos, alcance/fuera, tests, "hecho cuando" y commit. Las tareas humanas también van en la lista. | — |
 | M8 | Implementar con el agente: plan antes de código, revisión archivo a archivo, `git status` y `git add` explícitos; cada error del proceso se convierte en regla de la skill. | Aceptar comandos sin pensar en qué pasa si fallan a mitad; dejar que el agente elija en silencio la interpretación más permisiva. |
+| M8 | Las herramientas (extensiones, asistentes de configuración, prompts de proveedores) intentan hacer cosas por ti: si no está en el plan, no se hace; los secretos nunca pasan por el repo, el chat ni el agente. | — |
