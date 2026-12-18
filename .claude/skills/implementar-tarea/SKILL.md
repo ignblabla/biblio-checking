@@ -42,6 +42,8 @@ y después continúas. Ante dos interpretaciones válidas, no elijas en silencio
 - Respeta el "Alcance" y el "Fuera" de la tarea. Nada más, aunque parezca útil: propónlo en el resumen.
 - Crea y modifica archivos **solo con la herramienta de edición de archivos**, nunca con comandos de shell
   (`cat >`, `echo >`, here-docs…), para que pueda revisar cada archivo.
+  Única excepción: `pnpm exec prettier --write <archivos concretos>`, solo para corregir formato en archivos
+  que ya has tocado en esta tarea, nunca sobre carpetas ni todo el repo; dilo en el resumen.
 - Ejecuta los comandos **de uno en uno**, cada uno con un propósito claro.
 - Los scripts de shell que borran, mueven o sobrescriben archivos empiezan con `set -euo pipefail` y comprueban
   el directorio de trabajo antes de escribir; aborta si no es el esperado. Las pruebas que modifican archivos
