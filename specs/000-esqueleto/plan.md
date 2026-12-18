@@ -121,7 +121,7 @@ Reglas (precisadas al implementar T-F00-03):
 - **Valores por defecto** si una variable opcional falta: los de la columna "Local". Una variable opcional **con valor vacío cuenta como ausente** (`PORT=` → 3000).
 - **Valores aceptados:** `PORT` entero de 1 a 65535; `NODE_ENV` `development` | `production` | `test` (`test` lo fija Vitest);
   `LOG_LEVEL` `fatal` | `error` | `warn` | `info` | `debug` | `trace` | `silent`. Un valor no válido se trata igual que una variable obligatoria ausente: la API no arranca y el mensaje nombra la variable sin mostrar su valor.
-- **`DATABASE_URL`:** obligatoria, no vacía y con esquema `postgres://` o `postgresql://`; así una errata se detecta al arrancar.
+- **`DATABASE_URL`:** obligatoria, no vacía, con esquema `postgres://` o `postgresql://` **y con nombre de servidor**; así una errata se detecta al arrancar.
 - **Versión (D-F00-09):** se recortan los espacios de `RENDER_GIT_COMMIT`; si queda vacía o no existe → `local`.
 - **Ningún mensaje de error muestra valores** de variables, solo sus nombres.
 - **Identificadores** (en español, según CLAUDE.md): tipo `Config` con `{ urlBd, puerto, entorno, nivelLog, version }`;
