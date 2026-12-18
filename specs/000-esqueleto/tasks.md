@@ -121,7 +121,7 @@ graph LR
 ### T-F00-09 · Servir la web desde la API · 🤖 · RNF
 - **Requisitos:** RNF-F00-04 · **Plan:** D-F00-07, `plugins/web.ts`
 - **Alcance:** la API sirve `apps/web/dist` y devuelve `index.html` en cualquier `GET` fuera de `/api` que no
-  sea un archivo; script `build` de la raíz que compila web y API; script `start` de la API.
+  sea un archivo (los `/assets/...` inexistentes responden el 404 uniforme, D-F00-21); script `start` de la API (TypeScript nativo, D-F00-20; `pnpm build` ya compila la web).
 - **Tests (integración):** `GET /ruta-interna-de-prueba` → `200` con el HTML de la app;
   `GET /api/no-existe` sigue devolviendo el 404 uniforme (no el HTML).
 - **Hecho cuando:** tras `pnpm build` y `pnpm --filter api start`, `http://localhost:3000` muestra la página
