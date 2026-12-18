@@ -15,7 +15,7 @@
 | T-F00-04 | Crear el proyecto de Neon | 🧑 | — | RNF-F00-03, D-F00-08 | ✅ |
 | T-F00-05 | PostgreSQL local y migraciones | 🤖 | 03, 04 | RNF-F00-01, RNF-F00-08 | ✅ |
 | T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ✅ |
-| T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ⬜ |
+| T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ✅ |
 | T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ⬜ |
 | T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ⬜ |
 | T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ⬜ |
@@ -152,6 +152,7 @@ graph LR
 - **Alcance:** `.github/workflows/ci.yml` con el job `verificar` tal como lo describe §8.
 - **Hecho cuando:** tras el push, el check `verificar` aparece **en verde** en GitHub para el último commit
   de la rama.
+- **Notas de T-F00-07:** los tests de integración usan la URL fija `postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre` (no leen `DATABASE_URL`, D-F00-18): el servicio `postgres` de CI debe usar esas credenciales, esa base de datos y el puerto 5432, y el job debe esperar a que esté listo antes de `pnpm test`.
 - **Commit:** `ci: añadir workflow de verificación`
 
 ### T-F00-13 · Proteger `main` · 🧑 · RNF
