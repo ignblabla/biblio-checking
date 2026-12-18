@@ -45,7 +45,7 @@ LOCAL                                   CI (GitHub Actions)                 DEMO
 │   │       ├── app.ts                # construirApp(config): registra plugins y rutas (testeable sin red)
 │   │       ├── config.ts             # validación de variables de entorno con Zod
 │   │       ├── bd/conexion.ts        # crearConexionBd(urlBd): conexión PostgreSQL (pg + Drizzle) con tiempo de conexión
-│       ├── bd/esquema.ts         # esquema de Drizzle (vacío en F00; F01 añade tablas)
+│   │       ├── bd/esquema.ts         # esquema de Drizzle (vacío en F00; F01 añade tablas)
 │   │       ├── plugins/errores.ts    # formato uniforme de errores y 404 de /api
 │   │       ├── plugins/web.ts        # sirve la SPA compilada y el fallback a index.html
 │   │       └── modulos/salud/
