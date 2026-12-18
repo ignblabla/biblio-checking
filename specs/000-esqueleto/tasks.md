@@ -16,7 +16,7 @@
 | T-F00-05 | PostgreSQL local y migraciones | 🤖 | 03, 04 | RNF-F00-01, RNF-F00-08 | ✅ |
 | T-F00-06 | App Fastify: logs y errores uniformes | 🤖 | 03 | RNF-F00-04, RNF-F00-06, RNF-F00-07 | ✅ |
 | T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ✅ |
-| T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ⬜ |
+| T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ✅ |
 | T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ⬜ |
 | T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ⬜ |
 | T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ⬜ |
@@ -127,6 +127,7 @@ graph LR
 - **Hecho cuando:** tras `pnpm build` y `pnpm --filter api start`, `http://localhost:3000` muestra la página
   de inicio y recargar en una ruta interna también.
 - **Notas de T-F00-06:** el cambio se hace en `setNotFoundHandler` de `plugins/errores.ts` (`GET` fuera de `/api` → `index.html`, D-F00-16); CA-RNF-F00-04.2 debe seguir en verde. Al decidir Q-F00-02: `servidor.ts` resuelve el `.env` con `import.meta.dirname` + `../../../.env`; si `start` usa código compilado, comprobar que esa ruta sigue apuntando a la raíz del repo.
+- **Notas de T-F00-08:** `pnpm build` ya compila la web en `apps/web/dist` (ignorada por git); falta la parte de la API.
 - **Commit:** `feat: servir la web desde la API en el mismo origen`
 
 ### T-F00-10 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
@@ -136,6 +137,7 @@ graph LR
   Cada test lleva en su nombre el ID del criterio.
 - **Hecho cuando:** `pnpm e2e` en verde en local, con axe sin infracciones.
 - **Notas de T-F00-06:** fuera de `NODE_ENV=production` la API escucha solo en `localhost` (D-F00-17): Playwright (y CI en T-F00-12) debe usar `http://localhost:3000`.
+- **Notas de T-F00-08:** sin test automático hasta aquí: los textos en pantalla de CA-F00-02.1 a 02.3, CA-F00-02.4, CA-F00-03.1, CA-F00-03.2 y RNF-F00-09 (solo hubo verificación manual). Cubrir también la API caída de verdad (no solo `/api/salud` interceptada). La versión está fuera de `role="status"` a propósito: se anuncia el estado, no la versión. Las comprobaciones de accesibilidad, en el navegador limpio de Playwright: las extensiones del navegador inyectan elementos en el DOM.
 - **Commit:** `test: añadir tests E2E y de accesibilidad de la página de inicio`
 
 ### T-F00-11 · README de arranque · 🤖 + 🧑 · RNF
@@ -145,6 +147,7 @@ graph LR
   (El README de portfolio completo llega en M12.)
 - **Verificación (🧑):** clonar el repo en otra carpeta y seguir el README al pie de la letra.
 - **Notas de T-F00-05:** `README.md` ya existe (lo creó GitHub): se modifica, no se crea. Incluir un apartado de problemas frecuentes: el puerto 5432 debe estar libre (un PostgreSQL instalado en el sistema lo ocupa) y el arranque de la BD es `docker compose up -d --wait`.
+- **Notas de T-F00-08:** `pnpm dev` arranca la API y la web a la vez (la web en `http://localhost:5173`).
 - **Hecho cuando:** el clon limpio arranca siguiendo solo el README.
 - **Commit:** `docs: añadir README con instrucciones de arranque`
 
@@ -169,6 +172,7 @@ graph LR
   de §9; añadir `DATABASE_URL` de Neon como variable secreta y `NODE_ENV=production`;
   Auto-Deploy en **After CI Checks Pass**; health check `/api/salud`.
 - **Notas de T-F00-06:** `NODE_ENV=production` es imprescindible: sin ella la API escucha solo en `localhost` y Render no puede llegar a ella (D-F00-17).
+- **Notas de T-F00-08:** `vite` y `@vitejs/plugin-react` son `devDependencies` de `apps/web`: si el build de Render las omite (Q-F00-03), también fallará la compilación de la web.
 - **Hecho cuando:** el servicio está configurado (el primer despliegue llegará al fusionar en T-F00-15).
 - **Commit:** ninguno.
 
