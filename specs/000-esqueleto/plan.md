@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.7** · Fecha: 2026-12-16 (D-F00-13/14/15 y §7 durante T-F00-05) · Deriva de: `spec.md` v0.2
+> Estado: **v0.8** · Fecha: 2026-12-16 (D-F00-06, D-F00-16/17 y §4 durante T-F00-06) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -74,7 +74,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-03 | Tests: Vitest (unitarios e integración) y Playwright + `@axe-core/playwright` (E2E y accesibilidad). | Stack fijado en CLAUDE.md; axe automatiza la parte comprobable de RNF-F00-09. |
 | D-F00-04 | `app.ts` separado de `servidor.ts`. | Los tests de integración usan `app.inject()` de Fastify: peticiones HTTP simuladas sin abrir puertos. |
 | D-F00-05 | Conexión a PostgreSQL con el driver `pg` y Drizzle. `bd/conexion.ts` fija el **tiempo de conexión máx. 2 s**; el **límite de 2 s de la consulta de salud** lo aplica `comprobarSalud()` (T-F00-07). No se limita globalmente la duración de las demás consultas. | Garantiza responder en ≤ 5 s aunque la BD no responda (CA-F00-01.2). |
-| D-F00-06 | Logs con el logger integrado de Fastify (pino, JSON). Identificador de petición: se reutiliza la cabecera `x-request-id` si llega, o se genera un UUID; se devuelve en la respuesta. Se ocultan las cabeceras `authorization` y `cookie`. | RNF-F00-06. |
+| D-F00-06 | **Logs** con el logger integrado de Fastify (pino, JSON) y nivel `config.nivelLog`. **Un único registro por petición** (`disableRequestLogging` + gancho `onResponse`), `peticion atendida`, con `idPeticion`, `metodo`, `ruta` (sin query string), `codigo` y `duracionMs`; **sin IP ni cabeceras** (la IP es un dato personal). Se ocultan `authorization` y `cookie`. **Identificador de petición:** se reutiliza `x-request-id` solo si cumple `^[A-Za-z0-9._-]{1,128}$` (el cliente no es de confianza: evita registros gigantes o inyectados); si no, se genera un UUID. Se devuelve en la respuesta. | RNF-F00-06. (Precisado al implementar T-F00-06.) |
 | D-F00-07 | Mismo origen: `@fastify/static` sirve `apps/web/dist`; cualquier `GET` fuera de `/api` que no sea un archivo devuelve `index.html`. En local, Vite redirige `/api` a la API. | RNF-F00-04, ADR-0001. |
 | D-F00-08 | PostgreSQL local en Docker con la **misma versión mayor** que el proyecto de Neon: **PostgreSQL 18** (proyecto `sitiolibre` creado el 2026-12-18 en AWS Europe Central 1, Frankfurt). | ADR-0002: mismo motor en local, CI y demo. |
 | D-F00-09 | Versión = primeros 7 caracteres de `RENDER_GIT_COMMIT` (variable que Render define en cada despliegue); si no existe, está vacía **o solo contiene espacios**, `local` (el contrato exige una versión no vacía, §4). | CA-F00-01.4 sin configuración manual. |
@@ -84,6 +84,8 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-13 | **Carga de `.env` (resuelve Q-F00-01):** `drizzle.config.ts` y el arranque de la API (T-F00-06) cargan el `.env` de la raíz con `process.loadEnvFile` de Node **solo si existe**; no sobrescribe variables ya definidas. Después se valida con `obtenerConfig()`. En Render no hay `.env`: se usan las variables del servicio. | Sin dependencias; un único mecanismo para herramientas y API. (Decidido al implementar T-F00-05.) |
 | D-F00-14 | **Nombres de la capa de datos:** `crearConexionBd(urlBd)` devuelve `ConexionBd = { bd, pool }` (`pool` permite cerrar la conexión). No se usa la palabra "cliente" en identificadores: en el glosario es un sinónimo prohibido de *estudiante*. | Un concepto = una palabra (glosario). (Decidido al implementar T-F00-05.) |
 | D-F00-15 | **Scripts de instalación de dependencias, denegados por defecto.** pnpm 12 hace fallar `pnpm install` si una dependencia tiene scripts de instalación sin decidir. Se **deniegan** los de `esbuild` (llega con `drizzle-kit`): funciona con su binario precompilado, que llega como paquete opcional por plataforma (`@esbuild/*`). La decisión se registra en `pnpm-workspace.yaml` (`pnpm approve-builds '!esbuild'`). Cualquier dependencia nueva con scripts de instalación se decide de forma explícita (permitir o denegar) y se anota aquí. | Mínimo privilegio frente a ataques a la cadena de suministro: se ejecuta el menor código de terceros posible en local, CI y Render, y `pnpm install --frozen-lockfile` no falla. (Decidido al implementar T-F00-05.) |
+| D-F00-16 | **Errores 4xx que genera Fastify** (p. ej. URL mal codificada): se conserva su código HTTP 4xx y se responden con el formato uniforme, `codigo: PETICION_NO_VALIDA` y el mensaje genérico "Petición no válida". | RNF-F00-07 en todas las respuestas de error y códigos HTTP correctos (CLAUDE.md). (Decidido al implementar T-F00-06.) |
+| D-F00-17 | **Dirección de escucha:** `0.0.0.0` si `NODE_ENV=production` (lo exige Render); `localhost` en los demás entornos, para no exponer la API a la red local. | Coherente con §7 (PostgreSQL solo en `127.0.0.1`). (Decidido al implementar T-F00-06.) |
 
 ### Preguntas abiertas para tareas posteriores
 
@@ -116,6 +118,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | Caso | Código HTTP | `codigo` |
 |---|---|---|
 | Ruta `/api/...` inexistente | `404` | `NO_ENCONTRADO` |
+| Petición mal formada detectada por Fastify | El `4xx` original | `PETICION_NO_VALIDA` (mensaje "Petición no válida", D-F00-16) |
 | Error no controlado | `500` | `ERROR_INTERNO` (mensaje genérico; traza solo en el log) |
 
 ## 5. Configuración (variables de entorno)
