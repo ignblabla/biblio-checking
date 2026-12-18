@@ -1,4 +1,5 @@
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { ARCHIVO_INDICE, esRutaDeLaWeb } from './web.ts';
 
 /** Códigos de error de la API (plan de F00, §4). */
 export const CODIGO_NO_ENCONTRADO = 'NO_ENCONTRADO';
@@ -57,10 +58,14 @@ export function responderError(
  * Registra el formato uniforme de errores (RNF-F00-07, D-F00-16) en la instancia raíz, para que
  * se aplique a todas las rutas. No es un plugin encapsulado a propósito: un plugin registrado con
  * `register` solo afectaría a sus propias rutas.
+ * `tieneWeb` indica si la web está disponible (lo devuelve `registrarWeb`).
  */
-export function registrarErrores(app: FastifyInstance): void {
-  // D-F00-16: 404 uniforme en todas las rutas hasta T-F00-09 (que servirá la SPA fuera de /api).
+export function registrarErrores(app: FastifyInstance, tieneWeb: boolean): void {
   app.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
+    // D-F00-21: la SPA resuelve sus rutas en el navegador; el resto, 404 uniforme.
+    if (tieneWeb && esRutaDeLaWeb(request)) {
+      return reply.sendFile(ARCHIVO_INDICE);
+    }
     return reply
       .code(404)
       .send(crearRespuestaError(request, CODIGO_NO_ENCONTRADO, MENSAJE_NO_ENCONTRADO));

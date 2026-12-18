@@ -11,6 +11,7 @@ import { crearConexionBd } from './bd/conexion.ts';
 import type { Config } from './config.ts';
 import { registrarRutaSalud } from './modulos/salud/ruta.ts';
 import { registrarErrores, responderError } from './plugins/errores.ts';
+import { registrarWeb, RUTA_WEB } from './plugins/web.ts';
 
 /** Cabecera con el identificador de petición, de entrada y de salida (D-F00-06). */
 export const CABECERA_ID_PETICION = 'x-request-id';
@@ -32,6 +33,8 @@ export type DestinoLog = { write(linea: string): void };
 export type OpcionesApp = {
   /** Solo para tests: recoge el log en lugar de escribirlo en la salida estándar. */
   destinoLog?: DestinoLog;
+  /** Solo para tests: carpeta de la web compilada. Por defecto, `apps/web/dist`. */
+  rutaWeb?: string;
 };
 
 /** Reutiliza `x-request-id` si es válido; si falta o no lo es, genera un UUID (D-F00-06). */
@@ -83,7 +86,7 @@ class RegistroPeticiones extends LogController {
 
 /**
  * Construye la app Fastify sin abrir puertos (D-F00-04): los tests la usan con `app.inject()`
- * y `servidor.ts` la pone a escuchar.
+ * y `servidor.ts` la pone a escuchar. Lanza `ErrorWeb` si en producción falta la web compilada (D-F00-21).
  */
 export function construirApp(config: Config, opciones: OpcionesApp = {}): FastifyInstance {
   const app = fastify({
@@ -112,7 +115,9 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
     reply.header(CABECERA_ID_PETICION, request.id);
   });
 
-  registrarErrores(app);
+  // Antes de crear la conexión a la BD: si lanza `ErrorWeb`, no queda nada abierto.
+  const tieneWeb = registrarWeb(app, opciones.rutaWeb ?? RUTA_WEB, config.entorno);
+  registrarErrores(app, tieneWeb);
 
   // D-F00-18: la conexión se crea aquí (no conecta hasta la primera consulta) y se cierra con la app.
   const conexion = crearConexionBd(config.urlBd);

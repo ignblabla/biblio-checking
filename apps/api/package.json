@@ -4,12 +4,14 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/servidor.ts",
+    "start": "node src/servidor.ts",
     "tipos": "tsc",
     "test": "vitest run",
     "bd:generar": "drizzle-kit generate",
     "bd:migrar": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@fastify/static": "11.0.0",
     "compartido": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.10",
