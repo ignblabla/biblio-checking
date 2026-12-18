@@ -90,6 +90,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 |---|---|---|
 | ~~Q-F00-01~~ | ~~¿Cómo carga la API el archivo `.env` en local?~~ | **Resuelta en T-F00-05 → D-F00-13** |
 | Q-F00-02 | ¿La API se ejecuta como TypeScript nativo de Node 26 (coherente con D-F00-12) o compilada a JavaScript? Afecta a `build` y `start` (§9) | T-F00-09 |
+| Q-F00-03 | Si Render aplica `NODE_ENV=production` también durante el build, `pnpm install` omite las `devDependencies` (drizzle-kit, TypeScript…) y fallarían el build y `bd:migrar`. ¿Cómo se configura el build para que las instale? (Detectado en T-F00-05) | T-F00-14 |
 
 ## 4. Contrato de la API
 
