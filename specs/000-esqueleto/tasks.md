@@ -18,7 +18,7 @@
 | T-F00-07 | Consulta de salud | 🤖 | 02, 05, 06 | RF-F00-01 | ✅ |
 | T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ✅ |
 | T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ✅ |
-| T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ⬜ |
+| T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ✅ |
 | T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ⬜ |
 | T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ⬜ |
 | T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ⬜ |
@@ -150,6 +150,7 @@ graph LR
 - **Notas de T-F00-05:** `README.md` ya existe (lo creó GitHub): se modifica, no se crea. Incluir un apartado de problemas frecuentes: el puerto 5432 debe estar libre (un PostgreSQL instalado en el sistema lo ocupa) y el arranque de la BD es `docker compose up -d --wait`.
 - **Notas de T-F00-08:** `pnpm dev` arranca la API y la web a la vez (la web en `http://localhost:5173`).
 - **Notas de T-F00-09:** para ver la app compilada en local: `pnpm build` y `pnpm --filter api start` (`http://localhost:3000`). Si se recompila la web, hay que reiniciar la API.
+- **Notas de T-F00-10:** documentar `pnpm e2e` y la instalación de Chromium, una sola vez: `pnpm --filter e2e exec playwright install chromium`. En Windows, al terminar los E2E pueden aparecer líneas `[WebServer] … Command failed`: es Playwright parando la API y el resultado sigue siendo correcto.
 - **Hecho cuando:** el clon limpio arranca siguiendo solo el README.
 - **Commit:** `docs: añadir README con instrucciones de arranque`
 
@@ -160,6 +161,7 @@ graph LR
   de la rama.
 - **Notas de T-F00-07:** los tests de integración usan la URL fija `postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre` (no leen `DATABASE_URL`, D-F00-18): el servicio `postgres` de CI debe usar esas credenciales, esa base de datos y el puerto 5432, y el job debe esperar a que esté listo antes de `pnpm test`.
 - **Notas de T-F00-09:** en el job, `pnpm test` va antes de `pnpm build` (los tests no necesitan `dist`), y `pnpm build` antes de arrancar la API para los E2E.
+- **Notas de T-F00-10:** el job no arranca la API: lo hace `pnpm e2e` (D-F00-22), que además compila la web, así que el `pnpm build` previo de §8 sobra para los E2E (decidir si se mantiene). En Ubuntu, instalar Chromium con `--with-deps`. Los E2E usan la misma URL fija de PostgreSQL que los tests de integración.
 - **Commit:** `ci: añadir workflow de verificación`
 
 ### T-F00-13 · Proteger `main` · 🧑 · RNF
