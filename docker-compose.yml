@@ -14,7 +14,7 @@ services:
       # Desde la imagen 18, los datos viven en /var/lib/postgresql/18/docker: se monta el directorio padre.
       - datos-bd:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U sitiolibre -d sitiolibre']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U sitiolibre -d sitiolibre']
       interval: 5s
       timeout: 5s
       retries: 10
