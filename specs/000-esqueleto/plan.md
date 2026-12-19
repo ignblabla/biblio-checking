@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.14** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08; D-F00-20 y D-F00-21 durante T-F00-09; D-F00-22 durante T-F00-10; D-F00-23 durante T-F00-11; D-F00-24 durante T-F00-12) · Deriva de: `spec.md` v0.2
+> Estado: **v0.15** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08; D-F00-20 y D-F00-21 durante T-F00-09; D-F00-22 durante T-F00-10; D-F00-23 durante T-F00-11; D-F00-24 durante T-F00-12; D-F00-25 durante T-F00-14) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -94,6 +94,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-22 | **Tests E2E (T-F00-10):** `e2e/` es un workspace de pnpm con `package.json` y `tsconfig.json` propios, así que `pnpm tipos` lo comprueba. Su script se llama `e2e`, no `test`: `pnpm test` no abre el navegador. `pnpm e2e` compila la web (`pnpm build`) y después Playwright arranca y para la API en un **puerto propio, el 3100**, para poder ejecutarse con `pnpm dev` en marcha. **Nunca reutiliza un servidor ya abierto**: si el 3100 está ocupado, falla con un mensaje claro. Playwright fija las variables de esa API sin depender del `.env`: `PORT=3100`, `NODE_ENV=development` (escucha solo en `localhost`, D-F00-17), `LOG_LEVEL=warn`, `RENDER_GIT_COMMIT` vacía (versión `local`) y la `DATABASE_URL` del PostgreSQL de Docker (nunca la de Neon, como en D-F00-18). Solo se usa Chromium. Los estados degradado y sin API se simulan **interceptando `/api/salud`** en el navegador: con la API parada de verdad, la página no carga (mismo origen), y para `obtenerSalud()` un fallo de red real y uno interceptado son el mismo caso. **axe:** reglas A y AA de WCAG 2.0, 2.1 y 2.2 más las de buenas prácticas, en los tres estados de la página; el test exige además que axe haya **evaluado** el contraste (una regla sin evaluar no cuenta como infracción y pasaría inadvertida). | Los E2E no pueden dar verde contra una web antigua, otro servidor u otra base de datos. (Decidido al preparar T-F00-10.) |
 | D-F00-23 | **`pnpm dev` aplica las migraciones (T-F00-11):** el script `dev` de la raíz ejecuta en orden `pnpm --filter api bd:comprobar`, `pnpm --filter api bd:migrar` y `pnpm -r --parallel --if-present run dev`; si un paso falla, no sigue. `bd:comprobar` (`node src/bd/comprobar.ts`) abre y cierra una conexión con `crearConexionBd` (máx. 2 s, D-F00-05). Si no lo consigue, escribe en la salida de error que no se puede conectar con la base de datos y que se arranca con `docker compose up -d --wait`, añade el código del error si existe (p. ej. `ECONNREFUSED`), sin mostrar valores de variables, y termina con código 1. Si la configuración no es válida, escribe el mensaje de `ErrorConfig` y termina con código 1. **También falla si el servidor de `DATABASE_URL` no es `localhost` ni `127.0.0.1`**, para no migrar Neon por error. Consecuencias: `pnpm dev` ya no arranca con la BD parada (para ver el estado degradado en local, se para la BD después de arrancar); `start`, `bd:migrar` y el build de Render no cambian. | RNF-F00-01: el arranque sigue en 3 comandos cuando F01 añada tablas. `drizzle-kit migrate` termina con código 1 sin decir el motivo si la BD no responde, por eso se comprueba antes. Mismo principio que D-F00-18 y D-F00-22: el entorno local nunca toca la BD de la demo. (Decidido al preparar T-F00-11.) |
 | D-F00-24 | **Workflow de CI (T-F00-12):** las migraciones se aplican **antes** de `pnpm test`, sobre una BD vacía. No hay paso `pnpm build` propio: `pnpm e2e` ya compila la web (D-F00-22) y, si la compilación falla, falla el job. Las *actions* externas se fijan por el **SHA completo** del commit, con la versión en un comentario; el SHA se obtiene del repositorio oficial con `git ls-remote --tags` (en etiquetas anotadas, el de la línea `^{}`). El token del workflow solo tiene `contents: read` y no se guarda en la configuración de git (`persist-credentials: false`). Ubuntu fijado a `ubuntu-24.04` y tiempo máximo de 15 minutos. `DATABASE_URL` se define solo en el paso de migraciones, con la URL de desarrollo: **el workflow no usa ningún secreto**. El grupo de concurrencia es `github.ref`, así que la ejecución de un push y la de su pull request no se cancelan entre sí. En CI, Playwright **prohíbe `test.only`** (`forbidOnly`), para que un test aislado olvidado no deje el check en verde con un solo test ejecutado (Vitest ya lo hace por defecto en CI). | Desde F01 los tests necesitarán las tablas. Mínimo privilegio y cadena de suministro, como en D-F00-15: una etiqueta se puede mover, un SHA no. Si push y pull request compartieran grupo, una cancelación podría dejar `verificar` como cancelado en un commit correcto y bloquear la fusión. (Decidido al preparar T-F00-12.) |
+| D-F00-25 | **Render (resuelve Q-F00-03):** `NODE_ENV=production` **no** se define como variable del servicio, porque Render aplica las variables también al build y `pnpm install` omitiría las `devDependencies` (vite, drizzle-kit…). Se fija **solo al arrancar**, en el start command: `NODE_ENV=production pnpm --filter api start`. Node 26 no trae Corepack y Render no garantiza la versión de pnpm, así que el build command la instala explícitamente: `npm install -g pnpm@12.29.0` (la de `packageManager`). La versión de Node la toma Render de `.node-version`. `bd:comprobar` (D-F00-23) **no** forma parte del build: solo admite BD locales y rechazaría la de Neon. | Mismo código y mismas versiones que en local y en CI; la producción sigue escuchando en `0.0.0.0` y exigiendo la web compilada (D-F00-17, D-F00-21). (Decidido al preparar T-F00-14.) |
 
 ### Preguntas abiertas para tareas posteriores
 
@@ -101,7 +102,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 |---|---|---|
 | ~~Q-F00-01~~ | ~~¿Cómo carga la API el archivo `.env` en local?~~ | **Resuelta en T-F00-05 → D-F00-13** |
 | ~~Q-F00-02~~ | ~~¿La API se ejecuta como TypeScript nativo de Node 26 (coherente con D-F00-12) o compilada a JavaScript? Afecta a `build` y `start` (§9)~~ | **Resuelta en T-F00-09 → D-F00-20** |
-| Q-F00-03 | Si Render aplica `NODE_ENV=production` también durante el build, `pnpm install` omite las `devDependencies` (drizzle-kit, TypeScript…) y fallarían el build y `bd:migrar`. ¿Cómo se configura el build para que las instale? (Detectado en T-F00-05) | T-F00-14 |
+| ~~Q-F00-03~~ | ~~Si Render aplica `NODE_ENV=production` también durante el build, `pnpm install` omite las `devDependencies` (drizzle-kit, TypeScript…) y fallarían el build y `bd:migrar`. ¿Cómo se configura el build para que las instale? (Detectado en T-F00-05)~~ | **Resuelta en T-F00-14 → D-F00-25** |
 
 ## 4. Contrato de la API
 
@@ -190,11 +191,12 @@ Reglas (precisadas al implementar T-F00-03):
 
 | Ajuste | Valor |
 |---|---|
-| Build command | `pnpm install --frozen-lockfile && pnpm build && pnpm --filter api bd:migrar` |
-| Start command | `pnpm --filter api start` |
+| Build command | `npm install -g pnpm@12.29.0 && pnpm install --frozen-lockfile && pnpm build && pnpm --filter api bd:migrar` |
+| Start command | `NODE_ENV=production pnpm --filter api start` |
 | Auto-Deploy | **After CI Checks Pass** (RNF-F00-03) |
 | Health check path | `/api/salud` |
-| Variables | `DATABASE_URL` (secreta), `NODE_ENV=production` |
+| Variables | `DATABASE_URL` (secreta). **No** se define `NODE_ENV` como variable: va en el start command (D-F00-25). `PORT` y `RENDER_GIT_COMMIT` los pone Render |
+| Versión de Node | La de `.node-version` (Render la lee sin configurar nada) |
 
 Consecuencia aceptada: como el health check usa `/api/salud`, si Neon no responde durante un despliegue, el nuevo despliegue no se activa y sigue la versión anterior.
 

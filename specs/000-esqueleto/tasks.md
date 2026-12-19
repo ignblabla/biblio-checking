@@ -177,11 +177,11 @@ graph LR
 - **Commit:** ninguno.
 
 ### T-F00-14 · Servicio web en Render · 🧑 · RNF
-- **Requisitos:** RNF-F00-03, RNF-F00-08 · **Plan:** §9
+- **Requisitos:** RNF-F00-03, RNF-F00-08 · **Plan:** §9, D-F00-25
 - **Pasos:** crear el servicio web gratuito `sitiolibre` (Frankfurt, rama `main`) con los ajustes de la tabla
-  de §9; añadir `DATABASE_URL` de Neon como variable secreta y `NODE_ENV=production`;
+  de §9; añadir `DATABASE_URL` de Neon como variable secreta (y **no** `NODE_ENV`: va en el start command, D-F00-25);
   Auto-Deploy en **After CI Checks Pass**; health check `/api/salud`.
-- **Notas de T-F00-06:** `NODE_ENV=production` es imprescindible: sin ella la API escucha solo en `localhost` y Render no puede llegar a ella (D-F00-17).
+- **Notas de T-F00-06:** `NODE_ENV=production` es imprescindible: sin ella la API escucha solo en `localhost` y Render no puede llegar a ella (D-F00-17). Desde D-F00-25 se fija en el start command.
 - **Notas de T-F00-08:** `vite` y `@vitejs/plugin-react` son `devDependencies` de `apps/web`: si el build de Render las omite (Q-F00-03), también fallará la compilación de la web.
 - **Notas de T-F00-09:** si el build de Render no genera la web, la API no arranca en producción (código 1, D-F00-21) y sigue en servicio la versión anterior.
 - **Hecho cuando:** el servicio está configurado (el primer despliegue llegará al fusionar en T-F00-15).
