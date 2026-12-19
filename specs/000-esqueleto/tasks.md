@@ -19,7 +19,7 @@
 | T-F00-08 | Web: página de inicio | 🤖 | 02 | RF-F00-02, RF-F00-03, RNF-F00-09 | ✅ |
 | T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ✅ |
 | T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ✅ |
-| T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ⬜ |
+| T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ✅ |
 | T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ⬜ |
 | T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ⬜ |
 | T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ⬜ |
@@ -163,6 +163,7 @@ graph LR
 - **Notas de T-F00-07:** los tests de integración usan la URL fija `postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre` (no leen `DATABASE_URL`, D-F00-18): el servicio `postgres` de CI debe usar esas credenciales, esa base de datos y el puerto 5432, y el job debe esperar a que esté listo antes de `pnpm test`.
 - **Notas de T-F00-09:** en el job, `pnpm test` va antes de `pnpm build` (los tests no necesitan `dist`), y `pnpm build` antes de arrancar la API para los E2E.
 - **Notas de T-F00-10:** el job no arranca la API: lo hace `pnpm e2e` (D-F00-22), que además compila la web, así que el `pnpm build` previo de §8 sobra para los E2E (decidir si se mantiene). En Ubuntu, instalar Chromium con `--with-deps`. Los E2E usan la misma URL fija de PostgreSQL que los tests de integración.
+- **Notas de T-F00-11:** `pnpm test` y `pnpm e2e` no aplican migraciones (solo `pnpm dev`, D-F00-23). Hoy da igual porque la única migración está vacía, pero desde F01 el job debe migrar **antes** de `pnpm test` (§8 lo hace después: ajustarlo). Los tests de `bd:comprobar` también usan el PostgreSQL de `localhost:5432` con las credenciales fijas.
 - **Commit:** `ci: añadir workflow de verificación`
 
 ### T-F00-13 · Proteger `main` · 🧑 · RNF
@@ -188,6 +189,7 @@ graph LR
 - **Pasos:** abrir el PR `feature/000-esqueleto` → `main`; esperar `verificar` en verde; fusionar;
   comprobar en Render que se aplicó la migración en el build y que el despliegue terminó;
   abrir la URL pública y ver "Sistema operativo" y "Versión <commit>"; consultar `/api/salud`.
+- **Notas de T-F00-11:** el `git clone` del README solo funcionará tras fusionar (hasta entonces `main` no tiene el código). Después, añadir al README la URL de la demo.
 - **Hecho cuando:** la demo pública muestra el estado y la versión del commit fusionado.
 - **Commit:** ninguno (el merge).
 
