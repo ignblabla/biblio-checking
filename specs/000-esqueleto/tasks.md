@@ -22,7 +22,7 @@
 | T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ✅ |
 | T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ✅ |
 | T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ✅ |
-| T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ⬜ |
+| T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ✅ |
 | T-F00-15 | Fusionar y verificar el primer despliegue | 🧑 | 11, 13, 14 | RNF-F00-03, RNF-F00-08, RF-F00-01..03 | ⬜ |
 | T-F00-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
 
@@ -185,6 +185,7 @@ graph LR
 - **Notas de T-F00-08:** `vite` y `@vitejs/plugin-react` son `devDependencies` de `apps/web`: si el build de Render las omite (Q-F00-03), también fallará la compilación de la web.
 - **Notas de T-F00-09:** si el build de Render no genera la web, la API no arranca en producción (código 1, D-F00-21) y sigue en servicio la versión anterior.
 - **Hecho cuando:** el servicio está configurado (el primer despliegue llegará al fusionar en T-F00-15).
+- **Resultado (2026-12-19):** servicio `sitiolibre` (Frankfurt, Free) en `https://sitiolibre.onrender.com`. El primer despliegue, desde `main`, falló con `EROFS` (sin `.node-version`, Node 24 por defecto). Un despliegue de prueba desde `feature/000-esqueleto` confirmó D-F00-25: Node 26.15.1 de `.node-version`, pnpm 12.29.0, `--frozen-lockfile`, web compilada, migraciones aplicadas en Neon, API en `0.0.0.0:10000` y health check `/api/salud` en 200 → *Live*. Después, la rama del servicio se volvió a poner en `main`.
 - **Commit:** ninguno.
 
 ### T-F00-15 · Fusionar y verificar el primer despliegue · 🧑 · RNF/RF
@@ -194,6 +195,7 @@ graph LR
   abrir la URL pública y ver "Sistema operativo" y "Versión <commit>"; consultar `/api/salud`.
 - **Notas de T-F00-11:** el `git clone` del README solo funcionará tras fusionar (hasta entonces `main` no tiene el código). Después, añadir al README la URL de la demo.
 - **Notas de T-F00-12:** el PR mostrará `verificar` dos veces (la ejecución del push y la del pull request): es lo esperado.
+- **Notas de T-F00-14:** la rama del servicio en Render debe ser `main` (se cambió temporalmente a `feature/000-esqueleto` para el despliegue de prueba). Hasta que `main` tenga el código, sus despliegues fallan y sigue en servicio el de prueba. Tras fusionar, Render despliega cuando `verificar` pase en `main`.
 - **Hecho cuando:** la demo pública muestra el estado y la versión del commit fusionado.
 - **Commit:** ninguno (el merge).
 
