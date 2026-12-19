@@ -21,7 +21,7 @@
 | T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ✅ |
 | T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ✅ |
 | T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ✅ |
-| T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ⬜ |
+| T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ✅ |
 | T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ⬜ |
 | T-F00-15 | Fusionar y verificar el primer despliegue | 🧑 | 11, 13, 14 | RNF-F00-03, RNF-F00-08, RF-F00-01..03 | ⬜ |
 | T-F00-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
@@ -173,6 +173,7 @@ graph LR
   exigir el check `verificar`, bloquear force push y borrado, **sin excepciones** (bypass list vacía).
 - **Notas de T-F00-12:** el check se llama `verificar`; ya se ha ejecutado, así que GitHub lo ofrecerá en la lista de checks.
 - **Hecho cuando:** un `git push` directo a `main` es rechazado.
+- **Resultado (2026-12-19):** ruleset `proteger-main` activo, sin excepciones (PR obligatorio con 0 aprobaciones, check `verificar` de GitHub Actions, sin borrado ni force push). Un push directo a `main` fue rechazado con `GH013` nombrando el PR obligatorio y el check `verificar`.
 - **Commit:** ninguno.
 
 ### T-F00-14 · Servicio web en Render · 🧑 · RNF
