@@ -136,8 +136,8 @@ graph LR
   script `e2e`. Estados degradado y sin API mediante interceptación de `/api/salud` en el navegador.
   Cada test lleva en su nombre el ID del criterio.
 - **Hecho cuando:** `pnpm e2e` en verde en local, con axe sin infracciones.
-- **Notas de T-F00-06:** fuera de `NODE_ENV=production` la API escucha solo en `localhost` (D-F00-17): Playwright (y CI en T-F00-12) debe usar `http://localhost:3000`.
-- **Notas de T-F00-08:** sin test automático hasta aquí: los textos en pantalla de CA-F00-02.1 a 02.3, CA-F00-02.4, CA-F00-03.1, CA-F00-03.2 y RNF-F00-09 (solo hubo verificación manual). Cubrir también la API caída de verdad (no solo `/api/salud` interceptada). La versión está fuera de `role="status"` a propósito: se anuncia el estado, no la versión. Las comprobaciones de accesibilidad, en el navegador limpio de Playwright: las extensiones del navegador inyectan elementos en el DOM.
+- **Notas de T-F00-06:** fuera de `NODE_ENV=production` la API escucha solo en `localhost` (D-F00-17): Playwright (y CI en T-F00-12) debe usar `http://localhost:3100 (D-F00-22)`.
+- **Notas de T-F00-08:** sin test automático hasta aquí: los textos en pantalla de CA-F00-02.1 a 02.3, CA-F00-02.4, CA-F00-03.1, CA-F00-03.2 y RNF-F00-09 (solo hubo verificación manual). La API caída se simula por interceptación de `/api/salud` (D-F00-22). La versión está fuera de `role="status"` a propósito: se anuncia el estado, no la versión. Las comprobaciones de accesibilidad, en el navegador limpio de Playwright: las extensiones del navegador inyectan elementos en el DOM.
 - **Notas de T-F00-09:** ejecutar `pnpm build` **antes** de arrancar la API para los E2E: fuera de producción la API arranca aunque falte la web y los E2E fallarían con un 404. `HEAD` en rutas internas responde 404 (D-F00-21 solo da la web a los `GET`), sin test propio.
 - **Commit:** `test: añadir tests E2E y de accesibilidad de la página de inicio`
 

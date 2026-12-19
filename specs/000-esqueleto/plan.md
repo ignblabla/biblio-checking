@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.11** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08; D-F00-20 y D-F00-21 durante T-F00-09) · Deriva de: `spec.md` v0.2
+> Estado: **v0.12** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08; D-F00-20 y D-F00-21 durante T-F00-09; D-F00-22 durante T-F00-10) · Deriva de: `spec.md` v0.2
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -32,7 +32,7 @@ LOCAL                                   CI (GitHub Actions)                 DEMO
 ├── .node-version                     # 26 (lo leen Render y las herramientas locales)
 ├── docker-compose.yml                # PostgreSQL local
 ├── package.json                      # scripts de la raíz; campo packageManager con la versión de pnpm
-├── pnpm-workspace.yaml               # apps/*, packages/*; scripts de instalación permitidos o denegados (D-F00-15)
+├── pnpm-workspace.yaml               # apps/*, packages/*, e2e; scripts de instalación permitidos o denegados (D-F00-15)
 ├── tsconfig.base.json                # TypeScript estricto compartido
 ├── eslint.config.js · .prettierrc
 ├── README.md
@@ -60,7 +60,7 @@ LOCAL                                   CI (GitHub Actions)                 DEMO
 │           └── servicios/salud.ts    # obtenerSalud() con límite de tiempo
 ├── packages/
 │   └── compartido/src/salud.ts       # esquema Zod RespuestaSalud (contrato web ↔ api)
-└── e2e/                              # tests Playwright
+└── e2e/                              # workspace con los tests de Playwright (D-F00-22)
 ```
 
 ## 3. Decisiones técnicas de detalle
@@ -90,6 +90,7 @@ Ninguna requiere ADR: son reversibles, de alcance local y coherentes con los ADR
 | D-F00-19 | **Web (T-F00-08):** `obtenerSalud()` (`apps/web/src/servicios/salud.ts`) devuelve `RespuestaSalud` **solo** si la combinación es la del contrato (§4): `200` + `estado: "ok"` o `503` + `estado: "degradado"`, con el cuerpo válido según `RespuestaSalud`. Cualquier otra combinación (p. ej. `200` + `degradado`, `500` con cuerpo válido, cuerpo no JSON), un error de red o no recibir respuesta en 6 s devuelve `null` ("No se puede conectar con el servidor"); nunca rechaza. El límite usa `AbortController` + `setTimeout` (comprobable con temporizadores simulados). Script `dev` de la raíz: `pnpm -r --parallel --if-present run dev` (API y web a la vez). `apps/web` tiene los scripts `dev`, `build` (`vite build`), `tipos` y `test`. | Un código HTTP incoherente con el cuerpo indica un intermediario o un fallo, no un estado del sistema: los estados imposibles se tratan como error. (Decidido al preparar T-F00-08.) |
 | D-F00-20 | **Ejecución de la API (resuelve Q-F00-02):** la API se ejecuta como **TypeScript nativo de Node 26, también en producción**: `start` = `node src/servidor.ts`. No tiene script `build`: `pnpm build` solo compila la web, y los tipos de la API los comprueba `pnpm tipos`. | Coherente con D-F00-12 (`compartido` se consume como fuente): el mismo código en desarrollo y en producción, sin un `dist` de la API que pueda quedarse desactualizado, y las rutas relativas a `import.meta.dirname` son las mismas en los dos entornos. TypeScript no hace falta en ejecución (Q-F00-03). (Decidido al preparar T-F00-09.) |
 | D-F00-21 | **Servir la web (`plugins/web.ts`):** `@fastify/static` con `wildcard: false` registra una ruta por cada archivo de `apps/web/dist` al arrancar, así que las rutas de `/api` nunca pasan por él y no se sirve nada fuera de esa carpeta ni archivos ocultos. El manejador de "no encontrado" devuelve `index.html` con `200` a los `GET` fuera de `/api` y fuera de `/assets/`; `/api`, `/api/...`, **`/assets/...` inexistentes** (p. ej. archivos de una versión anterior tras un despliegue) y los demás métodos responden el 404 uniforme. Si falta `index.html` (web sin compilar): con `NODE_ENV=production` la API **no arranca**, lo indica con un mensaje claro y termina con código 1; en los demás entornos arranca, lo avisa en el log y responde el 404 uniforme también fuera de `/api`. Los tests de integración usan una carpeta temporal, no `apps/web/dist`: en CI, `pnpm test` se ejecuta antes que `pnpm build`. | Render mantiene la versión anterior en lugar de activar una demo sin web; `pnpm dev` no exige compilar la web; un archivo antiguo pedido tras un despliegue da un 404 claro en vez de HTML servido como JavaScript. (Decidido al preparar T-F00-09.) |
+| D-F00-22 | **Tests E2E (T-F00-10):** `e2e/` es un workspace de pnpm con `package.json` y `tsconfig.json` propios, así que `pnpm tipos` lo comprueba. Su script se llama `e2e`, no `test`: `pnpm test` no abre el navegador. `pnpm e2e` compila la web (`pnpm build`) y después Playwright arranca y para la API en un **puerto propio, el 3100**, para poder ejecutarse con `pnpm dev` en marcha. **Nunca reutiliza un servidor ya abierto**: si el 3100 está ocupado, falla con un mensaje claro. Playwright fija las variables de esa API sin depender del `.env`: `PORT=3100`, `NODE_ENV=development` (escucha solo en `localhost`, D-F00-17), `LOG_LEVEL=warn`, `RENDER_GIT_COMMIT` vacía (versión `local`) y la `DATABASE_URL` del PostgreSQL de Docker (nunca la de Neon, como en D-F00-18). Solo se usa Chromium. Los estados degradado y sin API se simulan **interceptando `/api/salud`** en el navegador: con la API parada de verdad, la página no carga (mismo origen), y para `obtenerSalud()` un fallo de red real y uno interceptado son el mismo caso. **axe:** reglas A y AA de WCAG 2.0, 2.1 y 2.2 más las de buenas prácticas, en los tres estados de la página; el test exige además que axe haya **evaluado** el contraste (una regla sin evaluar no cuenta como infracción y pasaría inadvertida). | Los E2E no pueden dar verde contra una web antigua, otro servidor u otra base de datos. (Decidido al preparar T-F00-10.) |
 
 ### Preguntas abiertas para tareas posteriores
 
@@ -175,7 +176,7 @@ Reglas (precisadas al implementar T-F00-03):
 - Un único job, **`verificar`** (su nombre es el que exigirá la protección de `main`), en Ubuntu con un servicio `postgres` de la misma versión que local:
   1. Checkout · instalar pnpm · Node 26 con caché de pnpm · `pnpm install --frozen-lockfile`
   2. `pnpm tipos` · `pnpm lint` · `pnpm test` (unitarios + integración contra el servicio postgres)
-  3. `pnpm build` · aplicar migraciones · instalar Chromium de Playwright · arrancar la app compilada · `pnpm e2e`
+  3. `pnpm build` · aplicar migraciones · instalar Chromium de Playwright · `pnpm e2e` (compila la web y arranca la API en `:3100`, D-F00-22)
 - Cancela ejecuciones anteriores de la misma rama si llega un push nuevo.
 
 ## 9. Despliegue
@@ -231,7 +232,7 @@ Consecuencia aceptada: como el health check usa `/api/salud`, si Neon no respond
 | RNF-F00-06 | D-F00-06 |
 | RNF-F00-07 | §4 (formato de error), `plugins/errores.ts` |
 | RNF-F00-08 | D-F00-10, D-F00-11, §7 |
-| RNF-F00-09 | §6 (accesibilidad), D-F00-03 |
+| RNF-F00-09 | §6 (accesibilidad), D-F00-03, D-F00-22 |
 | RNF-F00-10 | §9 (ruleset) |
 
 ## 12. Riesgos
