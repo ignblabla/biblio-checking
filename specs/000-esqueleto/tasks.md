@@ -142,17 +142,18 @@ graph LR
 - **Commit:** `test: añadir tests E2E y de accesibilidad de la página de inicio`
 
 ### T-F00-11 · README de arranque · 🤖 + 🧑 · RNF
-- **Requisitos:** RNF-F00-01 · **Plan:** §2, §7
+- **Requisitos:** RNF-F00-01 · **Plan:** §2, §7, D-F00-23
 - **Alcance (🤖):** `README.md` mínimo: requisitos (Node 26, pnpm, Docker), arranque en ≤ 3 comandos tras
   clonar y copiar `.env.example`, tabla de scripts, nota sobre la primera visita lenta en la demo.
-  (El README de portfolio completo llega en M12.)
+  (El README de portfolio completo llega en M12.) Además, script `bd:comprobar` con sus tests y `dev` de la raíz con
+  comprobación y migraciones (D-F00-23). En problemas frecuentes, también Docker Desktop sin abrir.
 - **Verificación (🧑):** clonar el repo en otra carpeta y seguir el README al pie de la letra.
 - **Notas de T-F00-05:** `README.md` ya existe (lo creó GitHub): se modifica, no se crea. Incluir un apartado de problemas frecuentes: el puerto 5432 debe estar libre (un PostgreSQL instalado en el sistema lo ocupa) y el arranque de la BD es `docker compose up -d --wait`.
 - **Notas de T-F00-08:** `pnpm dev` arranca la API y la web a la vez (la web en `http://localhost:5173`).
 - **Notas de T-F00-09:** para ver la app compilada en local: `pnpm build` y `pnpm --filter api start` (`http://localhost:3000`). Si se recompila la web, hay que reiniciar la API.
 - **Notas de T-F00-10:** documentar `pnpm e2e` y la instalación de Chromium, una sola vez: `pnpm --filter e2e exec playwright install chromium`. En Windows, al terminar los E2E pueden aparecer líneas `[WebServer] … Command failed`: es Playwright parando la API y el resultado sigue siendo correcto.
 - **Hecho cuando:** el clon limpio arranca siguiendo solo el README.
-- **Commit:** `docs: añadir README con instrucciones de arranque`
+- **Commit:** `feat: aplicar migraciones en pnpm dev y documentar el arranque`
 
 ### T-F00-12 · Integración continua · 🤖 · RNF
 - **Requisitos:** RNF-F00-02 · **Plan:** §8
