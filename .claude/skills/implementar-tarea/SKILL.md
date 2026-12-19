@@ -48,6 +48,9 @@ y después continúas. Ante dos interpretaciones válidas, no elijas en silencio
 - Los scripts de shell que borran, mueven o sobrescriben archivos empiezan con `set -euo pipefail` y comprueban
   el directorio de trabajo antes de escribir; aborta si no es el esperado. Las pruebas que modifican archivos
   (mutaciones, casos negativos) se hacen en una copia temporal, nunca en el repositorio.
+- Enséñame **entero** cualquier script antes de ejecutarlo por primera vez. Si cambias un script ya aprobado
+  (aunque sea una línea, aunque haya fallado), enséñame el diff y espera mi aprobación antes de volver a ejecutarlo.
+  Comprobar solo la sintaxis (`node --check`) no sustituye a enseñarlo.
 - No modifiques `specs/`, `docs/` ni `CLAUDE.md`, salvo lo indicado en el paso 6.
 - Nunca debilites, borres ni omitas un test para que pase. Si crees que un test está mal, para y explícalo.
 
