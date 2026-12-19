@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Especificación
 
-> Estado: **v0.3** · Fecha: 2026-12-19 (v0.2 clarificada el 2026-12-16, ver §9; v0.3: RNF-F00-02 precisa "pull request hacia `main`", alineado con el plan §8 en T-F00-12)
+> Estado: **v0.3 · implementada** (validada en traceability.md) · Fecha: 2026-12-19 (v0.2 clarificada el 2026-12-16, ver §9; v0.3: RNF-F00-02 precisa "pull request hacia `main`", alineado con el plan §8 en T-F00-12)
 > Rama: `feature/000-esqueleto` · Feature: F00 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §7 ("siempre una versión funcionando"), ADR-0001, ADR-0002, ADR-0003
 

@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Plan técnico
 
-> Estado: **v0.16** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08; D-F00-20 y D-F00-21 durante T-F00-09; D-F00-22 durante T-F00-10; D-F00-23 durante T-F00-11; D-F00-24 durante T-F00-12; D-F00-25 durante T-F00-14, verificada con un despliegue de prueba) · Deriva de: `spec.md` v0.2
+> Estado: **v0.16** · Fecha: 2026-12-18 (D-F00-18 durante T-F00-07; D-F00-19 durante T-F00-08; D-F00-20 y D-F00-21 durante T-F00-09; D-F00-22 durante T-F00-10; D-F00-23 durante T-F00-11; D-F00-24 durante T-F00-12; D-F00-25 durante T-F00-14, verificada con un despliegue de prueba) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación: no aplica en F00)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
