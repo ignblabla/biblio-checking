@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "dev": "pnpm -r --parallel --if-present run dev",
+    "dev": "pnpm --filter api bd:comprobar && pnpm --filter api bd:migrar && pnpm -r --parallel --if-present run dev",
     "tipos": "pnpm -r --if-present run tipos",
     "lint": "eslint . && prettier --check .",
     "test": "pnpm -r --if-present run test",

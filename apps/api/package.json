@@ -7,6 +7,7 @@
     "start": "node src/servidor.ts",
     "tipos": "tsc",
     "test": "vitest run",
+    "bd:comprobar": "node src/bd/comprobar.ts",
     "bd:generar": "drizzle-kit generate",
     "bd:migrar": "drizzle-kit migrate"
   },
