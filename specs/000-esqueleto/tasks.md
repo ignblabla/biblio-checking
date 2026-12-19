@@ -23,7 +23,7 @@
 | T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ✅ |
 | T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ✅ |
 | T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ✅ |
-| T-F00-15 | Fusionar y verificar el primer despliegue | 🧑 | 11, 13, 14 | RNF-F00-03, RNF-F00-08, RF-F00-01..03 | ⬜ |
+| T-F00-15 | Fusionar y verificar el primer despliegue | 🧑 | 11, 13, 14 | RNF-F00-03, RNF-F00-08, RF-F00-01..03 | ✅ |
 | T-F00-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
 
 ```mermaid
@@ -197,6 +197,7 @@ graph LR
 - **Notas de T-F00-12:** el PR mostrará `verificar` dos veces (la ejecución del push y la del pull request): es lo esperado.
 - **Notas de T-F00-14:** la rama del servicio en Render debe ser `main` (se cambió temporalmente a `feature/000-esqueleto` para el despliegue de prueba). Hasta que `main` tenga el código, sus despliegues fallan y sigue en servicio el de prueba. Tras fusionar, Render despliega cuando `verificar` pase en `main`.
 - **Hecho cuando:** la demo pública muestra el estado y la versión del commit fusionado.
+- **Resultado (2026-12-19):** PR #1 fusionado en `main` con commit de fusión (se conservan los 59 commits por tarea). `verificar` pasó en `main` y Render desplegó solo (After CI Checks Pass), ya con `sslmode=verify-full`. `https://sitiolibre.onrender.com` muestra "Sistema operativo" y "Versión 1e442ca", el commit de fusión. Pendiente para T-F00-16: añadir la URL de la demo al README (nota de T-F00-11).
 - **Commit:** ninguno (el merge).
 
 ### T-F00-16 · Matriz de trazabilidad y cierre · 🧑 + 🤖 · validación
