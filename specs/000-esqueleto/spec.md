@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Especificación
 
-> Estado: **v0.2 clarificada, lista para el plan** · Fecha: 2026-12-16 (ver §9 Clarificaciones)
+> Estado: **v0.3** · Fecha: 2026-12-19 (v0.2 clarificada el 2026-12-16, ver §9; v0.3: RNF-F00-02 precisa "pull request hacia `main`", alineado con el plan §8 en T-F00-12)
 > Rama: `feature/000-esqueleto` · Feature: F00 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §7 ("siempre una versión funcionando"), ADR-0001, ADR-0002, ADR-0003
 
@@ -98,7 +98,7 @@ Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integr
 | ID | Requisito | Verificación |
 |---|---|---|
 | **RNF-F00-01** | **Entorno local reproducible:** con Node.js 26, pnpm y Docker instalados, se levantan web, API y base de datos siguiendo el README con un máximo de 3 comandos tras clonar y copiar `.env.example` a `.env`; la instalación de dependencias cuenta como comando. (HU-F00-01) | [revisión] en un clon limpio |
-| **RNF-F00-02** | **Integración continua:** cada push a cualquier rama y cada pull request ejecutan comprobación de tipos, lint y todos los tests, incluido el test E2E de la página de inicio. (HU-F00-02) | [CI] |
+| **RNF-F00-02** | **Integración continua:** cada push a cualquier rama y cada pull request hacia `main` ejecutan comprobación de tipos, lint y todos los tests, incluido el test E2E de la página de inicio. (HU-F00-02) | [CI] |
 | **RNF-F00-03** | **Despliegue continuo de la demo:** cada integración en la rama principal con la CI en verde despliega la demo automáticamente, sin pasos manuales. Si la CI falla, no se despliega. (P-01) | [revisión] en el primer despliegue |
 | **RNF-F00-04** | **Mismo origen:** web y API se sirven desde el mismo origen; las rutas de la web cargan la aplicación (incluso al recargar una ruta interna) y las rutas inexistentes de la API responden "no encontrado" con el formato de error uniforme. (ADR-0001) | [test] |
 | **RNF-F00-05** | **Secretos y configuración:** ningún secreto en el repositorio; todas las variables documentadas en `.env.example`; si falta una variable obligatoria, la API no arranca y lo indica con un mensaje claro. | [test] + [revisión] |

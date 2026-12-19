@@ -20,7 +20,7 @@
 | T-F00-09 | Servir la web desde la API (mismo origen) | 🤖 | 06, 08 | RNF-F00-04 | ✅ |
 | T-F00-10 | Tests E2E y de accesibilidad | 🤖 | 07, 09 | RF-F00-02, RF-F00-03, RNF-F00-04, RNF-F00-09 | ✅ |
 | T-F00-11 | README de arranque | 🤖 + 🧑 | 05, 09 | RNF-F00-01 | ✅ |
-| T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ⬜ |
+| T-F00-12 | Integración continua | 🤖 | 10 | RNF-F00-02 | ✅ |
 | T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ⬜ |
 | T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ⬜ |
 | T-F00-15 | Fusionar y verificar el primer despliegue | 🧑 | 11, 13, 14 | RNF-F00-03, RNF-F00-08, RF-F00-01..03 | ⬜ |
@@ -171,6 +171,7 @@ graph LR
 - **Requisitos:** RNF-F00-10 · **Plan:** §9
 - **Pasos:** en GitHub → Settings → Rules → Rulesets, crear una regla para `main`: exigir pull request,
   exigir el check `verificar`, bloquear force push y borrado, **sin excepciones** (bypass list vacía).
+- **Notas de T-F00-12:** el check se llama `verificar`; ya se ha ejecutado, así que GitHub lo ofrecerá en la lista de checks.
 - **Hecho cuando:** un `git push` directo a `main` es rechazado.
 - **Commit:** ninguno.
 
@@ -191,6 +192,7 @@ graph LR
   comprobar en Render que se aplicó la migración en el build y que el despliegue terminó;
   abrir la URL pública y ver "Sistema operativo" y "Versión <commit>"; consultar `/api/salud`.
 - **Notas de T-F00-11:** el `git clone` del README solo funcionará tras fusionar (hasta entonces `main` no tiene el código). Después, añadir al README la URL de la demo.
+- **Notas de T-F00-12:** el PR mostrará `verificar` dos veces (la ejecución del push y la del pull request): es lo esperado.
 - **Hecho cuando:** la demo pública muestra el estado y la versión del commit fusionado.
 - **Commit:** ninguno (el merge).
 
