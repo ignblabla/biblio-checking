@@ -156,8 +156,9 @@ graph LR
 - **Commit:** `feat: aplicar migraciones en pnpm dev y documentar el arranque`
 
 ### T-F00-12 · Integración continua · 🤖 · RNF
-- **Requisitos:** RNF-F00-02 · **Plan:** §8
-- **Alcance:** `.github/workflows/ci.yml` con el job `verificar` tal como lo describe §8.
+- **Requisitos:** RNF-F00-02 · **Plan:** §8, D-F00-24
+- **Alcance:** `.github/workflows/ci.yml` con el job `verificar` tal como lo describen §8 y D-F00-24; `forbidOnly` en CI en
+  `e2e/playwright.config.ts`.
 - **Hecho cuando:** tras el push, el check `verificar` aparece **en verde** en GitHub para el último commit
   de la rama.
 - **Notas de T-F00-07:** los tests de integración usan la URL fija `postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre` (no leen `DATABASE_URL`, D-F00-18): el servicio `postgres` de CI debe usar esas credenciales, esa base de datos y el puerto 5432, y el job debe esperar a que esté listo antes de `pnpm test`.
