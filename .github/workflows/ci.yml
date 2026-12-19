@@ -1,0 +1,85 @@
+# Verificación de cada cambio (RNF-F00-02; plan de F00, §8 y D-F00-24).
+name: CI
+
+on:
+  push:
+    # Cualquier rama, sin etiquetas.
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+# Mínimo privilegio: el workflow solo lee el código y no usa ningún secreto.
+permissions:
+  contents: read
+
+# Un push nuevo cancela la ejecución anterior de su rama. Un push y su pull request tienen `github.ref`
+# distintos, así que no se cancelan entre sí.
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # La protección de `main` exige este nombre (plan de F00, §9): no lo cambies.
+  verificar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      # Misma versión y credenciales de desarrollo que docker-compose.yml: los tests usan esa URL fija (D-F00-18).
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: sitiolibre
+          POSTGRES_PASSWORD: sitiolibre
+          POSTGRES_DB: sitiolibre
+        ports:
+          - '5432:5432'
+        # Los pasos no empiezan hasta que esta comprobación pasa. Con -h 127.0.0.1: el servidor temporal de
+        # inicialización solo escucha en el socket Unix, y sin -h la BD parecería lista antes de tiempo.
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U sitiolibre -d sitiolibre"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      # Actions fijadas por SHA: una etiqueta se puede mover, un SHA no.
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Versión de pnpm: campo packageManager de package.json.
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Comprobar tipos
+        run: pnpm tipos
+
+      - name: Comprobar lint y formato
+        run: pnpm lint
+
+      # Antes de los tests: desde F01 necesitarán las tablas.
+      - name: Aplicar migraciones
+        run: pnpm --filter api bd:migrar
+        env:
+          DATABASE_URL: postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre
+
+      - name: Ejecutar tests unitarios y de integración
+        run: pnpm test
+
+      - name: Instalar Chromium
+        run: pnpm --filter e2e exec playwright install --with-deps chromium
+
+      # Compila la web y arranca la API en el puerto 3100 (D-F00-22).
+      - name: Ejecutar tests E2E
+        run: pnpm e2e

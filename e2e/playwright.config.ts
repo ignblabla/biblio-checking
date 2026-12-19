@@ -9,6 +9,8 @@ const URL_E2E = `http://localhost:${PUERTO_E2E}`;
 // de desarrollo de React.
 export default defineConfig({
   testDir: import.meta.dirname,
+  // En CI, un `test.only` olvidado hace fallar la ejecución en lugar de dejar el check en verde (D-F00-24).
+  forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
   use: { baseURL: URL_E2E },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
