@@ -1,0 +1,75 @@
+import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { ARCHIVO_INDICE, esRutaDeLaWeb } from './web.ts';
+
+/** Códigos de error de la API (plan de F00, §4). */
+export const CODIGO_NO_ENCONTRADO = 'NO_ENCONTRADO';
+export const CODIGO_PETICION_NO_VALIDA = 'PETICION_NO_VALIDA';
+export const CODIGO_ERROR_INTERNO = 'ERROR_INTERNO';
+
+/** Mensajes genéricos: nunca incluyen el detalle del error, que va solo al log (RNF-F00-07). */
+export const MENSAJE_NO_ENCONTRADO = 'Recurso no encontrado';
+export const MENSAJE_PETICION_NO_VALIDA = 'Petición no válida';
+export const MENSAJE_ERROR_INTERNO = 'Error interno del servidor';
+
+export type CodigoError =
+  typeof CODIGO_NO_ENCONTRADO | typeof CODIGO_PETICION_NO_VALIDA | typeof CODIGO_ERROR_INTERNO;
+
+/** Formato uniforme de error de la API (plan de F00, §4). */
+export type RespuestaError = {
+  error: { codigo: CodigoError; mensaje: string; idPeticion: string };
+};
+
+function crearRespuestaError(
+  request: FastifyRequest,
+  codigo: CodigoError,
+  mensaje: string,
+): RespuestaError {
+  return { error: { codigo, mensaje, idPeticion: request.id } };
+}
+
+function esErrorDePeticion(error: FastifyError): boolean {
+  return error.statusCode !== undefined && error.statusCode >= 400 && error.statusCode < 500;
+}
+
+/**
+ * Responde un error con el formato uniforme (D-F00-16): los 4xx conservan su código HTTP y responden
+ * `PETICION_NO_VALIDA`; el resto, `500 ERROR_INTERNO`. El detalle del error va solo al log.
+ * La usan el manejador de errores y la opción `frameworkErrors` de Fastify (ver `app.ts`).
+ */
+export function responderError(
+  error: FastifyError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+): FastifyReply {
+  if (esErrorDePeticion(error)) {
+    request.log.warn({ err: error }, 'peticion no valida');
+    return reply
+      .code(error.statusCode ?? 400)
+      .send(crearRespuestaError(request, CODIGO_PETICION_NO_VALIDA, MENSAJE_PETICION_NO_VALIDA));
+  }
+  // La traza solo va al log; al cliente, un mensaje genérico (CA-RNF-F00-07.1).
+  request.log.error({ err: error }, 'error no controlado');
+  return reply
+    .code(500)
+    .send(crearRespuestaError(request, CODIGO_ERROR_INTERNO, MENSAJE_ERROR_INTERNO));
+}
+
+/**
+ * Registra el formato uniforme de errores (RNF-F00-07, D-F00-16) en la instancia raíz, para que
+ * se aplique a todas las rutas. No es un plugin encapsulado a propósito: un plugin registrado con
+ * `register` solo afectaría a sus propias rutas.
+ * `tieneWeb` indica si la web está disponible (lo devuelve `registrarWeb`).
+ */
+export function registrarErrores(app: FastifyInstance, tieneWeb: boolean): void {
+  app.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
+    // D-F00-21: la SPA resuelve sus rutas en el navegador; el resto, 404 uniforme.
+    if (tieneWeb && esRutaDeLaWeb(request)) {
+      return reply.sendFile(ARCHIVO_INDICE);
+    }
+    return reply
+      .code(404)
+      .send(crearRespuestaError(request, CODIGO_NO_ENCONTRADO, MENSAJE_NO_ENCONTRADO));
+  });
+
+  app.setErrorHandler(responderError);
+}
