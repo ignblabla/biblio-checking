@@ -1,6 +1,6 @@
 # F00 · Esqueleto andante — Tareas
 
-> Estado: **v0.1** · Fecha: 2026-12-16 · Deriva de: `spec.md` v0.2 y `plan.md` v0.1
+> Estado: **v0.1** · Fecha: 2026-12-16 · Deriva de: `spec.md` v0.3 y `plan.md` v0.16
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint y tests)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (Claude no puede hacerlo: cuentas, paneles web).
@@ -24,7 +24,7 @@
 | T-F00-13 | Proteger `main` | 🧑 | 12 | RNF-F00-10 | ✅ |
 | T-F00-14 | Servicio web en Render | 🧑 | 04, 12 | RNF-F00-03, RNF-F00-08 | ✅ |
 | T-F00-15 | Fusionar y verificar el primer despliegue | 🧑 | 11, 13, 14 | RNF-F00-03, RNF-F00-08, RF-F00-01..03 | ✅ |
-| T-F00-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
+| T-F00-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ✅ |
 
 ```mermaid
 graph LR

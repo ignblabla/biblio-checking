@@ -46,7 +46,17 @@ docs/                product/, adr/, glossary.md, sdd-guide.md
 
 ## Comandos
 
-Se definen en F00. Hasta entonces, no supongas comandos que no existan en `package.json`.
+Desde la raíz. `dev`, `test` y `e2e` necesitan la BD local en marcha: `docker compose up -d --wait`.
+
+- `pnpm dev`: comprueba la BD, aplica las migraciones y arranca la API (:3000) y la web (:5173)
+- `pnpm tipos` · `pnpm lint` (ESLint + Prettier) · `pnpm test` (unitarios e integración)
+- `pnpm build`: compila la web · `pnpm --filter api start`: API + web compilada (:3000)
+- `pnpm e2e`: compila la web y ejecuta Playwright con su propia API (:3100). Antes de la primera vez, instala
+  Chromium: `pnpm --filter e2e exec playwright install chromium`
+- `pnpm --filter api bd:comprobar`: comprueba que la BD local responde
+- `pnpm --filter api bd:generar`: genera una migración · `pnpm --filter api bd:migrar`: aplica las pendientes
+
+No supongas comandos que no existan en `package.json`.
 
 ## Nombres (identificadores en español)
 
