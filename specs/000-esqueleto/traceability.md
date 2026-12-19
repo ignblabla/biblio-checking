@@ -116,6 +116,7 @@ Además, tres tests de CA-F00-02.3 citan también D-F00-19 (coherencia entre có
 | `plan.md` indicaba que deriva de `spec.md` v0.2 | Trazabilidad | Deriva de v0.3; el contenido del plan no cambia | ⏳ |
 | `tasks.md` indicaba que deriva de `spec.md` v0.2 y `plan.md` v0.1 | Trazabilidad | Deriva de v0.3 y v0.16 | ⏳ |
 | `CLAUDE.md`, "Comandos", decía que se definirían en F00 | RNF-F00-01 | La sección recoge los comandos reales | ⏳ |
+| En el README, la copia de `.env.example` a `.env` era fácil de pasar por alto (iba en el bloque de clonar, sin avisar de que es imprescindible) y no daba alternativa para `cmd`. Detectado en el primer intento de R-01: se omitió la copia y `pnpm dev` falló indicando `DATABASE_URL` | RNF-F00-01 | La copia pasa a ser un paso propio, con aviso y con `copy` para `cmd` | ⏳ |
 | El README no enlazaba la demo (pendiente anotado en T-F00-15) | RNF-F00-03 | Enlace añadido en "Demo" | ✅ |
 
 ## 7. Registro de revisiones
