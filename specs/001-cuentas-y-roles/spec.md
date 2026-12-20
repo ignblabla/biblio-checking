@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.1 · borrador** (pendiente de clarificación, ver §8) · Fecha: 2026-12-20
+> Estado: **v0.2** · Fecha: 2026-12-20 (v0.1 borrador; v0.2 clarificada el mismo día, ver §9)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -45,8 +45,8 @@ estudiante. Al terminar, queda con la sesión iniciada. (HU-F01-01)
 Reglas:
 - El **email** debe tener formato válido. Se guarda sin espacios al principio ni al final y se compara sin
   distinguir mayúsculas de minúsculas: `Ana@Ejemplo.es` y `ana@ejemplo.es` son el mismo email.
-- El **nombre** no puede estar vacío (ni tener solo espacios).
-- La **contraseña** tiene entre 15 y 128 caracteres (ver P-01), sin reglas de composición: se admiten
+- El **nombre** no puede estar vacío (ni tener solo espacios) y tiene como máximo 100 caracteres.
+- La **contraseña** tiene entre 15 y 128 caracteres, sin reglas de composición: se admiten
   espacios y cualquier carácter, y cada carácter Unicode cuenta como uno.
 
 - **CA-F01-01.1** (registro correcto)
@@ -78,9 +78,22 @@ Reglas:
   Given un visitante envía el registro indicando el rol administrador
   When se procesa el registro
   Then la cuenta se crea con rol estudiante
+- **CA-F01-01.7** (longitud máxima del nombre)
+  Given un visitante rellena el registro con datos válidos
+  When el nombre tiene 101 caracteres
+  Then el registro se rechaza indicando la longitud máxima
+  And con 100 caracteres, el registro se acepta
+- **CA-F01-01.8** (límite de registros)
+  Given se han hecho 10 intentos de registro desde la misma dirección IP en la última hora
+  When se hace un undécimo intento desde esa dirección IP
+  Then se rechaza con el mensaje "Demasiados intentos. Vuelve a intentarlo más tarde"
+  And el décimo intento se habría procesado con normalidad
 
 ### RF-F01-02 · Inicio de sesión
-Un usuario inicia sesión con su email y su contraseña. (HU-F01-02)
+Un usuario inicia sesión con su email y su contraseña. Los intentos fallidos se cuentan para cada combinación
+de email y dirección IP: tras 5 fallos en 15 minutos, esa combinación queda bloqueada durante 15 minutos.
+Así, nadie puede bloquear la cuenta de otra persona desde su propia conexión, ni dejar bloqueadas las
+cuentas de demo para los demás visitantes. (HU-F01-02)
 
 - **CA-F01-02.1** (inicio correcto)
   Given existe la cuenta de `ana@ejemplo.es`
@@ -92,17 +105,22 @@ Un usuario inicia sesión con su email y su contraseña. (HU-F01-02)
   Then en los dos casos se muestra el mismo mensaje: "Email o contraseña incorrectos"
   And no se inicia ninguna sesión
 - **CA-F01-02.3** (límite de intentos)
-  Given se han hecho 5 intentos fallidos con el email `ana@ejemplo.es` en los últimos 15 minutos (ver P-02)
-  When se hace un sexto intento con ese email, aunque la contraseña sea correcta
+  Given se han hecho 5 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP en los últimos 15 minutos
+  When se hace un sexto intento con ese email desde esa dirección IP, aunque la contraseña sea correcta
   Then se rechaza con el mensaje "Demasiados intentos. Vuelve a intentarlo más tarde"
-  And al pasar el tiempo de bloqueo, se puede volver a iniciar sesión
+  And 15 minutos después, se puede volver a iniciar sesión
 - **CA-F01-02.4** (borde del límite)
-  Given se han hecho 4 intentos fallidos con el email `ana@ejemplo.es` en los últimos 15 minutos
-  When se hace un quinto intento con la contraseña correcta
+  Given se han hecho 4 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP en los últimos 15 minutos
+  When se hace un quinto intento con la contraseña correcta desde esa dirección IP
+  Then la sesión se inicia
+- **CA-F01-02.5** (el bloqueo no afecta a otras conexiones)
+  Given el email `ana@ejemplo.es` está bloqueado para una dirección IP, como en CA-F01-02.3
+  When Ana inicia sesión con su contraseña desde otra dirección IP
   Then la sesión se inicia
 
 ### RF-F01-03 · Cierre y caducidad de la sesión
-El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca. (HU-F01-02)
+El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca; cada uso la prolonga
+7 días desde ese momento. (HU-F01-02)
 
 - **CA-F01-03.1** (cierre de sesión)
   Given un usuario con la sesión iniciada
@@ -116,6 +134,10 @@ El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días ca
 - **CA-F01-03.3** (borde de la caducidad)
   Given una sesión cuyo último uso fue hace 7 días menos 1 minuto
   When el usuario abre su perfil
+  Then lo ve sin volver a iniciar sesión
+- **CA-F01-03.4** (cada uso prolonga la sesión)
+  Given un usuario inició sesión hace 12 días y usó la aplicación por última vez hace 6
+  When abre su perfil
   Then lo ve sin volver a iniciar sesión
 
 ### RF-F01-04 · Perfil
@@ -184,7 +206,7 @@ La demo incluye una cuenta de demo de estudiante y otra de administrador, que no
 (HU-F01-05, vision.md §3 P3)
 
 - **CA-F01-07.1** (cuentas disponibles)
-  Given la demo recién desplegada
+  Given la demo pública recién desplegada
   When la evaluadora abre la página de inicio de sesión
   Then ve los datos de acceso de la cuenta de demo de estudiante y de la de administrador
   And puede iniciar sesión con cada una
@@ -193,6 +215,10 @@ La demo incluye una cuenta de demo de estudiante y otra de administrador, que no
   Given la evaluadora ha iniciado sesión con una cuenta de demo
   When intenta cambiar su nombre o su contraseña
   Then el cambio se rechaza con el mensaje "Las cuentas de demo no se pueden modificar"
+- **CA-F01-07.3** (en local)
+  Given la aplicación en local con los datos iniciales cargados
+  Then las cuentas de demo existen y se puede iniciar sesión con ellas
+  And sus datos de acceso están en el README, no en la página de inicio de sesión
 
 ## 5. Requisitos no funcionales
 
@@ -204,7 +230,7 @@ Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integr
 | **RNF-F01-02** | **Sesión protegida:** el identificador de sesión no es accesible desde JavaScript, y en la demo solo viaja por HTTPS. (ADR-0003) | [test] + [revisión] |
 | **RNF-F01-03** | **Peticiones desde otros sitios:** una petición que cambia datos enviada desde otro origen, aprovechando la sesión del usuario, se rechaza. (ADR-0003) | [test] |
 | **RNF-F01-04** | **Autorización en el servidor:** cada petición se comprueba en el servidor, en este orden: sin sesión válida → "no autenticado"; rol sin permiso → "prohibido"; recurso ajeno o inexistente → "no encontrado". Ocultar opciones en la web nunca sustituye a esta comprobación. (ADR-0003) | [test] para cada combinación de rol y recurso |
-| **RNF-F01-05** | **Logs sin secretos:** los logs no contienen contraseñas, identificadores de sesión ni cookies, tampoco en los intentos fallidos. (RNF-F00-06) | [test] |
+| **RNF-F01-05** | **Logs sin secretos ni datos innecesarios:** los logs no contienen contraseñas, identificadores de sesión ni cookies. Un inicio de sesión fallido queda registrado como evento, con su identificador de petición y sin el email (minimización de datos). (RNF-F00-06) | [test] |
 | **RNF-F01-06** | **Autenticación accesible:** los formularios de registro, inicio de sesión y perfil tienen etiquetas, se usan por completo con teclado, asocian cada error a su campo y lo anuncian, y permiten pegar la contraseña y usar un gestor de contraseñas (WCAG 2.2 AA, criterio 3.3.8). | [test] automático de accesibilidad + [revisión] |
 
 Criterios de los RNF verificables por test:
@@ -213,7 +239,7 @@ Criterios de los RNF verificables por test:
 - **CA-RNF-F01-02.1** Given un usuario inicia sesión, Then el identificador de sesión llega en una cookie que JavaScript no puede leer.
 - **CA-RNF-F01-03.1** Given un usuario con la sesión iniciada, When otro sitio web envía en su nombre una petición para cambiar su nombre, Then se rechaza y el nombre no cambia.
 - **CA-RNF-F01-04.1** Given cada combinación de visitante, estudiante, administrador con la biblioteca asignada y administrador sin ella, When pide los datos de esa biblioteca, Then recibe, en ese orden de comprobación, "no autenticado", "prohibido", los datos o "no encontrado".
-- **CA-RNF-F01-05.1** Given un registro, un inicio de sesión correcto y uno fallido, Then ningún log contiene la contraseña ni el identificador de sesión.
+- **CA-RNF-F01-05.1** Given un registro, un inicio de sesión correcto y uno fallido, Then ningún log contiene la contraseña ni el identificador de sesión, And el inicio de sesión fallido queda registrado como evento sin el email.
 - **CA-RNF-F01-06.1** Given las páginas de registro, inicio de sesión, perfil y administración, When se analizan con la herramienta automática de accesibilidad, Then no hay infracciones de WCAG 2.2 AA.
 
 ## 6. Casos límite
@@ -223,7 +249,13 @@ Criterios de los RNF verificables por test:
 - **Contraseña con espacios, acentos o emojis:** se acepta; cada carácter cuenta como uno.
 - **Dos registros simultáneos con el mismo email:** solo se crea una cuenta; el otro recibe el mensaje de
   CA-F01-01.4. Debe garantizarlo la base de datos, no una comprobación previa (CLAUDE.md, concurrencia).
-- **Límite de intentos en el borde:** quinto intento correcto frente a sexto (CA-F01-02.3, CA-F01-02.4).
+- **Límite de intentos en el borde:** quinto intento correcto frente a sexto (CA-F01-02.3, CA-F01-02.4);
+  décimo registro frente a undécimo (CA-F01-01.8).
+- **Muchos usuarios detrás de la misma dirección IP** (red de una universidad): el bloqueo del inicio de sesión
+  solo afecta a la combinación de email e IP que falla, no al resto (CA-F01-02.5). El límite de registros sí es
+  por IP: con 10 por hora, el impacto en una red compartida se considera aceptable.
+- **Cuentas de demo con credenciales públicas:** un visitante que falle con ellas solo se bloquea a sí mismo
+  (CA-F01-02.5).
 - **Sesión que caduca mientras se usa la aplicación:** la siguiente acción pide iniciar sesión, sin errores
   incomprensibles.
 - **Cambio de contraseña con varias sesiones abiertas:** CA-F01-04.3.
@@ -241,18 +273,12 @@ Criterios de los RNF verificables por test:
 - Cualquier dato de las bibliotecas aparte de su nombre (F02).
 - Historial de reservas en el perfil (F04).
 - Opción "recordarme" o sesiones de duración configurable.
+- Un límite global de intentos de inicio de sesión contra atacantes que cambian de dirección IP (riesgo aceptado,
+  ver P-02; se revisa en M10).
 
 ## 8. Preguntas abiertas
 
-Para resolver en la clarificación (módulo 5):
-
-| ID | Pregunta | Propuesta inicial |
-|---|---|---|
-| P-01 | ¿Longitud máxima de la contraseña? | 128 caracteres (el NIST pide admitir al menos 64) |
-| P-02 | Límite de intentos: ¿cuántos, en qué periodo, cuánto dura el bloqueo y se cuenta por email, por dirección IP o por ambos? | 5 intentos en 15 minutos por email, bloqueo de 15 minutos |
-| P-03 | ¿Se registra en los logs el email de un inicio de sesión fallido? (sirve para detectar ataques, pero es un dato personal) | — |
-| P-04 | ¿Dónde se muestran los datos de las cuentas de demo, y solo en la demo o también en local? | En la página de inicio de sesión, solo en la demo |
-| P-05 | ¿Longitud máxima del nombre? | — |
+Ninguna. Todas resueltas en §9.
 
 ## 9. Clarificaciones
 
@@ -264,8 +290,20 @@ Para resolver en la clarificación (módulo 5):
 | B | ¿Recuperar la contraseña olvidada? | Fuera de alcance (necesita email) | Fuera de alcance |
 | C | Longitud mínima de la contraseña | 15 caracteres, sin reglas de composición (NIST SP 800-63B-4, contraseña como único factor) | RF-F01-01 |
 | D | ¿Limitar los intentos de inicio de sesión? | Sí | CA-F01-02.3, CA-F01-02.4, P-02 |
-| E | ¿El inicio de sesión fallido revela si el email existe? | No: mensaje genérico. En el registro sí se indica que el email ya existe (sin email no hay alternativa; lo mitiga el límite de intentos) | CA-F01-02.2, CA-F01-01.4 |
+| E | ¿El inicio de sesión fallido revela si el email existe? | No: mensaje genérico. En el registro sí se indica que el email ya existe (sin email no hay alternativa; lo mitiga el límite de registros, ver C-01) | CA-F01-02.2, CA-F01-01.4 |
 | F | Perfil | Ver email, nombre y rol; cambiar nombre y contraseña (pidiendo la actual); cambiar la contraseña cierra las demás sesiones | RF-F01-04 |
 | G | Cuentas de demo | Una de estudiante y una de administrador, no modificables | RF-F01-07 |
 | H | Duración de la sesión | Caduca a los 7 días sin uso; se puede cerrar | RF-F01-03 |
 | I | ¿Qué ve el administrador en F01? | Solo la lista de sus bibliotecas asignadas (nombre). Bibliotecas y asignaciones mínimas como datos iniciales | RF-F01-06 |
+
+### Sesión 2026-12-20 (clarificación)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| P-01 | ¿Longitud máxima de la contraseña? | 128 caracteres (el NIST pide admitir al menos 64) | RF-F01-01 |
+| P-02 | Límite de intentos: ¿cuántos, en qué periodo, cuánto bloqueo, y por email, por IP o por ambos? | 5 intentos fallidos en 15 minutos por combinación de email e IP; bloqueo de 15 minutos. Por email, cualquiera bloquearía a cualquiera (y la demo, a todos); por IP, una red compartida bloquearía a muchos. Atacantes que cambian de IP: riesgo aceptado | RF-F01-02, CA-F01-02.3 a 02.5, casos límite, fuera de alcance |
+| P-03 | ¿Se registra el email en los logs de un inicio de sesión fallido? | No: solo el evento y su identificador de petición (minimización de datos) | RNF-F01-05, CA-RNF-F01-05.1 |
+| P-04 | ¿Dónde se muestran las cuentas de demo? | En la página de inicio de sesión, solo en la demo pública. En local existen y están documentadas en el README | CA-F01-07.1, nuevo CA-F01-07.3 |
+| P-05 | ¿Longitud máxima del nombre? | 100 caracteres | RF-F01-01, nuevo CA-F01-01.7 |
+| C-01 | La decisión E decía que la enumeración en el registro la mitiga el límite de intentos, pero ese límite es del inicio de sesión | Límite de 10 intentos de registro por hora y por IP | Nuevo CA-F01-01.8, decisión E corregida |
+| C-02 | "7 días sin uso": ¿cada uso reinicia el plazo? | Sí: cada petición con la sesión la prolonga 7 días | RF-F01-03, nuevo CA-F01-03.4 |
