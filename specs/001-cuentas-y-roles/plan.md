@@ -1,0 +1,204 @@
+# F01 · Cuentas y roles — Plan técnico
+
+> Estado: **v0.1** · Fecha: 2026-12-20 · Deriva de: `spec.md` v0.3
+> Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación y autorización), plan de F00 (formato de error, configuración, despliegue)
+> Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
+
+## 1. Visión general
+
+```
+Navegador                          API (Fastify, mismo origen)                         PostgreSQL
+┌────────────────────────┐        ┌──────────────────────────────────────────┐       ┌───────────────────────────┐
+│ React Router           │        │ /api/auth/*  → Better Auth               │       │ Tablas de Better Auth:    │
+│  /registro             │ cookie │    · hooks: límite propio de inicio de   │       │  user, session, account,  │
+│  /iniciar-sesion       │ ─────► │      sesión, cuentas de demo, errores    │ ────► │  verification, rate_limit │
+│  /perfil               │        │      traducidos al formato uniforme      │       │ Tablas propias:           │
+│  /administracion       │        │ /api/administracion/*  → autorización    │       │  biblioteca, asignacion,  │
+│ cliente de Better Auth │        │    sesión → rol → recurso (D-F01-09)     │       │  intento_inicio_sesion    │
+└────────────────────────┘        │ /api/cuentas-demo (solo en la demo)      │       └───────────────────────────┘
+                                  └──────────────────────────────────────────┘
+```
+
+- **Better Auth** resuelve registro, inicio y cierre de sesión, hash de contraseñas, sesiones, cambio de nombre y de contraseña (ADR-0003).
+- **Nosotros** añadimos lo que la librería no hace como pide la spec: límite de inicio de sesión por email e IP, cuentas de demo no modificables, errores en nuestro formato y en español, y la autorización por biblioteca.
+
+## 2. Estructura del repositorio (cambios)
+
+```
+apps/api/src/
+├── auth/
+│   ├── auth.ts                    # configuración de Better Auth (D-F01-01 a D-F01-08)
+│   ├── montar-auth.ts             # ruta /api/auth/* en Fastify y traducción de errores (D-F01-10)
+│   ├── limite-inicio-sesion.ts    # limitador propio por email + IP (D-F01-05)
+│   ├── ip-cliente.ts              # obtenerIpCliente: una sola fuente de la IP (D-F01-07)
+│   └── autorizacion.ts            # requerirSesion, requerirRol (D-F01-09)
+├── modulos/
+│   ├── administracion/            # GET /api/administracion/bibliotecas[/:id]
+│   └── cuentas-demo/              # GET /api/cuentas-demo (solo con MODO_DEMO)
+└── bd/
+    ├── esquema.ts                 # + biblioteca, asignacion, intento_inicio_sesion
+    ├── esquema-auth.ts            # tablas de Better Auth, generadas con su CLI (D-F01-01)
+    └── datos-iniciales.ts         # script idempotente (D-F01-11)
+apps/web/src/
+├── rutas.tsx                      # React Router (D-F01-12)
+├── servicios/sesion.ts            # cliente de Better Auth
+├── servicios/administracion.ts
+├── componentes/                   # NavegacionPrincipal, RutaProtegida, CampoFormulario
+└── paginas/                       # PaginaRegistro, PaginaInicioSesion, PaginaPerfil, PaginaAdministracion
+packages/compartido/src/
+├── cuentas.ts                     # DatosRegistro, CambioNombre, CambioClave, Rol (D-F01-13)
+├── administracion.ts              # Biblioteca, ListaBibliotecas
+└── errores.ts                     # RespuestaError, movida desde apps/api (D-F01-10)
+```
+
+## 3. Decisiones técnicas de detalle
+
+| ID | Decisión | Motivo |
+|---|---|---|
+| D-F01-01 | **Better Auth**, última versión estable, fijada **exacta** al instalarla (T-F01-01), con el adaptador de Drizzle para PostgreSQL. Sus tablas (`user`, `session`, `account`, `verification`, `rate_limit`) se generan con su CLI como esquema de Drizzle y se aplican con **nuestras** migraciones (`bd:generar`, `bd:migrar`). Sus nombres de tablas, columnas y rutas (`/api/auth/sign-in/email`…) se quedan en inglés: **excepción documentada**, como `check_in`, porque son el modelo interno de la librería. Lo propio va en español. | ADR-0003. Renombrar todo añade configuración y riesgo en cada actualización (decisión 3 del paso 1 del plan). Un solo sistema de migraciones (ADR-0002). |
+| D-F01-02 | Campos añadidos a `user` con `additionalFields`, ambos con **`input: false`** (el usuario no puede enviarlos): `rol` (`estudiante` \| `administrador`, por defecto `estudiante`) y `es_demo` (booleano, por defecto `false`). El nombre de la spec es el campo `name` de la librería. | `input: false` es lo que impide elegir el rol al registrarse (CA-F01-01.6). |
+| D-F01-03 | `emailAndPassword`: activado, `minPasswordLength: 15`, `maxPasswordLength: 128`, inicio de sesión automático tras el registro, **sin** verificación de email. El **nombre** se valida aparte (no vacío tras recortar espacios, máximo 100) con el esquema compartido `DatosRegistro`, en un *hook* `before` de `/sign-up/email` y `/update-user`. El **email** se recorta y se compara en minúsculas (ver Q-F01-02). | RF-F01-01, CA-F01-01.2 a 01.5, CA-F01-01.7, CA-F01-04.2. La librería no valida la longitud del nombre. |
+| D-F01-04 | Sesión: `expiresIn` 7 días, `updateAge` **1 hora**, caché de sesión en cookie **desactivada**. Cookie `httpOnly`, `SameSite=Lax` y `Secure` en producción. Cambio de contraseña con `revokeOtherSessions: true`. | RF-F01-03 y C-03 de la spec. Sin caché, una sesión revocada deja de valer **al momento** en todos los dispositivos (CA-F01-04.3). RNF-F01-02. |
+| D-F01-05 | **Límite de inicio de sesión propio**, en PostgreSQL. Tabla `intento_inicio_sesion` con `clave` (HMAC-SHA-256 del email normalizado y la IP, con `BETTER_AUTH_SECRET`: nunca el email tal cual), `fallos`, `primer_fallo` y `bloqueado_hasta`. *Hook* `before` de `/sign-in/email`: si la combinación está bloqueada → `429 DEMASIADOS_INTENTOS`, sin comprobar la contraseña. *Hook* `after`: si el inicio falla, suma un fallo con un único `INSERT … ON CONFLICT DO UPDATE` (atómico ante peticiones simultáneas); al 5.º fallo en 15 minutos fija `bloqueado_hasta` = ahora + 15 min. Si acierta, borra la fila. El reloj se inyecta (`ahora()`) para poder probarlo sin esperar. | CA-F01-02.3 a 02.5, P-02. La librería solo limita por IP y ruta. Con HMAC, la tabla no permite saber qué emails han fallado (P-03, minimización). |
+| D-F01-06 | **Límite de registro** con el limitador de Better Auth, **activado en todos los entornos**: regla para `/sign-up/email` de 10 peticiones por hora, guardado en la **base de datos** (en memoria se perdería cada vez que Render duerme el servidor). Su regla para `/sign-in/email` se **desactiva**, porque la sustituye D-F01-05 y, si existiera, cortaría antes los intentos de CA-F01-02.4 (ver Q-F01-03). | CA-F01-01.8, C-01. |
+| D-F01-07 | **IP del cliente** desde una sola función, `obtenerIpCliente`, que usan Better Auth (`advanced.ipAddress.ipAddressHeaders`) y D-F01-05. La cabecera se configura con `CABECERA_IP_CLIENTE`. En local y en los tests, `x-forwarded-for` (los tests la envían para simular varias IP). En la demo, la que fije el proxy de Render **y no pueda falsificar el cliente** (Q-F01-01). | Si cada parte calculara la IP a su manera, el límite por email + IP y el de registros podrían discrepar. Render añade su IP a `X-Forwarded-For` sin borrar lo que envía el cliente, así que el primer valor de esa cabecera no es fiable. |
+| D-F01-08 | Orígenes de confianza (`trustedOrigins`) y `baseURL` a partir de `URL_PUBLICA`: en local, `http://localhost:5173` (la web de Vite); en la demo, `https://sitiolibre.onrender.com`. Las peticiones que cambian datos desde otro origen se rechazan. | RNF-F01-03 (CSRF), junto con `SameSite=Lax`. |
+| D-F01-09 | **Autorización en Fastify** con dos `preHandler` reutilizables y una consulta por recurso: `requerirSesion` (obtiene la sesión con `auth.api.getSession`; si no hay → `401 NO_AUTENTICADO`), `requerirRol('administrador')` (→ `403 PROHIBIDO`) y, en cada ruta con `:id`, una consulta que **une** `biblioteca` con `asignacion` del usuario: si no hay fila → `404 NO_ENCONTRADO`, exista la biblioteca o no. | RNF-F01-04, ADR-0003. Una sola consulta evita distinguir "ajena" de "inexistente" (CA-F01-06.2). |
+| D-F01-10 | **Errores de Better Auth en nuestro formato.** `montar-auth.ts` revisa cada respuesta de `/api/auth/*` con código ≥ 400 y la convierte al formato uniforme de F00, con mensaje en español (tabla de §5). Un código de la librería que no esté en la tabla → mensaje genérico y su código original solo en el log. `RespuestaError` pasa a `packages/compartido` y admite una lista opcional de `campos` para `DATOS_NO_VALIDOS`. | RNF-F00-07 dice "toda respuesta de error de la API": las de la librería también. Pendiente anotado en F00 (formato de error con campos). |
+| D-F01-11 | **Datos iniciales** con `pnpm --filter api bd:datos-iniciales`, idempotente: crea, si no existen, las bibliotecas "Central", "Norte" y "Sur", la cuenta de demo de estudiante, la de administrador (con "Central" y "Norte" asignadas) y sus asignaciones. Las cuentas se crean con la API de servidor de Better Auth (para que la contraseña se transforme igual que en un registro) y después se fijan `rol` y `es_demo`. Contraseñas en `CLAVE_DEMO_ESTUDIANTE` y `CLAVE_DEMO_ADMINISTRADOR`. Se ejecuta en local (README) y en el build de Render, tras `bd:migrar`. | D-01, RF-F01-06, RF-F01-07, CA-F01-07.3. Ejecutarlo dos veces no duplica nada. |
+| D-F01-12 | **Web:** React Router con las rutas `/`, `/registro`, `/iniciar-sesion`, `/perfil` y `/administracion`. `RutaProtegida` lleva a `/iniciar-sesion` si no hay sesión, y la administración muestra "No tienes permiso" si el rol no es administrador (además de que la API lo rechace). Registro, inicio y cierre de sesión, cambio de nombre y de contraseña, con el **cliente de Better Auth para React**; administración y cuentas de demo, con `fetch` validado con Zod, como en F00. | Decisión 4 del paso 1 del plan. RF-F01-05. |
+| D-F01-13 | **Formularios accesibles:** cada campo con `<label>`, `autocomplete` adecuado (`email`, `name`, `current-password`, `new-password`), errores asociados con `aria-describedby` y `aria-invalid`, resumen de errores anunciado y foco en el primer campo con error al enviar. Nada impide pegar. | RNF-F01-06 (WCAG 2.2: 3.3.1, 3.3.8, 4.1.3). |
+| D-F01-14 | **Cuentas de demo no modificables:** *hook* `before` de `/update-user` y `/change-password`: si el usuario de la sesión tiene `es_demo` → `403 CUENTA_DEMO`. `GET /api/cuentas-demo` devuelve los datos de acceso solo si `MODO_DEMO=true`; si no, `404`. | CA-F01-07.1 a 07.3, P-04. |
+
+### Preguntas abiertas para las tareas
+
+| ID | Pregunta | Cuándo se resuelve |
+|---|---|---|
+| Q-F01-01 | ¿Qué cabecera fija el proxy de Render con la IP real, sin que el cliente pueda falsificarla? Render no lo documenta y se apoya en Cloudflare. | En la tarea de despliegue, con una petición de prueba que envíe una IP falsa |
+| Q-F01-02 | ¿Better Auth guarda y compara el email en minúsculas y sin espacios? | Al implementar el registro: lo comprueba el test de CA-F01-01.4; si no, se normaliza en el *hook* de D-F01-03 |
+| Q-F01-03 | ¿Trae Better Auth una regla de límite propia para `/sign-in/email`? | Al implementar el límite: se desactiva explícitamente y lo comprueba el test de CA-F01-02.4 |
+| Q-F01-04 | Lista exacta de códigos de error de Better Auth que se usan en F01 | Al implementar D-F01-10, desde el código de la versión instalada |
+
+## 4. Modelo de datos
+
+Tablas propias (las de Better Auth, según D-F01-01 y D-F01-02):
+
+| Tabla | Columnas | Restricciones |
+|---|---|---|
+| `biblioteca` | `id` (uuid), `nombre` (texto) | `nombre` único y no vacío |
+| `asignacion` | `administrador_id` → `user.id`, `biblioteca_id` → `biblioteca.id` | Clave primaria compuesta (no hay asignaciones repetidas); borrado en cascada |
+| `intento_inicio_sesion` | `clave` (texto, PK), `fallos` (entero), `primer_fallo`, `bloqueado_hasta` (`timestamptz`) | `fallos` ≥ 1 |
+
+- **Email único** en `user`: lo garantiza la restricción única de la base de datos, que es la que resuelve dos registros simultáneos con el mismo email (spec §6). El segundo recibe el error de "email ya registrado", no un error interno.
+- `user.rol`: comprobación (`CHECK`) de que solo vale `estudiante` o `administrador`.
+- Que el usuario de una asignación sea administrador no lo comprueba la base de datos (exigiría una consulta entre tablas): lo garantiza `bd:datos-iniciales`, la única vía para crear asignaciones (D-01).
+- `biblioteca` solo tiene nombre: F02 le añadirá dirección, zona horaria y el resto.
+
+## 5. Contrato de la API
+
+### Rutas de Better Auth usadas (`/api/auth/*`)
+
+| Ruta | Uso | Criterios |
+|---|---|---|
+| `POST /api/auth/sign-up/email` | Registro (email, nombre, contraseña) | RF-F01-01 |
+| `POST /api/auth/sign-in/email` | Inicio de sesión | RF-F01-02 |
+| `POST /api/auth/sign-out` | Cierre de sesión | CA-F01-03.1 |
+| `GET /api/auth/get-session` | Sesión actual: email, nombre, rol | RF-F01-04, RF-F01-05 |
+| `POST /api/auth/update-user` | Cambio de nombre | CA-F01-04.2 |
+| `POST /api/auth/change-password` | Cambio de contraseña | CA-F01-04.3 a 04.5 |
+
+### Rutas propias
+
+| Ruta | Acceso | Respuesta |
+|---|---|---|
+| `GET /api/administracion/bibliotecas` | Sesión + rol administrador | `200` `[{ "id": "…", "nombre": "Central" }]`, ordenadas por nombre; lista vacía si no tiene asignaciones |
+| `GET /api/administracion/bibliotecas/:id` | Sesión + rol administrador + asignación | `200` `{ "id": "…", "nombre": "Central" }`; `404` si no la tiene asignada **o** no existe |
+| `GET /api/cuentas-demo` | Público, solo con `MODO_DEMO=true` | `200` `[{ "rol": "estudiante", "email": "…", "clave": "…" }, …]`; `404` si no es la demo |
+
+### Errores nuevos (formato uniforme de F00)
+
+```json
+{ "error": { "codigo": "DATOS_NO_VALIDOS", "mensaje": "Revisa los datos marcados", "idPeticion": "…",
+             "campos": [{ "campo": "clave", "mensaje": "Debe tener al menos 15 caracteres" }] } }
+```
+
+| Caso | HTTP | `codigo` | Mensaje |
+|---|---|---|---|
+| Datos no válidos (registro, perfil) | `400` | `DATOS_NO_VALIDOS` | "Revisa los datos marcados", con `campos` |
+| Email ya registrado | `409` | `EMAIL_YA_REGISTRADO` | "Ya existe una cuenta con ese email" |
+| Email o contraseña incorrectos | `401` | `CREDENCIALES_INCORRECTAS` | "Email o contraseña incorrectos" |
+| Contraseña actual incorrecta (perfil) | `400` | `CLAVE_ACTUAL_INCORRECTA` | "La contraseña actual no es correcta" |
+| Sin sesión válida | `401` | `NO_AUTENTICADO` | "Inicia sesión para continuar" |
+| Rol sin permiso | `403` | `PROHIBIDO` | "No tienes permiso para acceder" |
+| Recurso ajeno o inexistente | `404` | `NO_ENCONTRADO` | "Recurso no encontrado" |
+| Límite de intentos o de registros | `429` | `DEMASIADOS_INTENTOS` | "Demasiados intentos. Vuelve a intentarlo más tarde" |
+| Cuenta de demo | `403` | `CUENTA_DEMO` | "Las cuentas de demo no se pueden modificar" |
+
+## 6. Configuración (variables nuevas)
+
+Se validan al arrancar, como en F00 (`config.ts`).
+
+| Variable | Obligatoria | Local | Demo | Descripción |
+|---|---|---|---|---|
+| `BETTER_AUTH_SECRET` | Sí | Valor de desarrollo en `.env.example` | Secreto aleatorio de 32 o más caracteres, solo en Render | Firma de cookies y clave del HMAC de D-F01-05 |
+| `URL_PUBLICA` | No | `http://localhost:5173` | `https://sitiolibre.onrender.com` | Origen de confianza y URL base (D-F01-08) |
+| `CABECERA_IP_CLIENTE` | No | `x-forwarded-for` | La que resuelva Q-F01-01 | Cabecera con la IP real (D-F01-07) |
+| `MODO_DEMO` | No | `false` | `true` | Muestra las cuentas de demo (D-F01-14) |
+| `CLAVE_DEMO_ESTUDIANTE`, `CLAVE_DEMO_ADMINISTRADOR` | Solo para `bd:datos-iniciales` | Valores de `.env.example` | Variables de Render | Contraseñas de las cuentas de demo (públicas en la demo, pero fuera del código) |
+
+En la CI se usan valores de prueba fijados en el propio workflow: no son secretos.
+
+## 7. Despliegue (cambios sobre F00 §9)
+
+- **Build command:** se añade `&& pnpm --filter api bd:datos-iniciales` después de `bd:migrar`.
+- **Variables nuevas en Render:** `BETTER_AUTH_SECRET` (secreta, generada aleatoriamente), `URL_PUBLICA`, `CABECERA_IP_CLIENTE`, `MODO_DEMO=true` y las dos contraseñas de demo.
+- Q-F01-01 se resuelve en el primer despliegue de prueba, **antes** de fusionar.
+
+## 8. Estrategia de pruebas de F01
+
+Los tests de integración usan PostgreSQL real y `app.inject`, como en F00. Los criterios que dependen del tiempo **no esperan**: los de sesión modifican las fechas de la fila de `session` en la BD, y los del límite inyectan el reloj (D-F01-05).
+
+| Criterios | Nivel | Cómo |
+|---|---|---|
+| CA-F01-01.1 a 01.8 | Integración + E2E | Registro por la API con cada caso límite (14/15, 128/129, 100/101, email en mayúsculas, rol enviado, 10.º/11.º registro con la misma IP). E2E del registro correcto y de un error de campo |
+| Registro simultáneo (spec §6) | Integración | Dos registros a la vez con el mismo email → una cuenta, un `409` |
+| CA-F01-02.1 a 02.5 | Integración + E2E | Inicio de sesión con varias IP simuladas; 4 fallos + acierto; 5 fallos + 6.º; reloj avanzado 15 min; otra IP. E2E del inicio correcto y del mensaje genérico |
+| CA-F01-03.1 a 03.4 | Integración + E2E | Cierre de sesión; fechas de la sesión movidas a 7 días, 7 días menos 1 hora y "creada hace 12, usada hace 6". E2E: cerrar sesión y volver al perfil |
+| CA-F01-04.1 a 04.5 | Integración + E2E | Dos sesiones del mismo usuario; cambio de contraseña desde una; la otra deja de valer. E2E del perfil |
+| CA-F01-05.1 a 05.3 | E2E + integración | Navegación directa a `/perfil` y `/administracion` sin sesión y como estudiante; menú según el rol |
+| CA-F01-06.1 a 06.3 | Integración + E2E | Datos con tres bibliotecas y dos asignadas; pedir la no asignada y una inexistente → misma respuesta |
+| CA-F01-07.1 a 07.3 | Integración + E2E | `/api/cuentas-demo` con y sin `MODO_DEMO`; cambios rechazados con una cuenta de demo |
+| CA-RNF-F01-01.1 | Integración | La fila de `account` no contiene la contraseña; respuestas y logs capturados tampoco |
+| CA-RNF-F01-02.1 | Integración | Cabecera `Set-Cookie` con `HttpOnly` y `SameSite=Lax` (y `Secure` con `NODE_ENV=production`) |
+| CA-RNF-F01-03.1 | Integración | `POST /api/auth/update-user` con `Origin` de otro sitio → rechazado, nombre sin cambiar |
+| CA-RNF-F01-04.1 | Integración | Matriz de 4 usuarios × biblioteca (visitante, estudiante, administrador con y sin asignación) |
+| CA-RNF-F01-05.1 | Integración | Logs capturados de registro, inicio correcto y fallido: sin contraseña, sin identificador de sesión y sin email en el fallido |
+| CA-RNF-F01-06.1 | E2E | axe en registro, inicio de sesión, perfil y administración, con errores visibles |
+
+## 9. Trazabilidad requisito → diseño
+
+| Requisito | Dónde se resuelve |
+|---|---|
+| RF-F01-01 | D-F01-02, D-F01-03, D-F01-06, §4 (email único), `PaginaRegistro` |
+| RF-F01-02 | D-F01-05, D-F01-07, D-F01-10, `PaginaInicioSesion` |
+| RF-F01-03 | D-F01-04, `NavegacionPrincipal` (cierre de sesión) |
+| RF-F01-04 | D-F01-03, D-F01-04, `PaginaPerfil` |
+| RF-F01-05 | D-F01-09, D-F01-12 |
+| RF-F01-06 | D-F01-09, §4, §5, `modulos/administracion`, `PaginaAdministracion` |
+| RF-F01-07 | D-F01-11, D-F01-14, `modulos/cuentas-demo` |
+| RNF-F01-01 | Better Auth (scrypt), D-F01-10 (sin datos en errores), RNF-F00-06 |
+| RNF-F01-02 | D-F01-04 |
+| RNF-F01-03 | D-F01-08 |
+| RNF-F01-04 | D-F01-09 |
+| RNF-F01-05 | D-F01-05 (HMAC), D-F01-10 (código original solo en el log), configuración de logs de F00 |
+| RNF-F01-06 | D-F01-13 |
+
+## 10. Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Un cambio de Better Auth altera su comportamiento o sus códigos de error | Versión exacta (D-F01-01); tests que comprueban **nuestro** contrato (§5), no el de la librería |
+| La IP de la demo es falsificable si se lee la cabecera equivocada | Q-F01-01, resuelta con una prueba antes de fusionar; si no hay cabecera fiable, se documenta como riesgo aceptado |
+| Las contraseñas de demo son públicas | Son cuentas sin privilegios reales: el administrador de demo solo ve bibliotecas de demo y no puede modificar su cuenta (D-F01-14) |
+| Más escrituras en Neon (sesiones, límites) | `updateAge` de 1 hora (C-03) y caché de sesión desactivada solo por seguridad; se revisa en M10 |
+| Los límites hacen frágiles los tests E2E (todos salen de la misma IP) | Los E2E envían IP simuladas o crean pocos usuarios; los límites se prueban en integración |

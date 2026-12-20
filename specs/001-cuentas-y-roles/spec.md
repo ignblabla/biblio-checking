@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.2** · Fecha: 2026-12-20 (v0.1 borrador; v0.2 clarificada el mismo día, ver §9)
+> Estado: **v0.3** · Fecha: 2026-12-20 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -119,8 +119,9 @@ cuentas de demo para los demás visitantes. (HU-F01-02)
   Then la sesión se inicia
 
 ### RF-F01-03 · Cierre y caducidad de la sesión
-El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca; cada uso la prolonga
-7 días desde ese momento. (HU-F01-02)
+El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca. El uso la prolonga, con una
+precisión de una hora: una sesión sigue siendo válida al menos 7 días menos 1 hora después de su último uso,
+y nunca más de 7 días. (HU-F01-02)
 
 - **CA-F01-03.1** (cierre de sesión)
   Given un usuario con la sesión iniciada
@@ -132,7 +133,7 @@ El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días ca
   When el usuario intenta abrir su perfil
   Then se le pide iniciar sesión
 - **CA-F01-03.3** (borde de la caducidad)
-  Given una sesión cuyo último uso fue hace 7 días menos 1 minuto
+  Given una sesión cuyo último uso fue hace 7 días menos 1 hora
   When el usuario abre su perfil
   Then lo ve sin volver a iniciar sesión
 - **CA-F01-03.4** (cada uso prolonga la sesión)
@@ -306,4 +307,10 @@ Ninguna. Todas resueltas en §9.
 | P-04 | ¿Dónde se muestran las cuentas de demo? | En la página de inicio de sesión, solo en la demo pública. En local existen y están documentadas en el README | CA-F01-07.1, nuevo CA-F01-07.3 |
 | P-05 | ¿Longitud máxima del nombre? | 100 caracteres | RF-F01-01, nuevo CA-F01-01.7 |
 | C-01 | La decisión E decía que la enumeración en el registro la mitiga el límite de intentos, pero ese límite es del inicio de sesión | Límite de 10 intentos de registro por hora y por IP | Nuevo CA-F01-01.8, decisión E corregida |
-| C-02 | "7 días sin uso": ¿cada uso reinicia el plazo? | Sí: cada petición con la sesión la prolonga 7 días | RF-F01-03, nuevo CA-F01-03.4 |
+| C-02 | "7 días sin uso": ¿cada uso reinicia el plazo? | Sí: cada petición con la sesión la prolonga 7 días (precisado en C-03: con una precisión de una hora) | RF-F01-03, nuevo CA-F01-03.4 |
+
+### Sesión 2026-12-20 (durante la planificación)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-03 | La librería de autenticación prolonga la sesión como mucho una vez por intervalo, no en cada petición. Prolongarla en cada petición supondría una escritura en la base de datos por petición. ¿Se acepta una precisión de una hora? | Sí: la sesión sigue siendo válida al menos 7 días menos 1 hora después de su último uso, y nunca más de 7 días | RF-F01-03, CA-F01-03.3 (de "7 días menos 1 minuto" a "7 días menos 1 hora") |
