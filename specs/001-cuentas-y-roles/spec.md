@@ -1,0 +1,271 @@
+# F01 · Cuentas y roles — Especificación
+
+> Estado: **v0.1 · borrador** (pendiente de clarificación, ver §8) · Fecha: 2026-12-20
+> Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
+> Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
+
+## 1. Problema
+
+SitioLibre necesita saber **quién** hace cada petición y **qué** puede hacer. Sin cuentas, un estudiante no
+puede tener reservas propias, y un administrador no puede gestionar sus bibliotecas sin que cualquiera
+pueda hacer lo mismo.
+
+El riesgo principal no es que alguien entre sin contraseña, sino que un usuario identificado **acceda a lo que
+no le corresponde**: un estudiante a la administración, o un administrador a una biblioteca que no tiene
+asignada (control de acceso roto, riesgo nº 1 de OWASP).
+
+Además, la demo es pública (P3): cualquiera debe poder probarla con cuentas de demo, sin registrarse y sin
+dejarla rota para el siguiente visitante.
+
+## 2. Actores
+
+| Actor | Descripción |
+|---|---|
+| Visitante | Persona sin sesión iniciada. |
+| Estudiante (P1) | Usuario con rol estudiante. Se crea por registro o como cuenta de demo. |
+| Administrador (P2) | Usuario con rol administrador. Solo existe como dato inicial (D-01). |
+| Evaluadora (P3) | Visitante de la demo pública que usa las cuentas de demo. |
+
+## 3. Historias de usuario
+
+- **HU-F01-01** · Como **visitante**, quiero crear una cuenta de estudiante, para poder reservar puestos más adelante.
+- **HU-F01-02** · Como **usuario**, quiero iniciar y cerrar sesión, para que solo yo pueda actuar con mi cuenta.
+- **HU-F01-03** · Como **usuario**, quiero ver y modificar mi perfil, para mantener mi nombre y mi contraseña al día.
+- **HU-F01-04** · Como **administrador**, quiero ver las bibliotecas que tengo asignadas, y solo esas,
+  para saber sobre cuáles puedo actuar.
+- **HU-F01-05** · Como **evaluadora**, quiero entrar en la demo con una cuenta de cada rol sin registrarme,
+  para valorar el proyecto en pocos minutos.
+
+## 4. Requisitos funcionales
+
+### RF-F01-01 · Registro de estudiantes
+Un visitante crea una cuenta indicando email, nombre y contraseña. La cuenta creada tiene siempre el rol
+estudiante. Al terminar, queda con la sesión iniciada. (HU-F01-01)
+
+Reglas:
+- El **email** debe tener formato válido. Se guarda sin espacios al principio ni al final y se compara sin
+  distinguir mayúsculas de minúsculas: `Ana@Ejemplo.es` y `ana@ejemplo.es` son el mismo email.
+- El **nombre** no puede estar vacío (ni tener solo espacios).
+- La **contraseña** tiene entre 15 y 128 caracteres (ver P-01), sin reglas de composición: se admiten
+  espacios y cualquier carácter, y cada carácter Unicode cuenta como uno.
+
+- **CA-F01-01.1** (registro correcto)
+  Given no existe ninguna cuenta con el email `ana@ejemplo.es`
+  When un visitante se registra con ese email, el nombre "Ana" y una contraseña válida
+  Then se crea una cuenta con rol estudiante
+  And la sesión queda iniciada y la aplicación muestra el nombre "Ana"
+- **CA-F01-01.2** (longitud mínima de la contraseña)
+  Given un visitante rellena el registro con datos válidos
+  When la contraseña tiene 14 caracteres
+  Then el registro se rechaza indicando que la contraseña debe tener al menos 15 caracteres
+  And con 15 caracteres, el registro se acepta
+- **CA-F01-01.3** (longitud máxima de la contraseña)
+  Given un visitante rellena el registro con datos válidos
+  When la contraseña tiene 129 caracteres
+  Then el registro se rechaza indicando la longitud máxima
+  And con 128 caracteres, el registro se acepta
+- **CA-F01-01.4** (email ya registrado)
+  Given existe una cuenta con el email `ana@ejemplo.es`
+  When un visitante se registra con `ANA@ejemplo.es`
+  Then el registro se rechaza con el mensaje "Ya existe una cuenta con ese email"
+  And no se crea ninguna cuenta nueva
+- **CA-F01-01.5** (datos no válidos)
+  Given un visitante rellena el registro
+  When el email no tiene formato válido o el nombre está vacío
+  Then el registro se rechaza indicando qué campo es incorrecto y por qué
+  And no se crea ninguna cuenta
+- **CA-F01-01.6** (el rol no se elige)
+  Given un visitante envía el registro indicando el rol administrador
+  When se procesa el registro
+  Then la cuenta se crea con rol estudiante
+
+### RF-F01-02 · Inicio de sesión
+Un usuario inicia sesión con su email y su contraseña. (HU-F01-02)
+
+- **CA-F01-02.1** (inicio correcto)
+  Given existe la cuenta de `ana@ejemplo.es`
+  When inicia sesión con `Ana@Ejemplo.es` y su contraseña
+  Then la sesión queda iniciada y la aplicación muestra su nombre
+- **CA-F01-02.2** (credenciales incorrectas, sin revelar si la cuenta existe)
+  Given existe la cuenta de `ana@ejemplo.es` y no existe la de `nadie@ejemplo.es`
+  When se intenta iniciar sesión con `ana@ejemplo.es` y una contraseña incorrecta, o con `nadie@ejemplo.es`
+  Then en los dos casos se muestra el mismo mensaje: "Email o contraseña incorrectos"
+  And no se inicia ninguna sesión
+- **CA-F01-02.3** (límite de intentos)
+  Given se han hecho 5 intentos fallidos con el email `ana@ejemplo.es` en los últimos 15 minutos (ver P-02)
+  When se hace un sexto intento con ese email, aunque la contraseña sea correcta
+  Then se rechaza con el mensaje "Demasiados intentos. Vuelve a intentarlo más tarde"
+  And al pasar el tiempo de bloqueo, se puede volver a iniciar sesión
+- **CA-F01-02.4** (borde del límite)
+  Given se han hecho 4 intentos fallidos con el email `ana@ejemplo.es` en los últimos 15 minutos
+  When se hace un quinto intento con la contraseña correcta
+  Then la sesión se inicia
+
+### RF-F01-03 · Cierre y caducidad de la sesión
+El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca. (HU-F01-02)
+
+- **CA-F01-03.1** (cierre de sesión)
+  Given un usuario con la sesión iniciada
+  When cierra la sesión
+  Then la sesión deja de ser válida
+  And al intentar abrir su perfil se le pide iniciar sesión
+- **CA-F01-03.2** (caducidad)
+  Given una sesión cuyo último uso fue hace 7 días
+  When el usuario intenta abrir su perfil
+  Then se le pide iniciar sesión
+- **CA-F01-03.3** (borde de la caducidad)
+  Given una sesión cuyo último uso fue hace 7 días menos 1 minuto
+  When el usuario abre su perfil
+  Then lo ve sin volver a iniciar sesión
+
+### RF-F01-04 · Perfil
+Un usuario con sesión ve su email, su nombre y su rol, y puede cambiar su nombre y su contraseña.
+El email no se puede cambiar. (HU-F01-03)
+
+- **CA-F01-04.1** (ver el perfil)
+  Given Ana tiene la sesión iniciada
+  When abre su perfil
+  Then ve su email, su nombre y el rol "Estudiante"
+- **CA-F01-04.2** (cambiar el nombre)
+  Given Ana tiene la sesión iniciada
+  When cambia su nombre a "Ana María"
+  Then el perfil y la aplicación muestran "Ana María"
+  And un nombre vacío se rechaza, como en el registro
+- **CA-F01-04.3** (cambiar la contraseña)
+  Given Ana tiene la sesión iniciada en dos dispositivos
+  When en uno de ellos cambia la contraseña indicando la actual correctamente y una nueva válida
+  Then puede iniciar sesión con la nueva contraseña y no con la anterior
+  And la sesión del otro dispositivo deja de ser válida
+  And la sesión del dispositivo desde el que la cambió sigue iniciada
+- **CA-F01-04.4** (contraseña actual incorrecta)
+  Given Ana tiene la sesión iniciada
+  When intenta cambiar la contraseña indicando mal la actual
+  Then el cambio se rechaza y la contraseña no cambia
+- **CA-F01-04.5** (nueva contraseña no válida)
+  Given Ana tiene la sesión iniciada
+  When intenta cambiar la contraseña por una de 14 caracteres
+  Then el cambio se rechaza con el mismo motivo que en el registro
+
+### RF-F01-05 · Acceso según la sesión y el rol
+Las zonas privadas solo son accesibles con sesión, y la administración solo para administradores. (HU-F01-02, HU-F01-04)
+
+- **CA-F01-05.1** (sin sesión)
+  Given un visitante sin sesión
+  When intenta abrir el perfil o la administración
+  Then se le pide iniciar sesión
+- **CA-F01-05.2** (estudiante en la administración)
+  Given un estudiante con la sesión iniciada
+  When intenta abrir la administración, también escribiendo directamente su dirección
+  Then se le indica que no tiene permiso
+  And no ve ningún dato de la administración
+- **CA-F01-05.3** (navegación según el rol)
+  Given un usuario con la sesión iniciada
+  Then el acceso a la administración solo aparece en la navegación si su rol es administrador
+
+### RF-F01-06 · Bibliotecas asignadas del administrador
+En la administración, un administrador ve el nombre de las bibliotecas que tiene asignadas, y solo esas.
+(HU-F01-04, D-01)
+
+- **CA-F01-06.1** (solo las asignadas)
+  Given existen las bibliotecas "Central", "Norte" y "Sur", y Javier tiene asignadas "Central" y "Norte"
+  When Javier abre la administración
+  Then ve "Central" y "Norte", y no ve "Sur"
+- **CA-F01-06.2** (biblioteca no asignada)
+  Given Javier no tiene asignada la biblioteca "Sur"
+  When pide los datos de "Sur" por su identificador
+  Then recibe la misma respuesta que si "Sur" no existiera ("no encontrado")
+- **CA-F01-06.3** (sin asignaciones)
+  Given un administrador sin ninguna asignación
+  When abre la administración
+  Then ve el mensaje "No tienes bibliotecas asignadas"
+
+### RF-F01-07 · Cuentas de demo
+La demo incluye una cuenta de demo de estudiante y otra de administrador, que no se pueden modificar.
+(HU-F01-05, vision.md §3 P3)
+
+- **CA-F01-07.1** (cuentas disponibles)
+  Given la demo recién desplegada
+  When la evaluadora abre la página de inicio de sesión
+  Then ve los datos de acceso de la cuenta de demo de estudiante y de la de administrador
+  And puede iniciar sesión con cada una
+  And la de administrador tiene al menos una biblioteca asignada
+- **CA-F01-07.2** (no modificables)
+  Given la evaluadora ha iniciado sesión con una cuenta de demo
+  When intenta cambiar su nombre o su contraseña
+  Then el cambio se rechaza con el mensaje "Las cuentas de demo no se pueden modificar"
+
+## 5. Requisitos no funcionales
+
+Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integración continua o **[revisión]** manual.
+
+| ID | Requisito | Verificación |
+|---|---|---|
+| **RNF-F01-01** | **Contraseñas protegidas:** nunca se guardan tal cual, sino transformadas con un algoritmo diseñado para contraseñas (lento y con sal), y nunca aparecen en respuestas de la API ni en los logs. (ADR-0003) | [test] + [revisión] |
+| **RNF-F01-02** | **Sesión protegida:** el identificador de sesión no es accesible desde JavaScript, y en la demo solo viaja por HTTPS. (ADR-0003) | [test] + [revisión] |
+| **RNF-F01-03** | **Peticiones desde otros sitios:** una petición que cambia datos enviada desde otro origen, aprovechando la sesión del usuario, se rechaza. (ADR-0003) | [test] |
+| **RNF-F01-04** | **Autorización en el servidor:** cada petición se comprueba en el servidor, en este orden: sin sesión válida → "no autenticado"; rol sin permiso → "prohibido"; recurso ajeno o inexistente → "no encontrado". Ocultar opciones en la web nunca sustituye a esta comprobación. (ADR-0003) | [test] para cada combinación de rol y recurso |
+| **RNF-F01-05** | **Logs sin secretos:** los logs no contienen contraseñas, identificadores de sesión ni cookies, tampoco en los intentos fallidos. (RNF-F00-06) | [test] |
+| **RNF-F01-06** | **Autenticación accesible:** los formularios de registro, inicio de sesión y perfil tienen etiquetas, se usan por completo con teclado, asocian cada error a su campo y lo anuncian, y permiten pegar la contraseña y usar un gestor de contraseñas (WCAG 2.2 AA, criterio 3.3.8). | [test] automático de accesibilidad + [revisión] |
+
+Criterios de los RNF verificables por test:
+
+- **CA-RNF-F01-01.1** Given se registra una cuenta con la contraseña `una contraseña larga`, Then el valor guardado no es esa contraseña ni la contiene, And ninguna respuesta de la API ni ningún log la contiene.
+- **CA-RNF-F01-02.1** Given un usuario inicia sesión, Then el identificador de sesión llega en una cookie que JavaScript no puede leer.
+- **CA-RNF-F01-03.1** Given un usuario con la sesión iniciada, When otro sitio web envía en su nombre una petición para cambiar su nombre, Then se rechaza y el nombre no cambia.
+- **CA-RNF-F01-04.1** Given cada combinación de visitante, estudiante, administrador con la biblioteca asignada y administrador sin ella, When pide los datos de esa biblioteca, Then recibe, en ese orden de comprobación, "no autenticado", "prohibido", los datos o "no encontrado".
+- **CA-RNF-F01-05.1** Given un registro, un inicio de sesión correcto y uno fallido, Then ningún log contiene la contraseña ni el identificador de sesión.
+- **CA-RNF-F01-06.1** Given las páginas de registro, inicio de sesión, perfil y administración, When se analizan con la herramienta automática de accesibilidad, Then no hay infracciones de WCAG 2.2 AA.
+
+## 6. Casos límite
+
+- **Email con mayúsculas o espacios alrededor:** se normaliza (CA-F01-01.4, CA-F01-02.1).
+- **Contraseña en los bordes de longitud:** 14/15 y 128/129 caracteres (CA-F01-01.2, CA-F01-01.3).
+- **Contraseña con espacios, acentos o emojis:** se acepta; cada carácter cuenta como uno.
+- **Dos registros simultáneos con el mismo email:** solo se crea una cuenta; el otro recibe el mensaje de
+  CA-F01-01.4. Debe garantizarlo la base de datos, no una comprobación previa (CLAUDE.md, concurrencia).
+- **Límite de intentos en el borde:** quinto intento correcto frente a sexto (CA-F01-02.3, CA-F01-02.4).
+- **Sesión que caduca mientras se usa la aplicación:** la siguiente acción pide iniciar sesión, sin errores
+  incomprensibles.
+- **Cambio de contraseña con varias sesiones abiertas:** CA-F01-04.3.
+- **Biblioteca ajena frente a biblioteca inexistente:** misma respuesta (CA-F01-06.2).
+- **Administrador sin asignaciones:** CA-F01-06.3.
+
+## 7. Fuera de alcance
+
+- Verificación del email al registrarse (riesgo aceptado: no se envían emails, vision.md §6). Revisar con F07.
+- Recuperación de contraseña olvidada (necesita email). Revisar con F07.
+- Cambiar el email y eliminar la cuenta.
+- Autenticación en dos pasos.
+- Inicio de sesión con sistemas externos (no-objetivo, vision.md §6).
+- Crear administradores, bibliotecas o asignaciones desde la interfaz: son datos iniciales (D-01).
+- Cualquier dato de las bibliotecas aparte de su nombre (F02).
+- Historial de reservas en el perfil (F04).
+- Opción "recordarme" o sesiones de duración configurable.
+
+## 8. Preguntas abiertas
+
+Para resolver en la clarificación (módulo 5):
+
+| ID | Pregunta | Propuesta inicial |
+|---|---|---|
+| P-01 | ¿Longitud máxima de la contraseña? | 128 caracteres (el NIST pide admitir al menos 64) |
+| P-02 | Límite de intentos: ¿cuántos, en qué periodo, cuánto dura el bloqueo y se cuenta por email, por dirección IP o por ambos? | 5 intentos en 15 minutos por email, bloqueo de 15 minutos |
+| P-03 | ¿Se registra en los logs el email de un inicio de sesión fallido? (sirve para detectar ataques, pero es un dato personal) | — |
+| P-04 | ¿Dónde se muestran los datos de las cuentas de demo, y solo en la demo o también en local? | En la página de inicio de sesión, solo en la demo |
+| P-05 | ¿Longitud máxima del nombre? | — |
+
+## 9. Clarificaciones
+
+### Sesión 2026-12-20 (decisiones de alcance, antes del borrador)
+
+| ID | Pregunta | Decisión | Impacto en la spec |
+|---|---|---|---|
+| A | ¿Verificar el email al registrarse? | No: riesgo aceptado, porque no se envían emails | Fuera de alcance |
+| B | ¿Recuperar la contraseña olvidada? | Fuera de alcance (necesita email) | Fuera de alcance |
+| C | Longitud mínima de la contraseña | 15 caracteres, sin reglas de composición (NIST SP 800-63B-4, contraseña como único factor) | RF-F01-01 |
+| D | ¿Limitar los intentos de inicio de sesión? | Sí | CA-F01-02.3, CA-F01-02.4, P-02 |
+| E | ¿El inicio de sesión fallido revela si el email existe? | No: mensaje genérico. En el registro sí se indica que el email ya existe (sin email no hay alternativa; lo mitiga el límite de intentos) | CA-F01-02.2, CA-F01-01.4 |
+| F | Perfil | Ver email, nombre y rol; cambiar nombre y contraseña (pidiendo la actual); cambiar la contraseña cierra las demás sesiones | RF-F01-04 |
+| G | Cuentas de demo | Una de estudiante y una de administrador, no modificables | RF-F01-07 |
+| H | Duración de la sesión | Caduca a los 7 días sin uso; se puede cerrar | RF-F01-03 |
+| I | ¿Qué ve el administrador en F01? | Solo la lista de sus bibliotecas asignadas (nombre). Bibliotecas y asignaciones mínimas como datos iniciales | RF-F01-06 |
