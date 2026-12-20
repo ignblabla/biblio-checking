@@ -9,7 +9,7 @@
 
 | Tarea | Título | Resp. | Depende de | Requisitos | Estado |
 |---|---|---|---|---|---|
-| T-F01-01 | Configuración nueva de la API | 🤖 | — | RNF-F00-05, RNF-F01-03 | ⬜ |
+| T-F01-01 | Configuración nueva de la API | 🤖 | — | RNF-F00-05, RNF-F01-03 | ✅ |
 | T-F01-02 | Esquemas compartidos de cuentas y errores | 🤖 | — | RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 | ⬜ |
 | T-F01-03 | Better Auth y tablas | 🤖 | 01 | RF-F01-01, RF-F01-06, RNF-F01-01 | ⬜ |
 | T-F01-04 | Registro por la API | 🤖 | 02, 03 | RF-F01-01, RNF-F01-01, RNF-F01-05 | ⬜ |
@@ -174,6 +174,8 @@ graph LR
   una IP falsa; volver la rama a `main`.
 - **Hecho cuando:** la demo de prueba permite entrar con las cuentas de demo, la cookie lleva `Secure`, y
   Q-F01-01 está resuelta y anotada en el plan.
+- **Notas de T-F01-01:** comprobar que el `BETTER_AUTH_SECRET` de Render **no** es el de `.env.example`, que es
+  público: la API no lo detecta. Valorar en M10 rechazarlo automáticamente con `NODE_ENV=production`.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF

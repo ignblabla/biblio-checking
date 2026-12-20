@@ -13,6 +13,10 @@ const CONFIG: Config = {
   entorno: 'test',
   nivelLog: 'info',
   version: 'local',
+  secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
+  urlPublica: 'http://localhost:5173',
+  cabeceraIpCliente: 'x-forwarded-for',
+  esModoDemo: false,
 };
 
 const HTML = '<!doctype html><html lang="es"><title>Web de prueba</title></html>';

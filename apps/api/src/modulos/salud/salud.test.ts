@@ -31,7 +31,17 @@ afterEach(async () => {
 });
 
 function crearConfig(urlBd: string, version = 'local'): Config {
-  return { urlBd, puerto: 3000, entorno: 'test', nivelLog: 'info', version };
+  return {
+    urlBd,
+    puerto: 3000,
+    entorno: 'test',
+    nivelLog: 'info',
+    version,
+    secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
+    urlPublica: 'http://localhost:5173',
+    cabeceraIpCliente: 'x-forwarded-for',
+    esModoDemo: false,
+  };
 }
 
 /** Construye la app recogiendo su log en memoria. */

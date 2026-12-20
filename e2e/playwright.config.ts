@@ -30,6 +30,11 @@ export default defineConfig({
       NODE_ENV: 'development',
       LOG_LEVEL: 'warn',
       RENDER_GIT_COMMIT: '',
+      // Valor de prueba, no es un secreto.
+      BETTER_AUTH_SECRET: 'secreto-de-prueba-para-los-tests-e2e',
+      URL_PUBLICA: URL_E2E,
+      CABECERA_IP_CLIENTE: 'x-forwarded-for',
+      MODO_DEMO: 'false',
     },
   },
 });

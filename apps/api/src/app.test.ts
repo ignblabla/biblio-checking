@@ -9,6 +9,10 @@ const CONFIG: Config = {
   entorno: 'test',
   nivelLog: 'info',
   version: 'local',
+  secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
+  urlPublica: 'http://localhost:5173',
+  cabeceraIpCliente: 'x-forwarded-for',
+  esModoDemo: false,
 };
 
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

@@ -6,14 +6,16 @@ import { describe, expect, test } from 'vitest';
 /** PostgreSQL de Docker. URL fija a propósito: nunca `DATABASE_URL` (D-F00-18). */
 const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
 const CONTRASENA = 'Zq7-contrasena-unica-91x';
+/** Valor de prueba: en la CI no hay .env del que leerlo. */
+const SECRETO_AUTH = 'secreto-de-prueba-para-los-tests-de-la-api';
 const RUTA_SCRIPT = resolve(import.meta.dirname, 'comprobar.ts');
 /** Margen para arrancar un proceso de Node y agotar el tiempo de conexión de 2 s. */
 const LIMITE_TEST_MS = 15_000;
 
-/** Ejecuta el script como proceso real. `DATABASE_URL` tiene prioridad sobre el .env (D-F00-13). */
+/** Ejecuta el script como proceso real. Estas variables tienen prioridad sobre el .env (D-F00-13). */
 async function ejecutarComprobar(urlBd: string) {
   const proceso = spawn(process.execPath, [RUTA_SCRIPT], {
-    env: { ...process.env, DATABASE_URL: urlBd },
+    env: { ...process.env, DATABASE_URL: urlBd, BETTER_AUTH_SECRET: SECRETO_AUTH },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let salida = '';
