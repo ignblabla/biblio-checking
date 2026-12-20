@@ -1,0 +1,190 @@
+# F01 · Cuentas y roles — Tareas
+
+> Estado: **v0.1** · Fecha: 2026-12-20 · Deriva de: `spec.md` v0.3 y `plan.md` v0.2
+> Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint y tests)
+> · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
+> **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (paneles web, decisiones, verificación).
+
+## Resumen y orden
+
+| Tarea | Título | Resp. | Depende de | Requisitos | Estado |
+|---|---|---|---|---|---|
+| T-F01-01 | Configuración nueva de la API | 🤖 | — | RNF-F00-05, RNF-F01-03 | ⬜ |
+| T-F01-02 | Esquemas compartidos de cuentas y errores | 🤖 | — | RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 | ⬜ |
+| T-F01-03 | Better Auth y tablas | 🤖 | 01 | RF-F01-01, RF-F01-06, RNF-F01-01 | ⬜ |
+| T-F01-04 | Registro por la API | 🤖 | 02, 03 | RF-F01-01, RNF-F01-01, RNF-F01-05 | ⬜ |
+| T-F01-05 | Inicio, cierre y caducidad de la sesión | 🤖 | 04 | RF-F01-02, RF-F01-03, RNF-F01-02, RNF-F01-03 | ⬜ |
+| T-F01-06 | Límite de intentos de inicio de sesión | 🤖 | 05 | RF-F01-02, RNF-F01-05 | ⬜ |
+| T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ⬜ |
+| T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ⬜ |
+| T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ⬜ |
+| T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06 | ⬜ |
+| T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ⬜ |
+| T-F01-12 | Tests E2E y de accesibilidad | 🤖 | 11 | RF-F01-01 a RF-F01-07, RNF-F01-06 | ⬜ |
+| T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 12 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
+| T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ⬜ |
+| T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ⬜ |
+| T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
+
+```mermaid
+graph LR
+  T01 --> T03
+  T02 & T03 --> T04 --> T05
+  T05 --> T06 & T07 & T08
+  T07 & T08 --> T09
+  T06 --> T10
+  T09 & T10 --> T11 --> T12 --> T13 --> T14 --> T15 --> T16
+```
+
+---
+
+## Detalle
+
+### T-F01-01 · Configuración nueva de la API · 🤖 · RNF
+- **Requisitos:** RNF-F00-05, RNF-F01-03 · **Plan:** §6, D-F01-07, D-F01-08
+- **Alcance:** `config.ts` valida `BETTER_AUTH_SECRET` (obligatoria, 32 caracteres o más), `URL_PUBLICA`
+  (URL `http` o `https`, por defecto `http://localhost:5173`), `CABECERA_IP_CLIENTE` (nombre de cabecera en
+  minúsculas, por defecto `x-forwarded-for`) y `MODO_DEMO` (`true` | `false`, por defecto `false`), con las
+  mismas reglas de F00 (vacía = ausente; valor no válido = no arranca; nunca se muestran valores).
+  `.env.example` con valores de desarrollo. Valores de prueba en el workflow de la CI.
+- **Fuera:** las contraseñas de demo (las lee solo `bd:datos-iniciales`, T-F01-09); cualquier uso de las variables.
+- **Hecho cuando:** tests de cada variable (por defecto, válida, no válida, sin mostrar el valor) en verde,
+  también en la CI.
+- **Commit:** `feat: añadir la configuración de autenticación de la API`
+
+### T-F01-02 · Esquemas compartidos de cuentas y errores · 🤖 · RF/RNF
+- **Requisitos:** RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 · **Plan:** §5, D-F01-10, D-F01-13 (esquemas)
+- **Alcance:** en `packages/compartido`: `Rol`, `DatosRegistro` (email, nombre de 1 a 100 tras recortar,
+  clave de 15 a 128 contando caracteres Unicode), `CambioNombre`, `CambioClave`, `Biblioteca`,
+  `ListaBibliotecas`, `CuentaDemo`, y `RespuestaError` **movida** desde `apps/api` con la lista opcional `campos`.
+  `apps/api` pasa a importarla del paquete compartido.
+- **Fuera:** usar los esquemas en rutas (tareas siguientes).
+- **Hecho cuando:** tests de los esquemas con los valores límite de la spec (nombre 100/101, clave 14/15 y
+  128/129, clave con emojis), y los tests de F00 siguen en verde tras mover `RespuestaError`.
+- **Commit:** `feat: añadir los esquemas compartidos de cuentas y el formato de error con campos`
+
+### T-F01-03 · Better Auth y tablas · 🤖 · técnica
+- **Requisitos:** RF-F01-01, RF-F01-06, RNF-F01-01 · **Plan:** D-F01-01, D-F01-02, D-F01-04, §4
+- **Alcance:** instalar Better Auth con versión **exacta**; `auth/auth.ts` mínimo (adaptador de Drizzle,
+  `additionalFields` `rol` y `es_demo` con `input: false`, sesión de D-F01-04); generar con su CLI
+  `bd/esquema-auth.ts`; añadir `biblioteca`, `asignacion` e `intento_inicio_sesion` a `bd/esquema.ts`, con sus
+  restricciones (§4: nombre único, clave compuesta, `CHECK` del rol); generar y aplicar la migración.
+- **Fuera:** montar las rutas en Fastify (T-F01-04).
+- **Hecho cuando:** `bd:migrar` aplica la migración en local y en una BD vacía; tests de integración de las
+  restricciones (biblioteca con nombre repetido, asignación repetida, rol no válido) en verde.
+- **Commit:** `feat: instalar Better Auth y crear las tablas de cuentas, bibliotecas y asignaciones`
+
+### T-F01-04 · Registro por la API · 🤖 · RF
+- **Requisitos:** RF-F01-01 (CA-F01-01.1 a 01.8), RNF-F01-01, RNF-F01-05 · **Plan:** D-F01-03, D-F01-06,
+  D-F01-07, D-F01-10, §5
+- **Alcance:** `auth/montar-auth.ts` (ruta `/api/auth/*` y traducción de errores al formato uniforme),
+  `auth/ip-cliente.ts`, *hook* de validación del nombre, normalización del email si hace falta (Q-F01-02),
+  límite de registros (10 por hora y por IP, en BD) y desactivación de la regla de Better Auth para
+  `/sign-in/email` (Q-F01-03).
+- **Fuera:** límite propio del inicio de sesión (T-F01-06); la web.
+- **Hecho cuando:** un test de integración por criterio de RF-F01-01 (con valores límite), el de dos
+  registros simultáneos con el mismo email, CA-RNF-F01-01.1 y la parte de registro de CA-RNF-F01-05.1.
+  Lista de códigos de Better Auth traducidos (Q-F01-04) anotada en el plan.
+- **Commit:** `feat: registrar estudiantes con Better Auth y errores en formato uniforme`
+
+### T-F01-05 · Inicio, cierre y caducidad de la sesión · 🤖 · RF/RNF
+- **Requisitos:** CA-F01-02.1, CA-F01-02.2, RF-F01-03 (CA-F01-03.1 a 03.4), RNF-F01-02, RNF-F01-03
+  · **Plan:** D-F01-04, D-F01-08, D-F01-10
+- **Alcance:** comprobar y, si hace falta, ajustar la configuración de sesión y orígenes; traducción de los
+  errores de inicio de sesión (mensaje genérico).
+- **Fuera:** el límite de intentos (T-F01-06).
+- **Hecho cuando:** tests de integración de CA-F01-02.1, 02.2, 03.1 a 03.4 (moviendo las fechas de la sesión
+  en la BD), CA-RNF-F01-02.1 (atributos de la cookie, también con `NODE_ENV=production`) y CA-RNF-F01-03.1
+  (otro origen rechazado).
+- **Commit:** `feat: iniciar, cerrar y caducar sesiones`
+
+### T-F01-06 · Límite de intentos de inicio de sesión · 🤖 · RF
+- **Requisitos:** CA-F01-02.3 a 02.5, RNF-F01-05 · **Plan:** D-F01-05, D-F01-07
+- **Alcance:** `auth/limite-inicio-sesion.ts` con reloj inyectable, *hooks* `before` y `after` de
+  `/sign-in/email`, clave HMAC.
+- **Fuera:** límites de otras rutas.
+- **Hecho cuando:** tests de CA-F01-02.3 (con el reloj avanzado 15 minutos), 02.4, 02.5, el de fallos
+  simultáneos (el contador no pierde ninguno), y CA-RNF-F01-05.1 completo (el fallido sin email en el log;
+  la tabla sin el email en claro).
+- **Commit:** `feat: limitar los intentos de inicio de sesión por email e IP`
+
+### T-F01-07 · Perfil por la API · 🤖 · RF
+- **Requisitos:** RF-F01-04 (CA-F01-04.1 a 04.5) · **Plan:** D-F01-03, D-F01-04, D-F01-10
+- **Alcance:** validación del nombre en `/update-user`; cambio de contraseña con `revokeOtherSessions`;
+  traducción de "contraseña actual incorrecta".
+- **Fuera:** cuentas de demo (T-F01-09).
+- **Hecho cuando:** tests de CA-F01-04.1 a 04.5, con dos sesiones del mismo usuario en CA-F01-04.3.
+- **Commit:** `feat: consultar y modificar el perfil`
+
+### T-F01-08 · Autorización y bibliotecas asignadas · 🤖 · RF/RNF
+- **Requisitos:** RF-F01-05 (parte de la API), RF-F01-06, RNF-F01-04 · **Plan:** D-F01-09, §4, §5
+- **Alcance:** `auth/autorizacion.ts` (`requerirSesion`, `requerirRol`), módulo `administracion` con sus dos rutas.
+- **Fuera:** la web; datos iniciales (los tests crean sus propios datos).
+- **Hecho cuando:** tests de CA-F01-06.1 a 06.3 y la matriz completa de CA-RNF-F01-04.1 (4 usuarios ×
+  biblioteca asignada, no asignada e inexistente).
+- **Commit:** `feat: autorizar por sesión, rol y biblioteca asignada`
+
+### T-F01-09 · Datos iniciales y cuentas de demo · 🤖 · RF
+- **Requisitos:** RF-F01-07 (CA-F01-07.1 y 07.2, parte de la API), RF-F01-06 · **Plan:** D-F01-11, D-F01-14
+- **Alcance:** script `bd:datos-iniciales` (idempotente; lee `CLAVE_DEMO_ESTUDIANTE` y
+  `CLAVE_DEMO_ADMINISTRADOR`); *hook* que rechaza cambios en cuentas de demo; ruta `/api/cuentas-demo`.
+- **Fuera:** incluirlo en `pnpm dev` y en Render (T-F01-13, T-F01-14).
+- **Hecho cuando:** ejecutar el script dos veces deja los mismos datos; tests de CA-F01-07.2 y de
+  `/api/cuentas-demo` con y sin `MODO_DEMO`.
+- **Commit:** `feat: cargar los datos iniciales y proteger las cuentas de demo`
+
+### T-F01-10 · Web: navegación, registro e inicio de sesión · 🤖 · RF/RNF
+- **Requisitos:** RF-F01-01, RF-F01-02, RF-F01-03 (cierre), RF-F01-05 · **Plan:** D-F01-12, D-F01-13
+- **Alcance:** React Router, `NavegacionPrincipal` (nombre del usuario, cierre de sesión, administración solo
+  para administradores), `RutaProtegida`, cliente de Better Auth, `PaginaRegistro` y `PaginaInicioSesion`
+  con formularios accesibles; tests unitarios de los servicios.
+- **Fuera:** perfil y administración (T-F01-11); tests E2E (T-F01-12).
+- **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti: registro, error de campo,
+  inicio de sesión, mensaje genérico y cierre de sesión.
+- **Commit:** `feat: añadir la navegación, el registro y el inicio de sesión en la web`
+
+### T-F01-11 · Web: perfil, administración y cuentas de demo · 🤖 · RF/RNF
+- **Requisitos:** RF-F01-04 a RF-F01-07 · **Plan:** D-F01-12, D-F01-13, D-F01-14
+- **Alcance:** `PaginaPerfil`, `PaginaAdministracion` (lista, mensaje sin asignaciones, "No tienes permiso"),
+  datos de las cuentas de demo en `PaginaInicioSesion` cuando la API los devuelva.
+- **Fuera:** tests E2E (T-F01-12).
+- **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti, con las cuentas de demo.
+- **Commit:** `feat: añadir el perfil y la administración en la web`
+
+### T-F01-12 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
+- **Requisitos:** los criterios marcados como E2E en el plan §8, CA-RNF-F01-06.1 · **Plan:** §8, D-F00-22
+- **Alcance:** especificaciones de Playwright para registro, inicio y cierre de sesión, perfil, acceso según
+  el rol, administración y cuentas de demo; axe en las cuatro páginas, con errores visibles.
+- **Fuera:** repetir en E2E lo que ya prueban los tests de integración (límites, caducidad).
+- **Hecho cuando:** `pnpm e2e` en verde, con mutaciones que demuestren que los tests detectan fallos.
+- **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
+
+### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
+- **Requisitos:** RNF-F00-01, RNF-F00-02, CA-F01-07.3 · **Plan:** D-F01-11 (en `pnpm dev`), §6
+- **Alcance:** `pnpm dev` = `bd:comprobar && bd:migrar && bd:datos-iniciales && …`; README (cuentas de demo en
+  local, variables nuevas, problemas frecuentes); la CI ejecuta los datos iniciales si los E2E los necesitan.
+- **Hecho cuando:** CI en verde y **clon limpio por ti** siguiendo el README: arranca con los mismos 3 comandos
+  y se puede entrar con las dos cuentas de demo.
+- **Commit:** `docs: actualizar el arranque local y la CI para F01`
+
+### T-F01-14 · Render: variables, datos iniciales y cabecera de la IP · 🧑 · RF/RNF
+- **Requisitos:** RF-F01-07, RNF-F01-02, Q-F01-01 · **Plan:** §6, §7, D-F01-07
+- **Pasos:** variables nuevas en Render (`BETTER_AUTH_SECRET` aleatoria y secreta); build command con
+  `bd:datos-iniciales`; despliegue de prueba desde la rama; **resolver Q-F01-01** con una petición que envíe
+  una IP falsa; volver la rama a `main`.
+- **Hecho cuando:** la demo de prueba permite entrar con las cuentas de demo, la cookie lleva `Secure`, y
+  Q-F01-01 está resuelta y anotada en el plan.
+- **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
+
+### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
+- **Requisitos:** RF-F01-01 a RF-F01-07 · **Plan:** §7
+- **Pasos:** pull request a `main` con merge commit; comprobar que Render despliega solo y, en la demo:
+  registro, inicio de sesión, cuentas de demo, administración y cierre de sesión.
+- **Hecho cuando:** la demo muestra la versión del merge commit y los flujos funcionan.
+
+### T-F01-16 · Matriz de trazabilidad y cierre · 🧑 + 🤖 · validación
+- **Requisitos:** todos · **Plan:** todo
+- **Alcance:** `specs/001-cuentas-y-roles/traceability.md` como la de F00: criterio → prueba, lectura inversa,
+  parciales, desviaciones y registro de revisiones (clon limpio, Render, Q-F01-01).
+- **Hecho cuando:** matriz validada, `spec.md` en "implementada" y T-F01-16 ✅.
+- **Commit:** `docs: añadir la matriz de trazabilidad de F01`
