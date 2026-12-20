@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.5 (F00) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.6 (F01) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -18,6 +18,13 @@
 | Titular | Estudiante al que pertenece una reserva. | `titular` | Evitar "propietario", "dueño". |
 | Cuenta de demo | Cuenta precargada, de estudiante o de administrador, con la que cualquier visitante puede probar la demo pública sin registrarse (P3). | `cuenta_demo` | Forma parte de los *datos iniciales*. |
 | Datos iniciales | Información que se carga en el sistema sin pasar por la interfaz: bibliotecas, administradores, asignaciones y datos de demo. | `datos_iniciales` | No es una funcionalidad para usuarios (D-01). |
+| Cuenta | Datos con los que un usuario se identifica en SitioLibre: email, nombre, contraseña y rol. | `cuenta` | No confundir con *perfil* (la pantalla donde se ven) ni con *sesión*. |
+| Contraseña | Secreto que el usuario conoce y que, junto con su email, le permite iniciar sesión. | `clave` | El identificador es `clave` porque "contraseña" lleva ñ; nunca `contrasena`. `password` solo en APIs de librerías. |
+| Sesión | Periodo en que un usuario está identificado, desde que inicia sesión hasta que la cierra o caduca. Una cuenta puede tener varias sesiones abiertas a la vez (varios dispositivos). | `sesion` | No confundir con *cuenta*. |
+| Inicio de sesión | Acción de identificarse con email y contraseña para abrir una sesión. | `inicio_sesion` | Evitar "login" en specs e interfaz. **No confundir con *registro*** (crear la cuenta). |
+| Cierre de sesión | Acción con la que el usuario termina su sesión. | `cierre_sesion` | Evitar "logout". **No confundir con *cierre excepcional* ni con *hora de cierre***. |
+| Perfil | Pantalla donde un usuario ve y modifica los datos de su cuenta. | `perfil` | No confundir con *cuenta*. |
+| Administración | Zona de la aplicación reservada a los administradores. | `administracion` | Evitar "panel", "backoffice", "admin". |
 
 ## 2. Espacios
 
