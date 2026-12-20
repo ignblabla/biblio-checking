@@ -148,7 +148,7 @@ Se validan al arrancar, como en F00 (`config.ts`).
 
 Reglas de las variables nuevas (precisadas al preparar T-F01-01):
 - `URL_PUBLICA`: solo el origen exacto, `http` o `https`: esquema, servidor y, si no es el habitual, puerto. Con barra final, ruta, parámetros, credenciales, espacios, mayúsculas o comodines (`*`), la API no arranca. El comodín se prohíbe porque Better Auth lo interpretaría como un patrón de orígenes.
-- `CABECERA_IP_CLIENTE`: letras minúsculas, cifras y guiones. Con mayúsculas no se convierte: la API no arranca.
+- `CABECERA_IP_CLIENTE`: letras minúsculas, cifras y guiones, sin guiones al principio, al final ni seguidos. Con mayúsculas no se convierte: la API no arranca.
 - `BETTER_AUTH_SECRET`: 32 caracteres o más, sin recortar espacios. La exigen también `bd:migrar` y `bd:comprobar`, porque validan la configuración completa (D-F00-13).
 - Identificadores en `Config`: `secretoAuth`, `urlPublica`, `cabeceraIpCliente`, `esModoDemo`.
 - Tests: Playwright fija también estas variables, sin depender del `.env` (amplía D-F00-22).
