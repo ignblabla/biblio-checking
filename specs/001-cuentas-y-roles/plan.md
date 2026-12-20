@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Plan técnico
 
-> Estado: **v0.2** · Fecha: 2026-12-20 (v0.2: datos iniciales dentro de `pnpm dev`, detectado al descomponer en tareas) · Deriva de: `spec.md` v0.3
+> Estado: **v0.3** · Fecha: 2026-12-20 (v0.2: datos iniciales dentro de `pnpm dev`, detectado al descomponer en tareas; v0.3: reglas de las variables nuevas, al preparar T-F01-01) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación y autorización), plan de F00 (formato de error, configuración, despliegue)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -145,6 +145,13 @@ Se validan al arrancar, como en F00 (`config.ts`).
 | `CABECERA_IP_CLIENTE` | No | `x-forwarded-for` | La que resuelva Q-F01-01 | Cabecera con la IP real (D-F01-07) |
 | `MODO_DEMO` | No | `false` | `true` | Muestra las cuentas de demo (D-F01-14) |
 | `CLAVE_DEMO_ESTUDIANTE`, `CLAVE_DEMO_ADMINISTRADOR` | Solo para `bd:datos-iniciales` | Valores de `.env.example` | Variables de Render | Contraseñas de las cuentas de demo (públicas en la demo, pero fuera del código) |
+
+Reglas de las variables nuevas (precisadas al preparar T-F01-01):
+- `URL_PUBLICA`: solo el origen exacto, `http` o `https`: esquema, servidor y, si no es el habitual, puerto. Con barra final, ruta, parámetros, credenciales, espacios, mayúsculas o comodines (`*`), la API no arranca. El comodín se prohíbe porque Better Auth lo interpretaría como un patrón de orígenes.
+- `CABECERA_IP_CLIENTE`: letras minúsculas, cifras y guiones. Con mayúsculas no se convierte: la API no arranca.
+- `BETTER_AUTH_SECRET`: 32 caracteres o más, sin recortar espacios. La exigen también `bd:migrar` y `bd:comprobar`, porque validan la configuración completa (D-F00-13).
+- Identificadores en `Config`: `secretoAuth`, `urlPublica`, `cabeceraIpCliente`, `esModoDemo`.
+- Tests: Playwright fija también estas variables, sin depender del `.env` (amplía D-F00-22).
 
 En la CI se usan valores de prueba fijados en el propio workflow: no son secretos.
 
