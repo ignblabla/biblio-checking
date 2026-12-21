@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Plan técnico
 
-> Estado: **v0.3** · Fecha: 2026-12-20 (v0.2: datos iniciales dentro de `pnpm dev`, detectado al descomponer en tareas; v0.3: reglas de las variables nuevas, al preparar T-F01-01) · Deriva de: `spec.md` v0.3
+> Estado: **v0.4** · Fecha: 2026-12-20 (v0.2: datos iniciales dentro de `pnpm dev`, detectado al descomponer en tareas; v0.3: reglas de las variables nuevas, al preparar T-F01-01; v0.4: D-F01-15, esquemas compartidos, al preparar T-F01-02) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autenticación y autorización), plan de F00 (formato de error, configuración, despliegue)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -69,6 +69,7 @@ packages/compartido/src/
 | D-F01-12 | **Web:** React Router con las rutas `/`, `/registro`, `/iniciar-sesion`, `/perfil` y `/administracion`. `RutaProtegida` lleva a `/iniciar-sesion` si no hay sesión, y la administración muestra "No tienes permiso" si el rol no es administrador (además de que la API lo rechace). Registro, inicio y cierre de sesión, cambio de nombre y de contraseña, con el **cliente de Better Auth para React**; administración y cuentas de demo, con `fetch` validado con Zod, como en F00. | Decisión 4 del paso 1 del plan. RF-F01-05. |
 | D-F01-13 | **Formularios accesibles:** cada campo con `<label>`, `autocomplete` adecuado (`email`, `name`, `current-password`, `new-password`), errores asociados con `aria-describedby` y `aria-invalid`, resumen de errores anunciado y foco en el primer campo con error al enviar. Nada impide pegar. | RNF-F01-06 (WCAG 2.2: 3.3.1, 3.3.8, 4.1.3). |
 | D-F01-14 | **Cuentas de demo no modificables:** *hook* `before` de `/update-user` y `/change-password`: si el usuario de la sesión tiene `es_demo` → `403 CUENTA_DEMO`. `GET /api/cuentas-demo` devuelve los datos de acceso solo si `MODO_DEMO=true`; si no, `404`. | CA-F01-07.1 a 07.3, P-04. |
+| D-F01-15 | **Esquemas compartidos** (precisado al preparar T-F01-02). `RespuestaError.codigo` es un enum cerrado con los códigos de F00 (`NO_ENCONTRADO`, `PETICION_NO_VALIDA`, `ERROR_INTERNO`) y los de §5. `campos` (lista no vacía de `{ campo, mensaje }`) es **obligatoria** con `DATOS_NO_VALIDOS` y no se admite con otro código. Las longitudes de clave y nombre se cuentan en **puntos de código** Unicode (`Array.from(texto).length`): un emoji simple cuenta como uno. `DatosRegistro` recorta los espacios del email y del nombre, pero no pasa el email a minúsculas (lo decide Q-F01-02 en T-F01-04). Campos en español: `email`, `nombre`, `clave`; `CambioClave` con `claveActual` y `claveNueva`. Esquemas de entrada no estrictos (ignoran campos de más, p. ej. `rol`: CA-F01-01.6); los de respuesta, estrictos. | El contrato completo permite que la web valide cualquier error. Zod cuenta unidades UTF-16 (un emoji = 2), lo que contradiría "cada carácter Unicode cuenta como uno" (spec RF-F01-01; NIST SP 800-63B-4 cuenta puntos de código). |
 
 ### Preguntas abiertas para las tareas
 
