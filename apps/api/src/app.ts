@@ -37,6 +37,8 @@ export type OpcionesApp = {
   destinoLog?: DestinoLog;
   /** Solo para tests: carpeta de la web compilada. Por defecto, `apps/web/dist`. */
   rutaWeb?: string;
+  /** Solo para tests: reloj del límite de inicio de sesión (D-F01-05). Por defecto, la hora actual. */
+  ahora?: () => Date;
 };
 
 /** Reutiliza `x-request-id` si es válido; si falta o no lo es, genera un UUID (D-F00-06). */
@@ -135,7 +137,12 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
   registrarRutaSalud(app, conexion, config.version);
 
   // Better Auth en /api/auth/* (plan de F01, §5), con sus logs en el de la app (D-F01-10).
-  const auth = crearAuth(config, conexion, app.log);
+  const auth = crearAuth(
+    config,
+    conexion,
+    app.log,
+    opciones.ahora === undefined ? {} : { ahora: opciones.ahora },
+  );
   montarAuth(app, auth, config.urlPublica);
 
   return app;

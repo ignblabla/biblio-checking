@@ -19,6 +19,8 @@ export const MENSAJE_CREDENCIALES_INCORRECTAS = 'Email o contraseña incorrectos
 
 /** Código que lanza el *hook* de validación propio (D-F01-03), con su lista de `campos`. */
 export const CODIGO_DATOS_NO_VALIDOS = 'DATOS_NO_VALIDOS';
+/** Código que lanza el límite propio de inicio de sesión (D-F01-05). */
+export const CODIGO_DEMASIADOS_INTENTOS = 'DEMASIADOS_INTENTOS';
 
 const CODIGO_HTTP_DEMASIADAS_PETICIONES = 429;
 
@@ -38,9 +40,13 @@ type Traduccion = {
  * `after` de `auth.ts` lo convierte antes en `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` o en un 500 (D-F01-10).
  * `INVALID_EMAIL_OR_PASSWORD` es el mismo para una cuenta inexistente y para una contraseña incorrecta
  * (CA-F01-02.2). `INVALID_EMAIL`, `PASSWORD_TOO_LONG`, `INVALID_ORIGIN` y `MISSING_OR_NULL_ORIGIN` siguen la regla
- * general.
+ * general. `DEMASIADOS_INTENTOS` es el código propio del límite de inicio de sesión (D-F01-05).
  */
 const TRADUCCIONES = new Map<string, Traduccion>([
+  [
+    CODIGO_DEMASIADOS_INTENTOS,
+    { estado: 429, codigo: 'DEMASIADOS_INTENTOS', mensaje: MENSAJE_DEMASIADOS_INTENTOS },
+  ],
   [
     'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
     { estado: 409, codigo: 'EMAIL_YA_REGISTRADO', mensaje: MENSAJE_EMAIL_YA_REGISTRADO },

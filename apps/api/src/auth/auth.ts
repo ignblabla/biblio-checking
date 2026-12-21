@@ -9,8 +9,14 @@ import type { ZodError } from 'zod';
 import type { ConexionBd } from '../bd/conexion.ts';
 import * as esquema from '../bd/esquema.ts';
 import type { Config } from '../config.ts';
-import { opcionesIpCliente } from './ip-cliente.ts';
-import { CODIGO_DATOS_NO_VALIDOS, MENSAJE_DATOS_NO_VALIDOS } from './montar-auth.ts';
+import { obtenerIpCliente, opcionesIpCliente } from './ip-cliente.ts';
+import { crearLimiteInicioSesion } from './limite-inicio-sesion.ts';
+import {
+  CODIGO_DATOS_NO_VALIDOS,
+  CODIGO_DEMASIADOS_INTENTOS,
+  MENSAJE_DATOS_NO_VALIDOS,
+  MENSAJE_DEMASIADOS_INTENTOS,
+} from './montar-auth.ts';
 
 /** Una sesión sin usar caduca a los 7 días (RF-F01-03, D-F01-04). En segundos, como espera Better Auth. */
 const DURACION_SESION_S = 7 * 24 * 60 * 60;
@@ -94,36 +100,98 @@ function validarRegistro(cuerpo: Record<string, unknown>): CambioContexto {
   };
 }
 
-/**
- * Inicio de sesión (D-F01-03, spec §6): sustituye el email por su valor recortado. Better Auth ya lo pasa a minúsculas;
- * un email mal formado sigue la regla general de D-F01-10.
- */
-function recortarEmailInicioSesion(cuerpo: Record<string, unknown>): CambioContexto | undefined {
-  if (typeof cuerpo.email !== 'string') return undefined;
-  return { context: { body: { ...cuerpo, email: cuerpo.email.trim() } } };
-}
+/** Código de Better Auth de unas credenciales incorrectas: el único que cuenta como fallo (D-F01-05, C-06). */
+const CODIGO_CREDENCIALES_INCORRECTAS = 'INVALID_EMAIL_OR_PASSWORD';
 
-/** *Hook* `before` propio: elige la comprobación según la ruta. */
-const antesDeAuth = createAuthMiddleware(async (ctx) => {
-  if (ctx.path === RUTA_REGISTRO) return validarRegistro(comoObjeto(ctx.body));
-  if (ctx.path === RUTA_INICIO_SESION) return recortarEmailInicioSesion(comoObjeto(ctx.body));
-  return undefined;
-});
+/** Opciones de `crearAuth` que solo usan los tests. */
+export type OpcionesAuth = {
+  /** Reloj del límite de inicio de sesión (D-F01-05). Por defecto, la hora actual. */
+  ahora?: () => Date;
+};
 
 /**
  * Configuración de Better Auth (plan de F01, D-F01-01 a D-F01-08 y D-F01-10). `log` recibe los logs de la librería.
  */
-export function crearAuth(config: Config, conexion: ConexionBd, log: LogAuth) {
+export function crearAuth(
+  config: Config,
+  conexion: ConexionBd,
+  log: LogAuth,
+  opciones: OpcionesAuth = {},
+) {
+  const limite = crearLimiteInicioSesion({
+    conexion,
+    secreto: config.secretoAuth,
+    log,
+    ...(opciones.ahora === undefined ? {} : { ahora: opciones.ahora }),
+  });
+
+  /** IP del cliente de la petición, la misma que usa el limitador de Better Auth (D-F01-07). */
+  function obtenerIp(cabeceras: Headers | undefined): string | null {
+    return obtenerIpCliente(cabeceras ?? new Headers(), config);
+  }
+
   /**
-   * *Hook* `after` del registro simultáneo (D-F01-10): el que pierde la carrera choca con la restricción única y
+   * Inicio de sesión, *hook* `before` (D-F01-03, D-F01-05): anota el intento **antes** de que Better Auth compruebe la
+   * contraseña y lo rechaza con `429` si la combinación de email e IP está bloqueada o ya tiene 5 intentos fallidos o
+   * en curso (C-06). Después sustituye el email por su valor recortado (spec §6); Better Auth ya lo pasa a minúsculas.
+   * Sin email de texto no hay nada que anotar: Better Auth responde con la regla general de D-F01-10.
+   */
+  async function comprobarInicioSesion(
+    cuerpo: Record<string, unknown>,
+    cabeceras: Headers | undefined,
+  ): Promise<CambioContexto | undefined> {
+    if (typeof cuerpo.email !== 'string') return undefined;
+    const { esPermitido } = await limite.anotarIntento(cuerpo.email, obtenerIp(cabeceras));
+    if (!esPermitido) {
+      throw new APIError('TOO_MANY_REQUESTS', {
+        code: CODIGO_DEMASIADOS_INTENTOS,
+        message: MENSAJE_DEMASIADOS_INTENTOS,
+      });
+    }
+    return { context: { body: { ...cuerpo, email: cuerpo.email.trim() } } };
+  }
+
+  /**
+   * Inicio de sesión, *hook* `after` (D-F01-05): credenciales incorrectas → el intento queda como fallo (y puede
+   * bloquear); inicio correcto → se borran los intentos; cualquier otro error (otro origen, datos no válidos) no ha
+   * comprobado la contraseña → el intento deja de contar.
+   */
+  async function anotarResultadoInicioSesion(
+    cuerpo: Record<string, unknown>,
+    cabeceras: Headers | undefined,
+    devuelto: unknown,
+  ): Promise<void> {
+    if (typeof cuerpo.email !== 'string') return;
+    const ip = obtenerIp(cabeceras);
+    if (!isAPIError(devuelto)) {
+      await limite.eliminarIntentos(cuerpo.email, ip);
+    } else if (devuelto.body?.code === CODIGO_CREDENCIALES_INCORRECTAS) {
+      await limite.confirmarFallo(cuerpo.email, ip);
+    } else {
+      await limite.descontarIntento(cuerpo.email, ip);
+    }
+  }
+
+  /** *Hook* `before` propio: elige la comprobación según la ruta. */
+  const antesDeAuth = createAuthMiddleware(async (ctx) => {
+    if (ctx.path === RUTA_REGISTRO) return validarRegistro(comoObjeto(ctx.body));
+    if (ctx.path === RUTA_INICIO_SESION) {
+      return comprobarInicioSesion(comoObjeto(ctx.body), ctx.headers);
+    }
+    return undefined;
+  });
+
+  /**
+   * Registro simultáneo, *hook* `after` (D-F01-10): el que pierde la carrera choca con la restricción única y
    * Better Auth responde `FAILED_TO_CREATE_USER`. Si la cuenta existe, se responde "email ya registrado"; si no, 500.
    */
-  const resolverCarreraRegistro = createAuthMiddleware(async (ctx) => {
-    if (ctx.path !== RUTA_REGISTRO) return;
-    const devuelto: unknown = ctx.context.returned;
+  async function resolverCarreraRegistro(
+    cuerpo: Record<string, unknown>,
+    devuelto: unknown,
+  ): Promise<void> {
     if (!isAPIError(devuelto) || devuelto.body?.code !== 'FAILED_TO_CREATE_USER') return;
 
-    const email = comoObjeto(ctx.body).email;
+    const email = cuerpo.email;
     const existentes =
       typeof email === 'string'
         ? await conexion.bd
@@ -142,6 +210,16 @@ export function crearAuth(config: Config, conexion: ConexionBd, log: LogAuth) {
       code: 'FAILED_TO_CREATE_USER',
       message: 'Failed to create user',
     });
+  }
+
+  /** *Hook* `after` propio: elige el tratamiento según la ruta. */
+  const despuesDeAuth = createAuthMiddleware(async (ctx) => {
+    const devuelto: unknown = ctx.context.returned;
+    if (ctx.path === RUTA_REGISTRO) {
+      await resolverCarreraRegistro(comoObjeto(ctx.body), devuelto);
+    } else if (ctx.path === RUTA_INICIO_SESION) {
+      await anotarResultadoInicioSesion(comoObjeto(ctx.body), ctx.headers, devuelto);
+    }
   });
 
   return betterAuth({
@@ -197,7 +275,7 @@ export function crearAuth(config: Config, conexion: ConexionBd, log: LogAuth) {
       // D-F01-08: la librería desactiva por defecto la comprobación de origen y la CSRF con NODE_ENV=test o TEST=true.
       disableOriginCheck: false,
     },
-    hooks: { before: antesDeAuth, after: resolverCarreraRegistro },
+    hooks: { before: antesDeAuth, after: despuesDeAuth },
     // D-F01-10: los logs de la librería van al log de la app, sin el detalle de los errores.
     logger: {
       level: 'warn',

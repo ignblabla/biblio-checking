@@ -170,7 +170,7 @@ Los tests de integración usan PostgreSQL real y `app.inject`, como en F00. Los 
 |---|---|---|
 | CA-F01-01.1 a 01.8 | Integración + E2E | Registro por la API con cada caso límite (14/15, 128/129, 100/101, email en mayúsculas, rol enviado, 10.º/11.º registro con la misma IP). E2E del registro correcto y de un error de campo |
 | Registro simultáneo (spec §6) | Integración | Dos registros a la vez con el mismo email → una cuenta, un `409` |
-| CA-F01-02.1 a 02.5 | Integración + E2E | Inicio de sesión con varias IP simuladas; 4 fallos + acierto; 5 fallos + 6.º; reloj avanzado 15 min; otra IP. E2E del inicio correcto y del mensaje genérico |
+| CA-F01-02.1 a 02.6 | Integración + E2E | Inicio de sesión con varias IP simuladas; 4 fallos + acierto; 5 fallos + 6.º; reloj avanzado 15 min; borde de la ventana (C-04); intentos simultáneos (C-06); sin IP (C-05, probando el módulo); otra IP. E2E del inicio correcto y del mensaje genérico |
 | CA-F01-03.1 a 03.4 | Integración + E2E | Cierre de sesión; fechas de la sesión movidas a 7 días, 7 días menos 1 hora y "creada hace 12, usada hace 6". E2E: cerrar sesión y volver al perfil |
 | CA-F01-04.1 a 04.5 | Integración + E2E | Dos sesiones del mismo usuario; cambio de contraseña desde una; la otra deja de valer. E2E del perfil |
 | CA-F01-05.1 a 05.3 | E2E + integración | Navegación directa a `/perfil` y `/administracion` sin sesión y como estudiante; menú según el rol |

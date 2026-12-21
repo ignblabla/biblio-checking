@@ -7,9 +7,10 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { expect } from 'vitest';
-import { construirApp } from '../app.ts';
+import { construirApp, type OpcionesApp } from '../app.ts';
+import { calcularHuellaIntento } from '../auth/limite-inicio-sesion.ts';
 import type { ConexionBd } from '../bd/conexion.ts';
-import { user } from '../bd/esquema.ts';
+import { intentoInicioSesion, user } from '../bd/esquema.ts';
 import type { Config } from '../config.ts';
 import { crearConfigDePrueba, ORIGEN_WEB } from './config-de-prueba.ts';
 
@@ -40,8 +41,14 @@ export function crearRecursosDePrueba() {
   const ipsUsadas: string[] = [];
 
   return {
-    /** Construye la app recogiendo su log en memoria. `rutaWeb`: carpeta de la web compilada, si hace falta. */
-    crearAppDePrueba(config: Config = crearConfigDePrueba(), opciones: { rutaWeb?: string } = {}) {
+    /**
+     * Construye la app recogiendo su log en memoria. `rutaWeb`: carpeta de la web compilada, si hace falta; `ahora`:
+     * reloj del límite de inicio de sesión.
+     */
+    crearAppDePrueba(
+      config: Config = crearConfigDePrueba(),
+      opciones: Pick<OpcionesApp, 'rutaWeb' | 'ahora'> = {},
+    ) {
       const lineas: string[] = [];
       const app = construirApp(config, {
         ...opciones,
@@ -73,10 +80,24 @@ export function crearRecursosDePrueba() {
       return email;
     },
 
-    /** Cierra las apps abiertas y borra los usuarios y las filas de `rate_limit` creados por el test. */
+    /**
+     * Cierra las apps abiertas y borra los usuarios y las filas de `rate_limit` e `intento_inicio_sesion` creados por
+     * el test (las de `intento_inicio_sesion`, por la huella de cada email con cada IP y sin IP). La huella se calcula
+     * con el secreto de `crearConfigDePrueba()`: un test que cambie `secretoAuth` dejaría sus filas de
+     * `intento_inicio_sesion` sin borrar.
+     */
     async limpiar(conexion: ConexionBd): Promise<void> {
       while (appsAbiertas.length > 0) {
         await appsAbiertas.pop()?.close();
+      }
+      const { secretoAuth } = crearConfigDePrueba();
+      const huellas = emailsCreados.flatMap((email) =>
+        [...ipsUsadas, null].map((ip) => calcularHuellaIntento(secretoAuth, email, ip)),
+      );
+      if (huellas.length > 0) {
+        await conexion.bd
+          .delete(intentoInicioSesion)
+          .where(inArray(intentoInicioSesion.clave, huellas));
       }
       if (emailsCreados.length > 0) {
         // Las filas de `account` y `session` se borran en cascada.

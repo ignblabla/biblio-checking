@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -138,12 +137,7 @@ describe('RF-F01-02 · inicio de sesión', () => {
       'una clave que no es la de Ana',
       ip,
     );
-    const emailInexistente = await iniciarSesion(
-      app,
-      `nadie-${randomUUID()}@ejemplo.es`,
-      CLAVE_ANA,
-      ip,
-    );
+    const emailInexistente = await iniciarSesion(app, nuevoEmail('nadie'), CLAVE_ANA, ip);
 
     for (const respuesta of [claveIncorrecta, emailInexistente]) {
       expect(respuesta.statusCode).toBe(401);
