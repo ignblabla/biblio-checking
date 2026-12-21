@@ -10,7 +10,7 @@
 | Tarea | Título | Resp. | Depende de | Requisitos | Estado |
 |---|---|---|---|---|---|
 | T-F01-01 | Configuración nueva de la API | 🤖 | — | RNF-F00-05, RNF-F01-03 | ✅ |
-| T-F01-02 | Esquemas compartidos de cuentas y errores | 🤖 | — | RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 | ⬜ |
+| T-F01-02 | Esquemas compartidos de cuentas y errores | 🤖 | — | RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 | ✅ |
 | T-F01-03 | Better Auth y tablas | 🤖 | 01 | RF-F01-01, RF-F01-06, RNF-F01-01 | ⬜ |
 | T-F01-04 | Registro por la API | 🤖 | 02, 03 | RF-F01-01, RNF-F01-01, RNF-F01-05 | ⬜ |
 | T-F01-05 | Inicio, cierre y caducidad de la sesión | 🤖 | 04 | RF-F01-02, RF-F01-03, RNF-F01-02, RNF-F01-03 | ⬜ |
@@ -85,6 +85,13 @@ graph LR
 - **Hecho cuando:** un test de integración por criterio de RF-F01-01 (con valores límite), el de dos
   registros simultáneos con el mismo email, CA-RNF-F01-01.1 y la parte de registro de CA-RNF-F01-05.1.
   Lista de códigos de Better Auth traducidos (Q-F01-04) anotada en el plan.
+- **Notas de T-F01-02:**
+  1. Better Auth cuenta la longitud de la contraseña en unidades UTF-16: con `minPasswordLength` 15 y
+     `maxPasswordLength` 128 rechazaría una contraseña de 65 emojis que `DatosRegistro` acepta. Validar con
+     `DatosRegistro` en el *hook*, subir los límites de la librería y probar ese borde.
+  2. Con `CodigoError` cerrado, un error de Better Auth que no esté en la tabla de §5 se traduce a
+     `PETICION_NO_VALIDA` si es 4xx o a `ERROR_INTERNO` si es 5xx, con el código original solo en el log.
+  3. La conversión de `ZodError` a `campos` se hace en esta tarea.
 - **Commit:** `feat: registrar estudiantes con Better Auth y errores en formato uniforme`
 
 ### T-F01-05 · Inicio, cierre y caducidad de la sesión · 🤖 · RF/RNF
