@@ -9,10 +9,12 @@
     "test": "vitest run",
     "bd:comprobar": "node src/bd/comprobar.ts",
     "bd:generar": "drizzle-kit generate",
-    "bd:migrar": "drizzle-kit migrate"
+    "bd:migrar": "drizzle-kit migrate",
+    "bd:generar-auth": "auth generate --config src/auth/auth-para-cli.ts --output src/bd/esquema-auth.ts --yes"
   },
   "dependencies": {
     "@fastify/static": "11.0.0",
+    "better-auth": "1.7.31",
     "compartido": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.10",
@@ -22,6 +24,7 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
+    "auth": "1.7.31",
     "drizzle-kit": "0.31.11",
     "vitest": "5.1.2"
   }
