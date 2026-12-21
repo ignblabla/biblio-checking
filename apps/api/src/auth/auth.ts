@@ -28,6 +28,7 @@ const VENTANA_REGISTROS_S = 60 * 60;
 const MAXIMO_REGISTROS = 10;
 
 const RUTA_REGISTRO = '/sign-up/email';
+const RUTA_INICIO_SESION = '/sign-in/email';
 
 /** Lo que Better Auth necesita del log de la app: sus niveles, sin `success` (D-F01-10). */
 export type LogAuth = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error'>;
@@ -72,13 +73,14 @@ function normalizarEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** Lo que devuelve un *hook* `before` propio: el cuerpo con el que sigue la petición. */
+type CambioContexto = { context: { body: Record<string, unknown> } };
+
 /**
- * *Hook* `before` (D-F01-03): valida el registro con `DatosRegistro` (nombre y longitud de la contraseña en puntos de
- * código) y sustituye el email y el nombre por sus valores recortados (Q-F01-02).
+ * Registro (D-F01-03): valida con `DatosRegistro` (nombre y longitud de la contraseña en puntos de código) y sustituye
+ * el email y el nombre por sus valores recortados (Q-F01-02).
  */
-const validarRegistro = createAuthMiddleware(async (ctx) => {
-  if (ctx.path !== RUTA_REGISTRO) return;
-  const cuerpo = comoObjeto(ctx.body);
+function validarRegistro(cuerpo: Record<string, unknown>): CambioContexto {
   const resultado = DatosRegistro.safeParse({
     email: cuerpo.email,
     nombre: cuerpo.name,
@@ -90,6 +92,22 @@ const validarRegistro = createAuthMiddleware(async (ctx) => {
   return {
     context: { body: { ...cuerpo, email: resultado.data.email, name: resultado.data.nombre } },
   };
+}
+
+/**
+ * Inicio de sesión (D-F01-03, spec §6): sustituye el email por su valor recortado. Better Auth ya lo pasa a minúsculas;
+ * un email mal formado sigue la regla general de D-F01-10.
+ */
+function recortarEmailInicioSesion(cuerpo: Record<string, unknown>): CambioContexto | undefined {
+  if (typeof cuerpo.email !== 'string') return undefined;
+  return { context: { body: { ...cuerpo, email: cuerpo.email.trim() } } };
+}
+
+/** *Hook* `before` propio: elige la comprobación según la ruta. */
+const antesDeAuth = createAuthMiddleware(async (ctx) => {
+  if (ctx.path === RUTA_REGISTRO) return validarRegistro(comoObjeto(ctx.body));
+  if (ctx.path === RUTA_INICIO_SESION) return recortarEmailInicioSesion(comoObjeto(ctx.body));
+  return undefined;
 });
 
 /**
@@ -129,6 +147,8 @@ export function crearAuth(config: Config, conexion: ConexionBd, log: LogAuth) {
   return betterAuth({
     secret: config.secretoAuth,
     baseURL: config.urlPublica,
+    // D-F01-08: solo el origen de la web puede enviar peticiones que cambian datos.
+    trustedOrigins: [config.urlPublica],
     database: drizzleAdapter(conexion.bd, { provider: 'pg', schema: esquema }),
     emailAndPassword: {
       enabled: true,
@@ -167,11 +187,17 @@ export function crearAuth(config: Config, conexion: ConexionBd, log: LogAuth) {
       customRules: {
         [RUTA_REGISTRO]: { window: VENTANA_REGISTROS_S, max: MAXIMO_REGISTROS },
         // La sustituye el límite propio por email e IP (D-F01-05).
-        '/sign-in/email': false,
+        [RUTA_INICIO_SESION]: false,
       },
     },
-    advanced: { ipAddress: opcionesIpCliente(config) },
-    hooks: { before: validarRegistro, after: resolverCarreraRegistro },
+    advanced: {
+      ipAddress: opcionesIpCliente(config),
+      // D-F01-04: `Secure` según NODE_ENV, no según el esquema de `baseURL` (lo que haría la librería por defecto).
+      useSecureCookies: config.entorno === 'production',
+      // D-F01-08: la librería desactiva por defecto la comprobación de origen y la CSRF con NODE_ENV=test o TEST=true.
+      disableOriginCheck: false,
+    },
+    hooks: { before: antesDeAuth, after: resolverCarreraRegistro },
     // D-F01-10: los logs de la librería van al log de la app, sin el detalle de los errores.
     logger: {
       level: 'warn',

@@ -13,7 +13,7 @@
 | T-F01-02 | Esquemas compartidos de cuentas y errores | 🤖 | — | RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 | ✅ |
 | T-F01-03 | Better Auth y tablas | 🤖 | 01 | RF-F01-01, RF-F01-06, RNF-F01-01 | ✅ |
 | T-F01-04 | Registro por la API | 🤖 | 02, 03 | RF-F01-01, RNF-F01-01, RNF-F01-05 | ✅ |
-| T-F01-05 | Inicio, cierre y caducidad de la sesión | 🤖 | 04 | RF-F01-02, RF-F01-03, RNF-F01-02, RNF-F01-03 | ⬜ |
+| T-F01-05 | Inicio, cierre y caducidad de la sesión | 🤖 | 04 | RF-F01-02, RF-F01-03, RNF-F01-02, RNF-F01-03 | ✅ |
 | T-F01-06 | Límite de intentos de inicio de sesión | 🤖 | 05 | RF-F01-02, RNF-F01-05 | ⬜ |
 | T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ⬜ |
 | T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ⬜ |
@@ -155,6 +155,10 @@ graph LR
 - **Fuera:** perfil y administración (T-F01-11); tests E2E (T-F01-12).
 - **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti: registro, error de campo,
   inicio de sesión, mensaje genérico y cierre de sesión.
+- **Notas de T-F01-05:** en `montar-auth.ts`, `responderAuth` solo copia las cookies en las respuestas de error,
+  así que se pierde la cabecera `X-Retry-After` del `429` de Better Auth. La spec no pide mostrar cuánto falta
+  (el mensaje es "Vuelve a intentarlo más tarde"); si la web quisiera mostrarlo, primero hay que cambiar la spec
+  y después copiar esa cabecera.
 - **Commit:** `feat: añadir la navegación, el registro y el inicio de sesión en la web`
 
 ### T-F01-11 · Web: perfil, administración y cuentas de demo · 🤖 · RF/RNF
@@ -171,6 +175,8 @@ graph LR
   el rol, administración y cuentas de demo; axe en las cuatro páginas, con errores visibles.
 - **Fuera:** repetir en E2E lo que ya prueban los tests de integración (límites, caducidad).
 - **Hecho cuando:** `pnpm e2e` en verde, con mutaciones que demuestren que los tests detectan fallos.
+- **Notas de T-F01-05:** los E2E con varios registros o inicios de sesión necesitan una IP aleatoria en
+  `x-forwarded-for` (`extraHTTPHeaders` de Playwright), porque el limitador se guarda en la BD.
 - **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
 
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
@@ -194,6 +200,8 @@ graph LR
   `null` si la cabecera trae varias IP, como suele pasar con `X-Forwarded-For` detrás de un proxy. Entonces todos
   los registros de la demo compartirían un único contador de 10 por hora. Hay que resolverlo con Q-F01-01 antes
   de fusionar.
+- **Notas de T-F01-05:** Better Auth lee `BETTER_AUTH_TRUSTED_ORIGINS` del entorno, lo que ampliaría los orígenes de
+  confianza: comprobar que no existe en Render.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF

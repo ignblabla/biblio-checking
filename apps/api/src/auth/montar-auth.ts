@@ -15,6 +15,7 @@ export const RUTA_AUTH = '/api/auth';
 export const MENSAJE_DATOS_NO_VALIDOS = 'Revisa los datos marcados';
 export const MENSAJE_EMAIL_YA_REGISTRADO = 'Ya existe una cuenta con ese email';
 export const MENSAJE_DEMASIADOS_INTENTOS = 'Demasiados intentos. Vuelve a intentarlo más tarde';
+export const MENSAJE_CREDENCIALES_INCORRECTAS = 'Email o contraseña incorrectos';
 
 /** Código que lanza el *hook* de validación propio (D-F01-03), con su lista de `campos`. */
 export const CODIGO_DATOS_NO_VALIDOS = 'DATOS_NO_VALIDOS';
@@ -35,11 +36,18 @@ type Traduccion = {
 /**
  * Códigos de Better Auth traducidos (Q-F01-04). `FAILED_TO_CREATE_USER` de `/sign-up/email` no aparece: el *hook*
  * `after` de `auth.ts` lo convierte antes en `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` o en un 500 (D-F01-10).
+ * `INVALID_EMAIL_OR_PASSWORD` es el mismo para una cuenta inexistente y para una contraseña incorrecta
+ * (CA-F01-02.2). `INVALID_EMAIL`, `PASSWORD_TOO_LONG`, `INVALID_ORIGIN` y `MISSING_OR_NULL_ORIGIN` siguen la regla
+ * general.
  */
 const TRADUCCIONES = new Map<string, Traduccion>([
   [
     'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
     { estado: 409, codigo: 'EMAIL_YA_REGISTRADO', mensaje: MENSAJE_EMAIL_YA_REGISTRADO },
+  ],
+  [
+    'INVALID_EMAIL_OR_PASSWORD',
+    { estado: 401, codigo: 'CREDENCIALES_INCORRECTAS', mensaje: MENSAJE_CREDENCIALES_INCORRECTAS },
   ],
 ]);
 

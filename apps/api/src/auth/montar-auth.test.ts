@@ -15,6 +15,19 @@ describe('traducirErrorAuth (D-F01-10, Q-F01-04)', () => {
     });
   });
 
+  test('D-F01-10: INVALID_EMAIL_OR_PASSWORD se traduce a 401 CREDENCIALES_INCORRECTAS', () => {
+    expect(
+      traducirErrorAuth(401, {
+        code: 'INVALID_EMAIL_OR_PASSWORD',
+        message: 'Invalid email or password',
+      }),
+    ).toEqual({
+      estado: 401,
+      codigo: 'CREDENCIALES_INCORRECTAS',
+      mensaje: 'Email o contraseña incorrectos',
+    });
+  });
+
   test('D-F01-10: un 429 sin código (limitador de Better Auth) se traduce a DEMASIADOS_INTENTOS', () => {
     expect(
       traducirErrorAuth(429, { message: 'Too many requests. Please try again later.' }),
