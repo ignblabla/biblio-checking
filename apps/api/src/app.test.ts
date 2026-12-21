@@ -1,19 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { construirApp } from './app.ts';
-import type { Config } from './config.ts';
+import { crearConfigDePrueba } from './pruebas/config-de-prueba.ts';
 
-const CONFIG: Config = {
-  urlBd: 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre',
-  puerto: 3000,
-  entorno: 'test',
-  nivelLog: 'info',
-  version: 'local',
-  secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
-  urlPublica: 'http://localhost:5173',
-  cabeceraIpCliente: 'x-forwarded-for',
-  esModoDemo: false,
-};
+const CONFIG = crearConfigDePrueba();
 
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

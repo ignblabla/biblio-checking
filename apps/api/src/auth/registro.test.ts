@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
   MENSAJE_CLAVE_CORTA,
   MENSAJE_CLAVE_LARGA,
@@ -7,117 +7,40 @@ import {
   MENSAJE_NOMBRE_VACIO,
 } from 'compartido/cuentas';
 import { RespuestaError } from 'compartido/errores';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { construirApp } from '../app.ts';
 import { crearConexionBd, type ConexionBd } from '../bd/conexion.ts';
 import { account, user } from '../bd/esquema.ts';
-import type { Config } from '../config.ts';
+import {
+  crearRecursosDePrueba,
+  NOMBRE_COOKIE_SESION,
+  obtenerCookieSesion,
+  registrar,
+} from '../pruebas/auth-de-prueba.ts';
+import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 
-/** PostgreSQL de Docker. URL fija a propósito: nunca `DATABASE_URL` (D-F00-18). */
-const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
-
-/** Origen de la web: el de confianza de Better Auth (D-F01-08). */
-const ORIGEN_WEB = 'http://localhost:5173';
-
-const CONFIG: Config = {
-  urlBd: URL_BD_LOCAL,
-  puerto: 3000,
-  entorno: 'test',
-  nivelLog: 'info',
-  version: 'local',
-  secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
-  urlPublica: ORIGEN_WEB,
-  cabeceraIpCliente: 'x-forwarded-for',
-  esModoDemo: false,
-};
-
-const RUTA_REGISTRO = '/api/auth/sign-up/email';
-const NOMBRE_COOKIE_SESION = 'better-auth.session_token';
 const CLAVE_VALIDA = 'una clave valida y larga';
 
-type Registro = Record<string, unknown>;
-
 let conexion: ConexionBd;
-const appsAbiertas: FastifyInstance[] = [];
-/** Datos que crean los tests: se borran al terminar cada uno. */
-const emailsCreados: string[] = [];
-const ipsUsadas: string[] = [];
+/** Apps, emails e IP que crean los tests de este archivo: se limpian al terminar cada uno. */
+const recursos = crearRecursosDePrueba();
+const { crearAppDePrueba, nuevaIp, nuevoEmail } = recursos;
 
 beforeAll(() => {
   conexion = crearConexionBd(URL_BD_LOCAL);
 });
 
 afterEach(async () => {
-  while (appsAbiertas.length > 0) {
-    await appsAbiertas.pop()?.close();
-  }
-  if (emailsCreados.length > 0) {
-    // Las filas de `account` y `session` se borran en cascada.
-    await conexion.bd.delete(user).where(inArray(user.email, emailsCreados.splice(0)));
-  }
-  for (const ip of ipsUsadas.splice(0)) {
-    await conexion.bd.execute(sql`delete from rate_limit where key like ${`${ip}|%`}`);
-  }
+  await recursos.limpiar(conexion);
 });
 
 afterAll(async () => {
   await conexion.pool.end();
 });
 
-/** Construye la app recogiendo su log en memoria. */
-function crearAppDePrueba() {
-  const lineas: string[] = [];
-  const app = construirApp(CONFIG, {
-    destinoLog: {
-      write(linea) {
-        lineas.push(linea);
-      },
-    },
-  });
-  appsAbiertas.push(app);
-  const registros = (): Registro[] => lineas.map((linea) => JSON.parse(linea) as Registro);
-  return { app, lineas, registros };
-}
-
-/**
- * IP aleatoria para cada test: el límite de registros se guarda en la BD y dura una hora (D-F01-06), así que una IP
- * fija chocaría con ejecuciones anteriores.
- */
-function nuevaIp(): string {
-  const ip = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
-  ipsUsadas.push(ip);
-  return ip;
-}
-
-/** Email único; se apunta en minúsculas y recortado, como lo guarda la API, para borrarlo al terminar. */
-function nuevoEmail(prefijo = 'ana'): string {
-  const email = `${prefijo}-${randomUUID()}@ejemplo.es`;
-  emailsCreados.push(email.toLowerCase());
-  return email;
-}
-
-function registrar(app: FastifyInstance, datos: Record<string, unknown>, ip: string) {
-  return app.inject({
-    method: 'POST',
-    url: RUTA_REGISTRO,
-    headers: { origin: ORIGEN_WEB, 'x-forwarded-for': ip },
-    payload: datos,
-  });
-}
-
 async function cuentasConEmail(email: string) {
   return conexion.bd.select().from(user).where(eq(user.email, email.trim().toLowerCase()));
-}
-
-/** Cabecera `cookie` con la cookie de sesión que devuelve el registro. */
-function obtenerCookieSesion(respuesta: LightMyRequestResponse): string {
-  const setCookie = respuesta.headers['set-cookie'];
-  const cookies = Array.isArray(setCookie) ? setCookie : setCookie === undefined ? [] : [setCookie];
-  const sesion = cookies.find((cookie) => cookie.startsWith(`${NOMBRE_COOKIE_SESION}=`));
-  if (sesion === undefined) throw new Error('el registro no ha devuelto la cookie de sesión');
-  return sesion.split(';')[0] ?? '';
 }
 
 function comprobarDatosNoValidos(

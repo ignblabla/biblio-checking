@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql, TransactionRollbackError } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { crearConexionBd, type ConexionBd } from './conexion.ts';
+import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 import { asignacion, biblioteca, intentoInicioSesion, user } from './esquema.ts';
-
-/** PostgreSQL de Docker. URL fija a propósito: nunca `DATABASE_URL` (D-F00-18). */
-const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
 
 /** Códigos de error de PostgreSQL. */
 const VIOLACION_UNICIDAD = '23505';

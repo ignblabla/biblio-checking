@@ -2,9 +2,8 @@ import { spawn } from 'node:child_process';
 import { createServer, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 
-/** PostgreSQL de Docker. URL fija a propósito: nunca `DATABASE_URL` (D-F00-18). */
-const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
 const CONTRASENA = 'Zq7-contrasena-unica-91x';
 /** Valor de prueba: en la CI no hay .env del que leerlo. */
 const SECRETO_AUTH = 'secreto-de-prueba-para-los-tests-de-la-api';

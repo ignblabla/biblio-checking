@@ -1,20 +1,11 @@
 import { afterAll, describe, expect, test } from 'vitest';
 import { crearConexionBd } from '../bd/conexion.ts';
 import type { Config } from '../config.ts';
+import { crearConfigDePrueba } from '../pruebas/config-de-prueba.ts';
 import { crearAuth, type LogAuth } from './auth.ts';
 import { obtenerIpCliente, opcionesIpCliente } from './ip-cliente.ts';
 
-const CONFIG: Config = {
-  urlBd: 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre',
-  puerto: 3000,
-  entorno: 'test',
-  nivelLog: 'silent',
-  version: 'local',
-  secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
-  urlPublica: 'http://localhost:5173',
-  cabeceraIpCliente: 'x-forwarded-for',
-  esModoDemo: false,
-};
+const CONFIG = crearConfigDePrueba({ nivelLog: 'silent' });
 
 const CONFIG_OTRA_CABECERA: Config = { ...CONFIG, cabeceraIpCliente: 'x-ip-real' };
 

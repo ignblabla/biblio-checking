@@ -4,20 +4,10 @@ import { join } from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { construirApp } from '../app.ts';
-import type { Config } from '../config.ts';
+import { crearConfigDePrueba } from '../pruebas/config-de-prueba.ts';
 import { ErrorWeb } from './web.ts';
 
-const CONFIG: Config = {
-  urlBd: 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre',
-  puerto: 3000,
-  entorno: 'test',
-  nivelLog: 'info',
-  version: 'local',
-  secretoAuth: 'secreto-de-prueba-para-los-tests-de-la-api',
-  urlPublica: 'http://localhost:5173',
-  cabeceraIpCliente: 'x-forwarded-for',
-  esModoDemo: false,
-};
+const CONFIG = crearConfigDePrueba();
 
 const HTML = '<!doctype html><html lang="es"><title>Web de prueba</title></html>';
 const JAVASCRIPT = 'console.log("archivo de prueba");';
