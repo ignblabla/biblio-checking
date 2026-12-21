@@ -7,6 +7,8 @@ import {
   type FastifyRequest,
   LogController,
 } from 'fastify';
+import { crearAuth } from './auth/auth.ts';
+import { montarAuth } from './auth/montar-auth.ts';
 import { crearConexionBd } from './bd/conexion.ts';
 import type { Config } from './config.ts';
 import { registrarRutaSalud } from './modulos/salud/ruta.ts';
@@ -131,6 +133,10 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
   });
 
   registrarRutaSalud(app, conexion, config.version);
+
+  // Better Auth en /api/auth/* (plan de F01, §5), con sus logs en el de la app (D-F01-10).
+  const auth = crearAuth(config, conexion, app.log);
+  montarAuth(app, auth, config.urlPublica);
 
   return app;
 }

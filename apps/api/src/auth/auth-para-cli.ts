@@ -1,6 +1,6 @@
 import { crearConexionBd } from '../bd/conexion.ts';
 import type { Config } from '../config.ts';
-import { crearAuth } from './auth.ts';
+import { crearAuth, type LogAuth } from './auth.ts';
 
 /**
  * Instancia de Better Auth solo para su CLI (`pnpm --filter api bd:generar-auth`, D-F01-01), que necesita un
@@ -19,4 +19,16 @@ const CONFIG_DE_RELLENO: Config = {
   esModoDemo: false,
 };
 
-export const auth = crearAuth(CONFIG_DE_RELLENO, crearConexionBd(CONFIG_DE_RELLENO.urlBd));
+/** La CLI no necesita los logs de la librería. */
+const LOG_SILENCIOSO: LogAuth = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+export const auth = crearAuth(
+  CONFIG_DE_RELLENO,
+  crearConexionBd(CONFIG_DE_RELLENO.urlBd),
+  LOG_SILENCIOSO,
+);

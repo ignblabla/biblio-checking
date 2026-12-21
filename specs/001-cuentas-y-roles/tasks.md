@@ -12,7 +12,7 @@
 | T-F01-01 | Configuración nueva de la API | 🤖 | — | RNF-F00-05, RNF-F01-03 | ✅ |
 | T-F01-02 | Esquemas compartidos de cuentas y errores | 🤖 | — | RF-F01-01, RF-F01-04, RF-F01-06, RNF-F00-07 | ✅ |
 | T-F01-03 | Better Auth y tablas | 🤖 | 01 | RF-F01-01, RF-F01-06, RNF-F01-01 | ✅ |
-| T-F01-04 | Registro por la API | 🤖 | 02, 03 | RF-F01-01, RNF-F01-01, RNF-F01-05 | ⬜ |
+| T-F01-04 | Registro por la API | 🤖 | 02, 03 | RF-F01-01, RNF-F01-01, RNF-F01-05 | ✅ |
 | T-F01-05 | Inicio, cierre y caducidad de la sesión | 🤖 | 04 | RF-F01-02, RF-F01-03, RNF-F01-02, RNF-F01-03 | ⬜ |
 | T-F01-06 | Límite de intentos de inicio de sesión | 🤖 | 05 | RF-F01-02, RNF-F01-05 | ⬜ |
 | T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ⬜ |
@@ -121,6 +121,10 @@ graph LR
   traducción de "contraseña actual incorrecta".
 - **Fuera:** cuentas de demo (T-F01-09).
 - **Hecho cuando:** tests de CA-F01-04.1 a 04.5, con dos sesiones del mismo usuario en CA-F01-04.3.
+- **Notas de T-F01-04:** Better Auth aplica por defecto una regla de 3 peticiones por 10 s a `/change-password`
+  (Q-F01-03). Esa regla protege frente a quien tiene una sesión robada y prueba contraseñas actuales: la propuesta
+  es mantenerla y que los tests usen IP simuladas distintas (`x-forwarded-for`). Desactivarla sería una decisión
+  que tendría que pasar por la spec.
 - **Commit:** `feat: consultar y modificar el perfil`
 
 ### T-F01-08 · Autorización y bibliotecas asignadas · 🤖 · RF/RNF
@@ -186,6 +190,10 @@ graph LR
   Q-F01-01 está resuelta y anotada en el plan.
 - **Notas de T-F01-01:** comprobar que el `BETTER_AUTH_SECRET` de Render **no** es el de `.env.example`, que es
   público: la API no lo detecta. Valorar en M10 rechazarlo automáticamente con `NODE_ENV=production`.
+- **Notas de T-F01-04:** sin `trustedProxies`, `getIP` de Better Auth (la que usa `obtenerIpCliente`) devuelve
+  `null` si la cabecera trae varias IP, como suele pasar con `X-Forwarded-For` detrás de un proxy. Entonces todos
+  los registros de la demo compartirían un único contador de 10 por hora. Hay que resolverlo con Q-F01-01 antes
+  de fusionar.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
