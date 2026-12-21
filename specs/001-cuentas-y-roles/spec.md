@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.3** · Fecha: 2026-12-20 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar)
+> Estado: **v0.4** · Fecha: 2026-12-21 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -91,7 +91,8 @@ Reglas:
 
 ### RF-F01-02 · Inicio de sesión
 Un usuario inicia sesión con su email y su contraseña. Los intentos fallidos se cuentan para cada combinación
-de email y dirección IP: tras 5 fallos en 15 minutos, esa combinación queda bloqueada durante 15 minutos.
+de email y dirección IP, en ventanas de 15 minutos que empiezan con el primer fallo (C-04): tras 5 fallos en la
+misma ventana, esa combinación queda bloqueada durante 15 minutos.
 Así, nadie puede bloquear la cuenta de otra persona desde su propia conexión, ni dejar bloqueadas las
 cuentas de demo para los demás visitantes. (HU-F01-02)
 
@@ -105,18 +106,23 @@ cuentas de demo para los demás visitantes. (HU-F01-02)
   Then en los dos casos se muestra el mismo mensaje: "Email o contraseña incorrectos"
   And no se inicia ninguna sesión
 - **CA-F01-02.3** (límite de intentos)
-  Given se han hecho 5 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP en los últimos 15 minutos
+  Given se han hecho 5 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP, todos en los 15 minutos siguientes al primero de ellos (C-04)
   When se hace un sexto intento con ese email desde esa dirección IP, aunque la contraseña sea correcta
   Then se rechaza con el mensaje "Demasiados intentos. Vuelve a intentarlo más tarde"
-  And 15 minutos después, se puede volver a iniciar sesión
+  And 15 minutos después del quinto fallo, se puede volver a iniciar sesión
 - **CA-F01-02.4** (borde del límite)
-  Given se han hecho 4 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP en los últimos 15 minutos
+  Given se han hecho 4 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP, todos en los 15 minutos siguientes al primero de ellos (C-04)
   When se hace un quinto intento con la contraseña correcta desde esa dirección IP
   Then la sesión se inicia
 - **CA-F01-02.5** (el bloqueo no afecta a otras conexiones)
   Given el email `ana@ejemplo.es` está bloqueado para una dirección IP, como en CA-F01-02.3
   When Ana inicia sesión con su contraseña desde otra dirección IP
   Then la sesión se inicia
+- **CA-F01-02.6** (borde de la ventana)
+  Given se han hecho 4 intentos fallidos con el email `ana@ejemplo.es` desde la misma dirección IP
+  When se hace un quinto intento fallido 15 minutos después del primero
+  Then la combinación no se bloquea: ese fallo es el primero de una ventana nueva
+  And si el quinto fallo llega antes de que pasen 15 minutos, la combinación se bloquea
 
 ### RF-F01-03 · Cierre y caducidad de la sesión
 El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca. El uso la prolonga, con una
@@ -250,8 +256,10 @@ Criterios de los RNF verificables por test:
 - **Contraseña con espacios, acentos o emojis:** se acepta; cada carácter cuenta como uno.
 - **Dos registros simultáneos con el mismo email:** solo se crea una cuenta; el otro recibe el mensaje de
   CA-F01-01.4. Debe garantizarlo la base de datos, no una comprobación previa (CLAUDE.md, concurrencia).
-- **Límite de intentos en el borde:** quinto intento correcto frente a sexto (CA-F01-02.3, CA-F01-02.4);
-  décimo registro frente a undécimo (CA-F01-01.8).
+- **Límite de intentos en el borde:** quinto intento correcto frente a sexto (CA-F01-02.3, CA-F01-02.4); borde
+  de la ventana de 15 minutos (CA-F01-02.6, C-04); décimo registro frente a undécimo (CA-F01-01.8).
+- **Dirección IP desconocida:** los intentos de inicio de sesión se cuentan solo por email (C-05).
+- **Intentos simultáneos de inicio de sesión:** nunca se comprueban más de 5 contraseñas por ventana (C-06).
 - **Muchos usuarios detrás de la misma dirección IP** (red de una universidad): el bloqueo del inicio de sesión
   solo afecta a la combinación de email e IP que falla, no al resto (CA-F01-02.5). El límite de registros sí es
   por IP: con 10 por hora, el impacto en una red compartida se considera aceptable.
@@ -314,3 +322,11 @@ Ninguna. Todas resueltas en §9.
 | ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
 |---|---|---|---|
 | C-03 | La librería de autenticación prolonga la sesión como mucho una vez por intervalo, no en cada petición. Prolongarla en cada petición supondría una escritura en la base de datos por petición. ¿Se acepta una precisión de una hora? | Sí: la sesión sigue siendo válida al menos 7 días menos 1 hora después de su último uso, y nunca más de 7 días | RF-F01-03, CA-F01-03.3 (de "7 días menos 1 minuto" a "7 días menos 1 hora") |
+
+### Sesión 2026-12-21 (al preparar T-F01-06)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-04 | "5 fallos en 15 minutos": ¿los últimos 15 minutos contados desde cada intento (ventana deslizante) o desde el primer fallo (ventana fija)? | Ventana fija: empieza con el primer fallo de la combinación de email e IP y dura 15 minutos; el primer fallo posterior abre una ventana nueva. Efecto de borde aceptado: entre dos ventanas seguidas caben hasta 8 fallos sin bloqueo (4 al final de una y 4 al principio de la siguiente). A la larga, el ritmo máximo sin bloqueo es el mismo que con una ventana deslizante: 4 fallos cada 15 minutos. Motivo: una sola fila por combinación, que se actualiza en una sentencia atómica, sin guardar cada fallo | RF-F01-02, CA-F01-02.3, CA-F01-02.4, nuevo CA-F01-02.6, §6 |
+| C-05 | ¿Qué hace el límite de intentos si la API no puede saber la dirección IP del cliente? | Los intentos se cuentan solo por email: todas las conexiones sin IP conocida comparten el contador de ese email. Riesgo aceptado **solo en ese caso**: alguien sin IP conocida puede bloquear durante 15 minutos ese email para las demás conexiones sin IP conocida (las que tienen IP no se ven afectadas). Queda un aviso en el log, sin el email. En la demo no debe ocurrir: la cabecera de la IP se comprueba antes de fusionar (Q-F01-01 del plan, T-F01-14) | RF-F01-02, §6 |
+| C-06 | Si llegan varios intentos de inicio de sesión a la vez, antes de que termine ninguno, ¿cuántos se comprueban? | Como mucho 5 por ventana: un intento cuenta desde que empieza. Si ya hay 5 fallidos o en curso, el siguiente se rechaza con "Demasiados intentos. Vuelve a intentarlo más tarde", aunque su contraseña sea correcta. Un intento que termina sin comprobar la contraseña (petición no válida o enviada desde otro origen) deja de contar. Solo cuentan como fallo las credenciales incorrectas, exista o no la cuenta | RF-F01-02, §6 |

@@ -106,13 +106,14 @@ graph LR
 - **Commit:** `feat: iniciar, cerrar y caducar sesiones`
 
 ### T-F01-06 · Límite de intentos de inicio de sesión · 🤖 · RF
-- **Requisitos:** CA-F01-02.3 a 02.5, RNF-F01-05 · **Plan:** D-F01-05, D-F01-07
+- **Requisitos:** CA-F01-02.3 a 02.6, RNF-F01-05 · **Plan:** D-F01-05, D-F01-07
 - **Alcance:** `auth/limite-inicio-sesion.ts` con reloj inyectable, *hooks* `before` y `after` de
   `/sign-in/email`, clave HMAC.
 - **Fuera:** límites de otras rutas.
-- **Hecho cuando:** tests de CA-F01-02.3 (con el reloj avanzado 15 minutos), 02.4, 02.5, el de fallos
-  simultáneos (el contador no pierde ninguno), y CA-RNF-F01-05.1 completo (el fallido sin email en el log;
-  la tabla sin el email en claro).
+- **Hecho cuando:** tests de CA-F01-02.3 (con el reloj avanzado 15 minutos), 02.4, 02.5, 02.6 (borde de la
+  ventana, C-04), el de fallos simultáneos (el contador no pierde ninguno y nunca se comprueban más de 5
+  contraseñas, C-06), el de la IP desconocida (C-05) y CA-RNF-F01-05.1 completo (el fallido sin email en el
+  log; la tabla sin el email en claro).
 - **Commit:** `feat: limitar los intentos de inicio de sesión por email e IP`
 
 ### T-F01-07 · Perfil por la API · 🤖 · RF
@@ -159,6 +160,9 @@ graph LR
   así que se pierde la cabecera `X-Retry-After` del `429` de Better Auth. La spec no pide mostrar cuánto falta
   (el mensaje es "Vuelve a intentarlo más tarde"); si la web quisiera mostrarlo, primero hay que cambiar la spec
   y después copiar esa cabecera.
+- **Notas de T-F01-06:** el proxy de Vite no envía `X-Forwarded-For` y, en local, `obtenerIpCliente` devuelve
+  `null`: los límites de registro e inicio de sesión cuentan sin IP (C-05). Activar `xfwd: true` en el proxy y
+  comprobar con la API que la IP ya no es `null`. Amplía D-F00-07: proponer el texto del plan antes de cambiarlo.
 - **Commit:** `feat: añadir la navegación, el registro y el inicio de sesión en la web`
 
 ### T-F01-11 · Web: perfil, administración y cuentas de demo · 🤖 · RF/RNF
@@ -185,6 +189,9 @@ graph LR
   local, variables nuevas, problemas frecuentes); la CI ejecuta los datos iniciales si los E2E los necesitan.
 - **Hecho cuando:** CI en verde y **clon limpio por ti** siguiendo el README: arranca con los mismos 3 comandos
   y se puede entrar con las dos cuentas de demo.
+- **Notas de T-F01-06:** Better Auth lee `NODE_ENV` al importarse, antes de que `servidor.ts` cargue el `.env`
+  con `process.loadEnvFile`: en local no sabe que está en desarrollo. Hoy no tiene efectos (`useSecureCookies` y
+  `disableOriginCheck` van explícitos). Valorar `node --env-file-if-exists` en el script de arranque.
 - **Commit:** `docs: actualizar el arranque local y la CI para F01`
 
 ### T-F01-14 · Render: variables, datos iniciales y cabecera de la IP · 🧑 · RF/RNF
