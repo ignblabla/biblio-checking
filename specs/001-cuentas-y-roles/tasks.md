@@ -163,6 +163,12 @@ graph LR
 - **Notas de T-F01-06:** el proxy de Vite no envía `X-Forwarded-For` y, en local, `obtenerIpCliente` devuelve
   `null`: los límites de registro e inicio de sesión cuentan sin IP (C-05). Activar `xfwd: true` en el proxy y
   comprobar con la API que la IP ya no es `null`. Amplía D-F00-07: proponer el texto del plan antes de cambiarlo.
+- **Notas de T-F01-07 (decidir y resolver ANTES de empezar esta tarea):**
+  1. Better Auth devuelve el token de sesión en el JSON de `sign-up`, `sign-in`, `get-session` y
+     `change-password`. No basta para suplantar (la cookie va firmada), pero RNF-F01-02 dice que el identificador
+     de sesión no es accesible desde JavaScript.
+  2. `/sign-up/email` acepta y guarda `image`, texto libre sin límite de longitud. No se puede rechazar todo campo
+     de más, porque CA-F01-01.6 exige aceptar `rol` e ignorarlo.
 - **Commit:** `feat: añadir la navegación, el registro y el inicio de sesión en la web`
 
 ### T-F01-11 · Web: perfil, administración y cuentas de demo · 🤖 · RF/RNF
