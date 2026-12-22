@@ -214,7 +214,7 @@ Consecuencia aceptada: como el health check usa `/api/salud`, si Neon no respond
 | CA-F00-02.2, 02.3, 03.2 | E2E | Playwright intercepta `/api/salud` en el navegador (503 / fallo de red) |
 | CA-F00-02.4 | E2E | El estado está dentro de `role="status"` y es texto |
 | CA-F00-03.1 | E2E | Respuesta interceptada con versión `abc1234` → "Versión abc1234" |
-| CA-RNF-F00-04.1 | E2E | Navegar directamente a `/ruta-interna-de-prueba` → se muestra la app |
+| CA-RNF-F00-04.1 | E2E | Abrir `/registro` directamente y recargarla → se muestra la página de registro (desde T-F01-10; antes, `/ruta-interna-de-prueba`) |
 | CA-RNF-F00-04.2 | Integración | `GET /api/no-existe` → `404` con formato uniforme |
 | CA-RNF-F00-05.1 | Unitario | `config.ts` sin `DATABASE_URL` → error que nombra la variable |
 | CA-RNF-F00-06.1 | Integración | Capturar el log de una petición y comprobar sus campos |

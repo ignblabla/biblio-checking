@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.5** · Fecha: 2026-12-22 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08)
+> Estado: **v0.6** · Fecha: 2026-12-22 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08; v0.6: navegación, estados de la sesión en la web y envío de formularios, C-08 a C-15, al preparar T-F01-10)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -123,6 +123,10 @@ cuentas de demo para los demás visitantes. (HU-F01-02)
   When se hace un quinto intento fallido 15 minutos después del primero
   Then la combinación no se bloquea: ese fallo es el primero de una ventana nueva
   And si el quinto fallo llega antes de que pasen 15 minutos, la combinación se bloquea
+- **CA-F01-02.7** (datos mal escritos)
+  Given un visitante en el inicio de sesión
+  When envía un email sin formato válido o deja vacía la contraseña
+  Then se le indica qué campo es incorrecto y por qué, sin contar como intento fallido
 
 ### RF-F01-03 · Cierre y caducidad de la sesión
 El usuario puede cerrar su sesión. Una sesión que no se usa durante 7 días caduca. El uso la prolonga, con una
@@ -146,6 +150,17 @@ y nunca más de 7 días. (HU-F01-02)
   Given un usuario inició sesión hace 12 días y usó la aplicación por última vez hace 6
   When abre su perfil
   Then lo ve sin volver a iniciar sesión
+- **CA-F01-03.5** (después de cerrar la sesión)
+  Given un usuario con la sesión iniciada en cualquier página
+  When cierra la sesión
+  Then ve la página de inicio, sin pasar por la de inicio de sesión
+  And quien inicie sesión después en esa pestaña no va a la página que veía el usuario anterior, tampoco si usa
+  el botón Atrás
+- **CA-F01-03.6** (cierre fallido)
+  Given un usuario con la sesión iniciada
+  When cierra la sesión y el servidor no responde o devuelve un error
+  Then sigue con la sesión iniciada en la misma página
+  And ve "No se ha podido cerrar la sesión. Inténtalo de nuevo" y puede repetirlo
 
 ### RF-F01-04 · Perfil
 Un usuario con sesión ve su email, su nombre y su rol, y puede cambiar su nombre y su contraseña.
@@ -190,6 +205,26 @@ Las zonas privadas solo son accesibles con sesión, y la administración solo pa
 - **CA-F01-05.3** (navegación según el rol)
   Given un usuario con la sesión iniciada
   Then el acceso a la administración solo aparece en la navegación si su rol es administrador
+- **CA-F01-05.4** (volver a la página pedida)
+  Given un visitante al que se le ha pedido iniciar sesión al abrir su perfil
+  When inicia sesión o se registra
+  Then ve su perfil
+  And si no había pedido ninguna página, ve la de inicio
+- **CA-F01-05.5** (sesión sin comprobar)
+  Given un usuario abre una página privada
+  When todavía no se sabe si tiene sesión
+  Then ve "Comprobando la sesión…"
+  And si el servidor no responde en 6 segundos, ve "No se puede conectar con el servidor" y puede reintentar, sin
+  que se le pida iniciar sesión
+- **CA-F01-05.6** (dirección que no existe)
+  Given cualquier usuario
+  When abre una dirección de la web que no existe
+  Then ve "Página no encontrada" y un enlace a la página de inicio
+- **CA-F01-05.7** (fallo posterior)
+  Given un usuario con la sesión ya confirmada en una página privada
+  When una consulta posterior de la sesión falla por conexión
+  Then sigue viendo la página, con su sesión
+  And si el servidor responde que no hay sesión, se le pide iniciarla
 
 ### RF-F01-06 · Bibliotecas asignadas del administrador
 En la administración, un administrador ve el nombre de las bibliotecas que tiene asignadas, y solo esas.
@@ -239,6 +274,7 @@ Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integr
 | **RNF-F01-04** | **Autorización en el servidor:** cada petición se comprueba en el servidor, en este orden: sin sesión válida → "no autenticado"; rol sin permiso → "prohibido"; recurso ajeno o inexistente → "no encontrado". Ocultar opciones en la web nunca sustituye a esta comprobación. (ADR-0003) | [test] para cada combinación de rol y recurso |
 | **RNF-F01-05** | **Logs sin secretos ni datos innecesarios:** los logs no contienen contraseñas, identificadores de sesión ni cookies. Un inicio de sesión fallido queda registrado como evento, con su identificador de petición y sin el email (minimización de datos). (RNF-F00-06) | [test] |
 | **RNF-F01-06** | **Autenticación accesible:** los formularios de registro, inicio de sesión y perfil tienen etiquetas, se usan por completo con teclado, asocian cada error a su campo y lo anuncian, y permiten pegar la contraseña y usar un gestor de contraseñas (WCAG 2.2 AA, criterio 3.3.8). | [test] automático de accesibilidad + [revisión] |
+| **RNF-F01-07** | **Envíos de formularios:** un envío sin respuesta termina a los 15 segundos con un mensaje y se puede reintentar sin volver a escribir los datos; enviar varias veces seguidas hace una sola petición; el envío en curso se anuncia a los lectores de pantalla. | [test] + [revisión] |
 
 Criterios de los RNF verificables por test:
 
@@ -248,6 +284,9 @@ Criterios de los RNF verificables por test:
 - **CA-RNF-F01-04.1** Given cada combinación de visitante, estudiante, administrador con la biblioteca asignada y administrador sin ella, When pide los datos de esa biblioteca, Then recibe, en ese orden de comprobación, "no autenticado", "prohibido", los datos o "no encontrado".
 - **CA-RNF-F01-05.1** Given un registro, un inicio de sesión correcto y uno fallido, Then ningún log contiene la contraseña ni el identificador de sesión, And el inicio de sesión fallido queda registrado como evento sin el email.
 - **CA-RNF-F01-06.1** Given las páginas de registro, inicio de sesión, perfil y administración, When se analizan con la herramienta automática de accesibilidad, Then no hay infracciones de WCAG 2.2 AA.
+- **CA-RNF-F01-06.2** Given un usuario navega a otra página de la aplicación, Then el título del navegador es el de esa página, And el foco pasa a su encabezado principal, que no es una parada del tabulador.
+- **CA-RNF-F01-07.1** Given un usuario envía el registro o el inicio de sesión, When el servidor no responde en 15 segundos, Then ve "No se puede conectar con el servidor", And puede reintentar con los datos que ya había escrito.
+- **CA-RNF-F01-07.2** Given un usuario envía el registro, el inicio o el cierre de sesión, When repite la acción antes de que termine, también con la tecla Intro, Then solo se hace una petición.
 
 ## 6. Casos límite
 
@@ -270,6 +309,8 @@ Criterios de los RNF verificables por test:
 - **Cambio de contraseña con varias sesiones abiertas:** CA-F01-04.3.
 - **Biblioteca ajena frente a biblioteca inexistente:** misma respuesta (CA-F01-06.2).
 - **Administrador sin asignaciones:** CA-F01-06.3.
+- **Registro que se completa después del límite de 15 segundos:** al reintentar, recibe "Ya existe una cuenta con
+  ese email" y tiene a la vista el enlace para iniciar sesión, que conserva la página pedida.
 
 ## 7. Fuera de alcance
 
@@ -336,3 +377,16 @@ Ninguna. Todas resueltas en §9.
 | ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
 |---|---|---|---|
 | C-07 | La librería de autenticación envía el identificador de sesión en la cookie y, además, en el cuerpo de las respuestas de registro, inicio de sesión, consulta de la sesión y cambio de contraseña. Ese valor no basta para suplantar al usuario, porque la cookie va firmada. ¿Se acepta? | No: RNF-F01-02 dice que no es accesible desde JavaScript, y el cuerpo de una respuesta lo es. La API lo quita de todas las respuestas; la cookie no cambia. La web no lo necesita. El id interno del registro de la sesión sí puede aparecer: no sirve para autenticarse | CA-RNF-F01-02.1 |
+
+### Sesión 2026-12-22 (al preparar T-F01-10)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-08 | ¿Adónde va el usuario tras iniciar sesión o registrarse? | A la página que había pedido; si no hay, a la de inicio | Nuevo CA-F01-05.4 |
+| C-09 | ¿Y tras cerrar la sesión? ¿Y si el cierre falla? | Siempre a la de inicio, sin recordar la anterior, tampoco con el botón Atrás. Si el servidor no responde o devuelve un error, la sesión sigue iniciada, se indica y se puede repetir | Nuevos CA-F01-03.5 y CA-F01-03.6 |
+| C-10 | ¿Qué se ve mientras se comprueba la sesión, o si el servidor no responde? | Un aviso en las páginas privadas; a los 6 segundos, un mensaje y "Reintentar". Un fallo de conexión no es "sin sesión". Si la sesión ya se había confirmado, el fallo no cambia nada: se conservan la página y la sesión conocida, hasta que el servidor responda que no la hay. Las páginas públicas siguen visibles | Nuevos CA-F01-05.5 y CA-F01-05.7 |
+| C-11 | ¿Qué muestra una dirección que no existe? | Una página "Página no encontrada". Antes mostraba la de inicio | Nuevo CA-F01-05.6 |
+| C-12 | ¿Cómo se entera del cambio de página quien usa un lector de pantalla? | Título propio y foco en el encabezado principal | Nuevo CA-RNF-F01-06.2 |
+| C-13 | ¿Qué recibe quien escribe mal el email al iniciar sesión? | El error junto al campo | Nuevo CA-F01-02.7 |
+| C-14 | ¿Cuánto se espera al enviar un formulario y qué se conserva? | 15 segundos. Se conservan todos los campos, también la contraseña, solo mientras la página está abierta | RNF-F01-07, CA-RNF-F01-07.1, §6 |
+| C-15 | ¿Qué pasa si se envía varias veces? | Una sola petición; el botón conserva el foco | RNF-F01-07, CA-RNF-F01-07.2 |

@@ -18,7 +18,7 @@
 | T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ✅ |
 | T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ✅ |
 | T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ✅ |
-| T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06 | ⬜ |
+| T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06, RNF-F01-07 | ⬜ |
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ⬜ |
 | T-F01-12 | Tests E2E y de accesibilidad | 🤖 | 11 | RF-F01-01 a RF-F01-07, RNF-F01-06 | ⬜ |
 | T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 12 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
@@ -151,11 +151,13 @@ graph LR
 - **Commit:** `feat: cargar los datos iniciales y proteger las cuentas de demo`
 
 ### T-F01-10 · Web: navegación, registro e inicio de sesión · 🤖 · RF/RNF
-- **Requisitos:** RF-F01-01, RF-F01-02, RF-F01-03 (cierre), RF-F01-05 · **Plan:** D-F01-12, D-F01-13
+- **Requisitos:** RF-F01-01, RF-F01-02, RF-F01-03 (cierre), RF-F01-05, RNF-F01-06 (parcial), RNF-F01-07 ·
+  **Plan:** D-F01-07, D-F01-12, D-F01-13, D-F01-15
 - **Alcance:** React Router, `NavegacionPrincipal` (nombre del usuario, cierre de sesión, administración solo
   para administradores), `RutaProtegida`, cliente de Better Auth, `PaginaRegistro` y `PaginaInicioSesion`
   con formularios accesibles; tests unitarios de los servicios.
-- **Fuera:** perfil y administración (T-F01-11); tests E2E (T-F01-12).
+- **Fuera:** contenido del perfil y de la administración (T-F01-11); tests E2E (T-F01-12), salvo CA-RNF-F00-04.1,
+  CA-F01-03.5, CA-F01-05.4 y CA-F01-05.6.
 - **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti: registro, error de campo,
   inicio de sesión, mensaje genérico y cierre de sesión.
 - **Notas de T-F01-05:** en `montar-auth.ts`, `responderAuth` solo copia las cookies en las respuestas de error,
@@ -178,6 +180,10 @@ graph LR
 - **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti, con las cuentas de demo.
 - **Notas de T-F01-07:** `/update-user` solo admite `name`. Los errores de campo llegan como `nombre`, `claveActual` y
   `claveNueva`. El cuarto cambio de contraseña en 10 s desde una IP recibe un `429`.
+- **Notas de T-F01-09:** fuera de la demo, `/api/cuentas-demo` responde `404`: la web lo trata como "no hay nada que
+  mostrar", no como un error. Los cambios en una cuenta de demo reciben `403 CUENTA_DEMO`.
+- **Notas de T-F01-10:** "No tienes permiso" ya lo muestra `RutaProtegida`. Los formularios del perfil usan
+  `crearEnvioUnico` y `CampoFormulario`.
 - **Commit:** `feat: añadir el perfil y la administración en la web`
 
 ### T-F01-12 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
@@ -189,6 +195,11 @@ graph LR
 - **Notas de T-F01-05:** los E2E con varios registros o inicios de sesión necesitan una IP aleatoria en
   `x-forwarded-for` (`extraHTTPHeaders` de Playwright), porque el limitador se guarda en la BD.
 - **Notas de T-F01-07:** más de 3 cambios de contraseña en 10 s necesitan IP distintas.
+- **Notas de T-F01-09:** Playwright fija `MODO_DEMO=false` y las claves de demo vacías: hay que cambiarlo para probar
+  las cuentas de demo.
+- **Notas de T-F01-10:** añadir E2E de CA-F01-05.5, CA-RNF-F01-06.2 y CA-RNF-F01-07.2 (doble Intro); de que el
+  formulario conserva lo escrito y el foco cuando llega la respuesta de la sesión; del fallo posterior
+  (CA-F01-05.7) y del cierre fallido (CA-F01-03.6).
 - **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
 
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
