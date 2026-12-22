@@ -1,10 +1,11 @@
-// Prueba una lista de mutaciones contra los tests de la API.
+// Prueba una lista de mutaciones contra los tests de un paquete.
 // Uso: node mutaciones.mjs <repositorio> <lista.mjs>
 //
 // La lista está en el scratchpad y exporta:
-//   TESTS       archivos de test, relativos a apps/api
+//   PAQUETE     opcional: 'apps/api' (por defecto), 'apps/web' o 'packages/compartido'
+//   TESTS       archivos de test, relativos al paquete
 //   MUTACIONES  [{ nombre, cambios: [{ archivo, original, mutado }], esperados }]
-//               archivo: relativo a apps/api · original: debe aparecer una sola vez; se aplican en orden
+//               archivo: relativo al paquete · original: debe aparecer una sola vez; se aplican en orden
 //               esperados: cada texto debe estar en el título de algún test que falle
 //
 // Solo LEE el repositorio: copia sus archivos a `copia-mutaciones`, junto a la lista, muta la copia y la borra al final.
@@ -53,11 +54,13 @@ if (!archivoLista || !existsSync(archivoLista)) abortar('indica el archivo con l
 const REPO = realpathSync.native(repositorio);
 const LISTA = realpathSync.native(archivoLista);
 const COPIA = join(dirname(LISTA), 'copia-mutaciones');
-const API = join(COPIA, 'apps', 'api');
 const INFORME = join(dirname(LISTA), 'informe-vitest-mutaciones.json');
 if (estaDentro(REPO, LISTA)) abortar('la lista y la copia no pueden estar dentro del repositorio');
 
-const { TESTS, MUTACIONES } = await import(pathToFileURL(LISTA).href);
+const PAQUETES = ['apps/api', 'apps/web', 'packages/compartido'];
+const { PAQUETE = 'apps/api', TESTS, MUTACIONES } = await import(pathToFileURL(LISTA).href);
+if (!PAQUETES.includes(PAQUETE)) abortar(`PAQUETE debe ser uno de: ${PAQUETES.join(', ')}`);
+const RUTA_PAQUETE = join(COPIA, PAQUETE);
 
 /** Un cambio solo puede escribir dentro de la copia. */
 function esCambio(cambio) {
@@ -65,7 +68,7 @@ function esCambio(cambio) {
     esTexto(cambio?.archivo) &&
     esTexto(cambio.original) &&
     typeof cambio.mutado === 'string' &&
-    estaDentro(COPIA, join(API, cambio.archivo))
+    estaDentro(COPIA, join(RUTA_PAQUETE, cambio.archivo))
   );
 }
 
@@ -110,13 +113,13 @@ function ejecutarTests() {
   const proceso = spawnSync(
     process.execPath,
     [
-      join(API, 'node_modules', 'vitest', 'vitest.mjs'),
+      join(RUTA_PAQUETE, 'node_modules', 'vitest', 'vitest.mjs'),
       'run',
       ...TESTS,
       '--reporter=json',
       `--outputFile=${INFORME}`,
     ],
-    { cwd: API, encoding: 'utf8', timeout: 180_000 },
+    { cwd: RUTA_PAQUETE, encoding: 'utf8', timeout: 180_000 },
   );
   if (!existsSync(INFORME)) {
     return { cargado: false, total: 0, fallidos: [], salida: proceso.stdout + proceso.stderr };
@@ -162,7 +165,7 @@ function crearCopia() {
 /** Aplica los cambios en orden. Devuelve false si algún texto original no aparece exactamente una vez. */
 function aplicarCambios({ nombre, cambios }, contenidos) {
   for (const { archivo, original, mutado } of cambios) {
-    const ruta = join(API, archivo);
+    const ruta = join(RUTA_PAQUETE, archivo);
     const contenido = readFileSync(ruta, 'utf8');
     if (contenido.split(original).length !== 2) {
       console.log(`ERROR       ${nombre}: un texto original no aparece exactamente una vez`);
