@@ -49,8 +49,10 @@ y después continúas. Ante dos interpretaciones válidas, no elijas en silencio
   el directorio de trabajo antes de escribir; aborta si no es el esperado. Las pruebas que modifican archivos
   (mutaciones, casos negativos) se hacen en una copia temporal, nunca en el repositorio.
 - Las mutaciones usan **siempre** el script común, ya aprobado. En cada tarea escribe en el scratchpad solo su lista
-  (`TESTS` y `MUTACIONES`; formato en la cabecera del script) y enséñame solo esa lista antes de ejecutarlo:
+  (`PAQUETE`, opcional: `apps/api` por defecto, `apps/web` o `packages/compartido`; `TESTS` y `MUTACIONES`; formato en
+  la cabecera del script) y enséñame solo esa lista antes de ejecutarlo:
   `node .claude/skills/implementar-tarea/scripts/mutaciones.mjs . <lista.mjs>`.
+  Cada lista cubre un solo paquete: si una tarea toca dos, son dos listas.
 - **Nunca** crees enlaces (symlink o junction) al repositorio ni a sus `node_modules`: al borrar la copia se podría
   borrar el original.
 - Enséñame **entero** cualquier script antes de ejecutarlo por primera vez. Si cambias un script ya aprobado

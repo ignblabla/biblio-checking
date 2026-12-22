@@ -18,7 +18,7 @@
 | T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ✅ |
 | T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ✅ |
 | T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ✅ |
-| T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06, RNF-F01-07 | ⬜ |
+| T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06, RNF-F01-07 | ✅ |
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ⬜ |
 | T-F01-12 | Tests E2E y de accesibilidad | 🤖 | 11 | RF-F01-01 a RF-F01-07, RNF-F01-06 | ⬜ |
 | T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 12 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
@@ -182,8 +182,10 @@ graph LR
   `claveNueva`. El cuarto cambio de contraseña en 10 s desde una IP recibe un `429`.
 - **Notas de T-F01-09:** fuera de la demo, `/api/cuentas-demo` responde `404`: la web lo trata como "no hay nada que
   mostrar", no como un error. Los cambios en una cuenta de demo reciben `403 CUENTA_DEMO`.
-- **Notas de T-F01-10:** "No tienes permiso" ya lo muestra `RutaProtegida`. Los formularios del perfil usan
-  `crearEnvioUnico` y `CampoFormulario`.
+- **Notas de T-F01-10:** `RutaProtegida` ya pone el `main`, el `h1` y "No tienes permiso": las páginas solo añaden su
+  contenido. `Formulario` no sirve tal cual para el perfil: tras un envío correcto sigue bloqueado y en "Enviando…"
+  hasta que se cambia de página, y en el perfil el usuario se queda en ella. Hay que decidir antes cómo se libera y
+  cómo se anuncia que el cambio se ha guardado.
 - **Commit:** `feat: añadir el perfil y la administración en la web`
 
 ### T-F01-12 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
@@ -200,6 +202,9 @@ graph LR
 - **Notas de T-F01-10:** añadir E2E de CA-F01-05.5, CA-RNF-F01-06.2 y CA-RNF-F01-07.2 (doble Intro); de que el
   formulario conserva lo escrito y el foco cuando llega la respuesta de la sesión; del fallo posterior
   (CA-F01-05.7) y del cierre fallido (CA-F01-03.6).
+  También del foco tras "Reintentar" y de axe fuera de la página de inicio, con y sin errores visibles. Las
+  mutaciones de `Formulario`, `BotonCierreSesion`, `AvisoSesion` y el foco necesitan un navegador: el script común
+  solo ejecuta Vitest, así que hay que decidir cómo se prueban.
 - **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
 
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
@@ -234,6 +239,9 @@ graph LR
   Neon el 2026-12-22: existe.
 - **Notas de T-F01-09:** con `MODO_DEMO=true`, las dos claves de demo deben existir en Render **antes** del build: sin ellas
   fallan `bd:migrar`, `bd:datos-iniciales` y la API. Para cambiar una clave, desplegar con build; reiniciar no basta.
+- **Notas de T-F01-10:** comprobar a mano la página congelada, que no tiene E2E y en local no se puede reproducir con
+  Vite: con la sesión iniciada en `/perfil`, ir a otra web, cerrar la sesión en otra pestaña y volver con Atrás. Debe
+  pedir iniciar sesión. Anotar el resultado para la matriz (T-F01-16).
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
