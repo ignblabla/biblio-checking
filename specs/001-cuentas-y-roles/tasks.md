@@ -217,6 +217,8 @@ graph LR
   de fusionar.
 - **Notas de T-F01-05:** Better Auth lee `BETTER_AUTH_TRUSTED_ORIGINS` del entorno, lo que ampliaría los orígenes de
   confianza: comprobar que no existe en Render.
+- **Notas de T-F01-08:** la lista de bibliotecas se ordena con `COLLATE "es-x-icu"`. Comprobar en Neon que existe
+  (`select 1 from pg_collation where collname = 'es-x-icu'`): si no, la administración respondería 500.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
