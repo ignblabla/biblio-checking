@@ -32,7 +32,7 @@ export function calcularHuellaIntento(secreto: string, email: string, ip: string
 }
 
 export type OpcionesLimite = {
-  conexion: ConexionBd;
+  conexion: Pick<ConexionBd, 'bd'>;
   /** `BETTER_AUTH_SECRET` (plan de F01, §6). */
   secreto: string;
   log: LogLimite;

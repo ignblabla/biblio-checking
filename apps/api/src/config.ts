@@ -1,3 +1,4 @@
+import { DatosRegistro, type Rol } from 'compartido/cuentas';
 import { z } from 'zod';
 
 /** Valores aceptados en `NODE_ENV` (plan de F00, §5). */
@@ -17,6 +18,9 @@ export type Config = {
   urlPublica: string;
   cabeceraIpCliente: string;
   esModoDemo: boolean;
+  /** Claves de las cuentas de demo; `null` si faltan, solo posible con `esModoDemo` a `false`. */
+  claveDemoEstudiante: string | null;
+  claveDemoAdministrador: string | null;
 };
 
 /** Variable de entorno ausente o con un valor no válido. El mensaje solo nombra variables, nunca valores. */
@@ -66,11 +70,38 @@ const VariablesEntorno = z.object({
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
     .optional(),
   MODO_DEMO: z.enum(['true', 'false']).optional(),
+  // Si están, con las mismas longitudes que en un registro (plan de F01, §6).
+  CLAVE_DEMO_ESTUDIANTE: DatosRegistro.shape.clave.optional(),
+  CLAVE_DEMO_ADMINISTRADOR: DatosRegistro.shape.clave.optional(),
 });
 
 type NombreVariable = keyof z.input<typeof VariablesEntorno>;
 
 const NOMBRES_VARIABLES = Object.keys(VariablesEntorno.shape) as NombreVariable[];
+
+/** Solo los nombres de las variables: los mensajes de Zod y los valores no salen de aquí. */
+function crearErrorConfig(nombres: readonly string[]): ErrorConfig {
+  return new ErrorConfig(
+    `Configuración no válida. Revisa estas variables de entorno: ${[...new Set(nombres)].join(', ')}`,
+  );
+}
+
+/**
+ * Claves de las cuentas de demo, por rol. Lanza `ErrorConfig` con las que faltan: las exigen `bd:datos-iniciales`,
+ * siempre, y la API con `MODO_DEMO=true` (plan de F01, §6).
+ */
+export function obtenerClavesDemo(
+  config: Pick<Config, 'claveDemoEstudiante' | 'claveDemoAdministrador'>,
+): Record<Rol, string> {
+  const { claveDemoEstudiante: estudiante, claveDemoAdministrador: administrador } = config;
+  if (estudiante === null || administrador === null) {
+    throw crearErrorConfig([
+      ...(estudiante === null ? ['CLAVE_DEMO_ESTUDIANTE'] : []),
+      ...(administrador === null ? ['CLAVE_DEMO_ADMINISTRADOR'] : []),
+    ]);
+  }
+  return { estudiante, administrador };
+}
 
 /**
  * Versión desplegada (D-F00-09): los 7 primeros caracteres del commit, tras recortar los espacios.
@@ -96,15 +127,19 @@ export function obtenerConfig(variables: Readonly<Record<string, string | undefi
 
   const resultado = VariablesEntorno.safeParse(presentes);
   if (!resultado.success) {
-    // Solo los nombres de las variables: los mensajes de Zod y los valores no salen de aquí.
-    const nombres = [...new Set(resultado.error.issues.map((issue) => String(issue.path[0])))];
-    throw new ErrorConfig(
-      `Configuración no válida. Revisa estas variables de entorno: ${nombres.join(', ')}`,
-    );
+    const nombres = resultado.error.issues.map((issue) => String(issue.path[0]));
+    // Un error en otra variable no oculta las claves de demo que faltan.
+    const ausentes =
+      presentes.MODO_DEMO === 'true'
+        ? (['CLAVE_DEMO_ESTUDIANTE', 'CLAVE_DEMO_ADMINISTRADOR'] as const).filter(
+            (nombre) => presentes[nombre] === undefined,
+          )
+        : [];
+    throw crearErrorConfig([...nombres, ...ausentes]);
   }
 
   const datos = resultado.data;
-  return {
+  const config: Config = {
     urlBd: datos.DATABASE_URL,
     puerto: datos.PORT ?? PUERTO_POR_DEFECTO,
     entorno: datos.NODE_ENV ?? ENTORNO_POR_DEFECTO,
@@ -114,5 +149,9 @@ export function obtenerConfig(variables: Readonly<Record<string, string | undefi
     urlPublica: datos.URL_PUBLICA ?? URL_PUBLICA_POR_DEFECTO,
     cabeceraIpCliente: datos.CABECERA_IP_CLIENTE ?? CABECERA_IP_CLIENTE_POR_DEFECTO,
     esModoDemo: datos.MODO_DEMO === 'true',
+    claveDemoEstudiante: datos.CLAVE_DEMO_ESTUDIANTE ?? null,
+    claveDemoAdministrador: datos.CLAVE_DEMO_ADMINISTRADOR ?? null,
   };
+  if (config.esModoDemo) obtenerClavesDemo(config);
+  return config;
 }

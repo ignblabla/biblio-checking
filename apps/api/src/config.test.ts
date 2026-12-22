@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ErrorConfig, obtenerConfig, obtenerVersion } from './config.ts';
+import { ErrorConfig, obtenerClavesDemo, obtenerConfig, obtenerVersion } from './config.ts';
 
 const URL_BD = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -7,6 +7,10 @@ const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const SECRETO_AUTH = 'Wm4-secreto-de-prueba-para-los-tests-27k';
 /** Variables obligatorias, con valores válidos. */
 const MINIMAS = { DATABASE_URL: URL_BD, BETTER_AUTH_SECRET: SECRETO_AUTH };
+const CLAVES_DEMO = {
+  CLAVE_DEMO_ESTUDIANTE: 'Kp3-clave-de-estudiante',
+  CLAVE_DEMO_ADMINISTRADOR: 'Rv8-clave-de-administrador',
+};
 
 /** Ejecuta `obtenerConfig` esperando un `ErrorConfig` y devuelve su mensaje. */
 function mensajeDeError(variables: Record<string, string | undefined>): string {
@@ -181,7 +185,7 @@ describe('validación de las variables de entorno', () => {
   });
 
   test('RNF-F00-05: MODO_DEMO solo acepta true y false, y los convierte en booleano', () => {
-    expect(obtenerConfig({ ...MINIMAS, MODO_DEMO: 'true' }).esModoDemo).toBe(true);
+    expect(obtenerConfig({ ...MINIMAS, ...CLAVES_DEMO, MODO_DEMO: 'true' }).esModoDemo).toBe(true);
     expect(obtenerConfig({ ...MINIMAS, MODO_DEMO: 'false' }).esModoDemo).toBe(false);
     for (const valor of ['TRUE', '1', 'si', 'true ']) {
       const mensaje = mensajeDeError({ ...MINIMAS, MODO_DEMO: valor });
@@ -201,6 +205,8 @@ describe('validación de las variables de entorno', () => {
       urlPublica: 'http://localhost:5173',
       cabeceraIpCliente: 'x-forwarded-for',
       esModoDemo: false,
+      claveDemoEstudiante: null,
+      claveDemoAdministrador: null,
     });
   });
 
@@ -215,6 +221,8 @@ describe('validación de las variables de entorno', () => {
         URL_PUBLICA: '',
         CABECERA_IP_CLIENTE: '',
         MODO_DEMO: '',
+        CLAVE_DEMO_ESTUDIANTE: '',
+        CLAVE_DEMO_ADMINISTRADOR: '',
       }),
     ).toEqual({
       urlBd: URL_BD,
@@ -226,6 +234,8 @@ describe('validación de las variables de entorno', () => {
       urlPublica: 'http://localhost:5173',
       cabeceraIpCliente: 'x-forwarded-for',
       esModoDemo: false,
+      claveDemoEstudiante: null,
+      claveDemoAdministrador: null,
     });
   });
 
@@ -239,6 +249,7 @@ describe('validación de las variables de entorno', () => {
         URL_PUBLICA: 'https://sitiolibre.onrender.com',
         CABECERA_IP_CLIENTE: 'true-client-ip',
         MODO_DEMO: 'true',
+        ...CLAVES_DEMO,
       }),
     ).toEqual({
       urlBd: URL_BD,
@@ -250,8 +261,70 @@ describe('validación de las variables de entorno', () => {
       urlPublica: 'https://sitiolibre.onrender.com',
       cabeceraIpCliente: 'true-client-ip',
       esModoDemo: true,
+      claveDemoEstudiante: CLAVES_DEMO.CLAVE_DEMO_ESTUDIANTE,
+      claveDemoAdministrador: CLAVES_DEMO.CLAVE_DEMO_ADMINISTRADOR,
     });
   });
+
+  test('D-F01-11: con MODO_DEMO=true, nombra las claves de demo que faltan o están vacías, y solo esas', () => {
+    const { CLAVE_DEMO_ESTUDIANTE, CLAVE_DEMO_ADMINISTRADOR } = CLAVES_DEMO;
+    const base = { ...MINIMAS, MODO_DEMO: 'true' };
+    for (const ausente of [undefined, '']) {
+      const sinEstudiante = mensajeDeError({
+        ...base,
+        CLAVE_DEMO_ESTUDIANTE: ausente,
+        CLAVE_DEMO_ADMINISTRADOR,
+      });
+      expect(sinEstudiante).toContain('CLAVE_DEMO_ESTUDIANTE');
+      expect(sinEstudiante).not.toContain('CLAVE_DEMO_ADMINISTRADOR');
+      expect(sinEstudiante).not.toContain(CLAVE_DEMO_ADMINISTRADOR);
+
+      const sinAdministrador = mensajeDeError({
+        ...base,
+        CLAVE_DEMO_ESTUDIANTE,
+        CLAVE_DEMO_ADMINISTRADOR: ausente,
+      });
+      expect(sinAdministrador).toContain('CLAVE_DEMO_ADMINISTRADOR');
+      expect(sinAdministrador).not.toContain('CLAVE_DEMO_ESTUDIANTE');
+      expect(sinAdministrador).not.toContain(CLAVE_DEMO_ESTUDIANTE);
+    }
+    // Un error en otra variable no oculta las que faltan.
+    const conOtroError = mensajeDeError({ ...base, PORT: 'abc' });
+    for (const nombre of ['PORT', 'CLAVE_DEMO_ESTUDIANTE', 'CLAVE_DEMO_ADMINISTRADOR']) {
+      expect(conOtroError).toContain(nombre);
+    }
+  });
+
+  test('D-F01-11: con MODO_DEMO=false, las claves de demo pueden faltar y se leen si están', () => {
+    const base = { ...MINIMAS, MODO_DEMO: 'false' };
+    const sinClaves = obtenerConfig(base);
+    expect(sinClaves).toMatchObject({ claveDemoEstudiante: null, claveDemoAdministrador: null });
+    // Quien las necesita las exige igualmente (bd:datos-iniciales).
+    expect(() => obtenerClavesDemo(sinClaves)).toThrow(
+      /CLAVE_DEMO_ESTUDIANTE, CLAVE_DEMO_ADMINISTRADOR$/,
+    );
+    expect(obtenerClavesDemo(obtenerConfig({ ...base, ...CLAVES_DEMO }))).toEqual({
+      estudiante: CLAVES_DEMO.CLAVE_DEMO_ESTUDIANTE,
+      administrador: CLAVES_DEMO.CLAVE_DEMO_ADMINISTRADOR,
+    });
+  });
+
+  test.each(['true', 'false'])(
+    'D-F01-11: con MODO_DEMO=%s, las claves de demo tienen de 15 a 128 caracteres y no se muestran',
+    (modoDemo) => {
+      const base = { ...MINIMAS, ...CLAVES_DEMO, MODO_DEMO: modoDemo };
+      for (const nombre of ['CLAVE_DEMO_ESTUDIANTE', 'CLAVE_DEMO_ADMINISTRADOR']) {
+        for (const longitud of [15, 128]) {
+          expect(() => obtenerConfig({ ...base, [nombre]: 'ñ'.repeat(longitud) })).not.toThrow();
+        }
+        for (const longitud of [14, 129]) {
+          const mensaje = mensajeDeError({ ...base, [nombre]: 'ñ'.repeat(longitud) });
+          expect(mensaje).toContain(nombre);
+          expect(mensaje).not.toContain('ñ');
+        }
+      }
+    },
+  );
 
   test('RNF-F00-05: varias variables no válidas se nombran todas', () => {
     const mensaje = mensajeDeError({

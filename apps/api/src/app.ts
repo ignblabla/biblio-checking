@@ -12,6 +12,7 @@ import { montarAuth } from './auth/montar-auth.ts';
 import { crearConexionBd } from './bd/conexion.ts';
 import type { Config } from './config.ts';
 import { registrarAdministracion } from './modulos/administracion/ruta.ts';
+import { registrarCuentasDemo } from './modulos/cuentas-demo/ruta.ts';
 import { registrarRutaSalud } from './modulos/salud/ruta.ts';
 import { registrarErrores, responderError } from './plugins/errores.ts';
 import { registrarWeb, RUTA_WEB } from './plugins/web.ts';
@@ -146,6 +147,7 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
   );
   montarAuth(app, auth, config.urlPublica);
   registrarAdministracion(app, conexion, auth);
+  registrarCuentasDemo(app, config);
 
   return app;
 }

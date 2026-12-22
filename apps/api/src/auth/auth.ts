@@ -17,8 +17,10 @@ import type { Config } from '../config.ts';
 import { obtenerIpCliente, opcionesIpCliente } from './ip-cliente.ts';
 import { crearLimiteInicioSesion } from './limite-inicio-sesion.ts';
 import {
+  CODIGO_CUENTA_DEMO,
   CODIGO_DATOS_NO_VALIDOS,
   CODIGO_DEMASIADOS_INTENTOS,
+  MENSAJE_CUENTA_DEMO,
   MENSAJE_DATOS_NO_VALIDOS,
   MENSAJE_DEMASIADOS_INTENTOS,
 } from './montar-auth.ts';
@@ -164,11 +166,12 @@ export type OpcionesAuth = {
 };
 
 /**
- * Configuración de Better Auth (plan de F01, D-F01-01 a D-F01-08 y D-F01-10). `log` recibe los logs de la librería.
+ * Configuración de Better Auth (plan de F01, D-F01-01 a D-F01-08, D-F01-10 y D-F01-14). `log` recibe los logs de la
+ * librería. `conexion.bd` puede ser una transacción: así la usa `bd:datos-iniciales` (D-F01-11).
  */
 export function crearAuth(
   config: Config,
-  conexion: ConexionBd,
+  conexion: Pick<ConexionBd, 'bd'>,
   log: LogAuth,
   opciones: OpcionesAuth = {},
 ) {
@@ -240,6 +243,10 @@ export function crearAuth(
       const sesion = await getSessionFromCtx(ctx);
       if (!sesion) {
         throw new APIError('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized' });
+      }
+      // Antes que los campos y los datos: una cuenta de demo no se puede modificar, envíe lo que envíe (D-F01-14).
+      if (sesion.user.esDemo === true) {
+        throw new APIError('FORBIDDEN', { code: CODIGO_CUENTA_DEMO, message: MENSAJE_CUENTA_DEMO });
       }
       const cuerpo = comoObjeto(ctx.body);
       return ctx.path === RUTA_CAMBIO_NOMBRE

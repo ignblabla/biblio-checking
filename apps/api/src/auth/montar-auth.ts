@@ -31,11 +31,14 @@ export const MENSAJE_DEMASIADOS_INTENTOS = 'Demasiados intentos. Vuelve a intent
 export const MENSAJE_CREDENCIALES_INCORRECTAS = 'Email o contraseña incorrectos';
 export const MENSAJE_CLAVE_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta';
 export const MENSAJE_NO_AUTENTICADO = 'Inicia sesión para continuar';
+export const MENSAJE_CUENTA_DEMO = 'Las cuentas de demo no se pueden modificar';
 
 /** Código que lanza el *hook* de validación propio (D-F01-03), con su lista de `campos`. */
 export const CODIGO_DATOS_NO_VALIDOS = 'DATOS_NO_VALIDOS';
 /** Código que lanza el límite propio de inicio de sesión (D-F01-05). */
 export const CODIGO_DEMASIADOS_INTENTOS = 'DEMASIADOS_INTENTOS';
+/** Código que lanza el *hook* propio al modificar una cuenta de demo (D-F01-14). */
+export const CODIGO_CUENTA_DEMO = 'CUENTA_DEMO';
 
 const CODIGO_HTTP_DEMASIADAS_PETICIONES = 429;
 
@@ -75,6 +78,7 @@ const TRADUCCIONES = new Map<string, Traduccion>([
     'INVALID_PASSWORD',
     { estado: 400, codigo: 'CLAVE_ACTUAL_INCORRECTA', mensaje: MENSAJE_CLAVE_ACTUAL_INCORRECTA },
   ],
+  [CODIGO_CUENTA_DEMO, { estado: 403, codigo: 'CUENTA_DEMO', mensaje: MENSAJE_CUENTA_DEMO }],
   ['UNAUTHORIZED', { estado: 401, codigo: 'NO_AUTENTICADO', mensaje: MENSAJE_NO_AUTENTICADO }],
 ]);
 

@@ -10,6 +10,7 @@
     "bd:comprobar": "node src/bd/comprobar.ts",
     "bd:generar": "drizzle-kit generate",
     "bd:migrar": "drizzle-kit migrate",
+    "bd:datos-iniciales": "node src/bd/datos-iniciales.ts",
     "bd:generar-auth": "auth generate --config src/auth/auth-para-cli.ts --output src/bd/esquema-auth.ts --yes"
   },
   "dependencies": {

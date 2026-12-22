@@ -35,6 +35,8 @@ export default defineConfig({
       URL_PUBLICA: URL_E2E,
       CABECERA_IP_CLIENTE: 'x-forwarded-for',
       MODO_DEMO: 'false',
+      CLAVE_DEMO_ESTUDIANTE: '',
+      CLAVE_DEMO_ADMINISTRADOR: '',
     },
   },
 });

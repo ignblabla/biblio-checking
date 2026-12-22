@@ -17,7 +17,7 @@
 | T-F01-06 | Límite de intentos de inicio de sesión | 🤖 | 05 | RF-F01-02, RNF-F01-05 | ✅ |
 | T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ✅ |
 | T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ✅ |
-| T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ⬜ |
+| T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ✅ |
 | T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06 | ⬜ |
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ⬜ |
 | T-F01-12 | Tests E2E y de accesibilidad | 🤖 | 11 | RF-F01-01 a RF-F01-07, RNF-F01-06 | ⬜ |

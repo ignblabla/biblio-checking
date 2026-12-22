@@ -314,6 +314,40 @@ describe('RF-F01-04 · cambiar la contraseña', () => {
   });
 });
 
+describe('RF-F01-07 · las cuentas de demo no se pueden modificar', () => {
+  test.each([
+    ['nombre válido', RUTA_ACTUALIZAR_USUARIO, { name: 'Ana María' }],
+    ['nombre no válido', RUTA_ACTUALIZAR_USUARIO, { name: '' }],
+    ['campo no admitido', RUTA_ACTUALIZAR_USUARIO, { name: 'Ana María', image: 'x' }],
+    [
+      'contraseña válida',
+      RUTA_CAMBIO_CLAVE,
+      { currentPassword: CLAVE_ANA, newPassword: CLAVE_NUEVA },
+    ],
+    ['contraseña no válida', RUTA_CAMBIO_CLAVE, { currentPassword: '', newPassword: 'corta' }],
+  ])(
+    'CA-F01-07.2: rechaza el cambio en una cuenta de demo, no cambia nada y la sesión sigue (%s)',
+    async (_caso, url, cuerpo) => {
+      const { app } = crearAppDePrueba();
+      const ip = nuevaIp();
+      const ana = await registrarAna(app, conexion, recursos, ip);
+      await conexion.bd.update(user).set({ esDemo: true }).where(eq(user.id, ana.id));
+      const antes = await obtenerCuenta(ana.id);
+      expect(antes.esDemo).toBe(true);
+
+      const respuesta = await enviarConSesion(app, url, ana.cookie, cuerpo, ip);
+
+      comprobarError(respuesta, 403, {
+        codigo: 'CUENTA_DEMO',
+        mensaje: 'Las cuentas de demo no se pueden modificar',
+      });
+      expect(await obtenerCuenta(ana.id)).toEqual(antes);
+      expect(await obtenerSesion(app, ana.cookie, ip)).toMatchObject({ user: { name: 'Ana' } });
+      expect((await iniciarSesion(app, ana.email, CLAVE_ANA, ip)).statusCode).toBe(200);
+    },
+  );
+});
+
 describe('RNF-F01-04 y RNF-F01-01 · sesión y contraseñas', () => {
   test.each([
     ['cambiar el nombre, datos válidos', RUTA_ACTUALIZAR_USUARIO, { name: 'Ana María' }],

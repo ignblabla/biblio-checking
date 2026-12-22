@@ -17,6 +17,8 @@ const CONFIG_DE_RELLENO: Config = {
   urlPublica: 'http://localhost:5173',
   cabeceraIpCliente: 'x-forwarded-for',
   esModoDemo: false,
+  claveDemoEstudiante: null,
+  claveDemoAdministrador: null,
 };
 
 /** La CLI no necesita los logs de la librería. */

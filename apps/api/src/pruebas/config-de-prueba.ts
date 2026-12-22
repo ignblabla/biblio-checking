@@ -28,6 +28,8 @@ export function crearConfigDePrueba(cambios: Partial<Config> = {}): Config {
     urlPublica: ORIGEN_WEB,
     cabeceraIpCliente: 'x-forwarded-for',
     esModoDemo: false,
+    claveDemoEstudiante: null,
+    claveDemoAdministrador: null,
     ...cambios,
   };
 }
