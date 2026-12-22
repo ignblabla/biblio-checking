@@ -172,6 +172,38 @@ function copiarCookies(respuesta: Response, reply: FastifyReply): void {
   }
 }
 
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
+
+/**
+ * Quita el token de sesión del cuerpo de una respuesta correcta (C-07, D-F01-10): `token` (registro, inicio de sesión y
+ * cambio de contraseña) y `session.token` (`get-session`). El navegador solo lo recibe en la cookie `httpOnly`.
+ */
+export function quitarTokenSesion(cuerpo: unknown): unknown {
+  if (!esObjeto(cuerpo)) return cuerpo;
+  const copia = { ...cuerpo };
+  delete copia.token;
+  if (esObjeto(copia.session)) {
+    const sesion = { ...copia.session };
+    delete sesion.token;
+    copia.session = sesion;
+  }
+  return copia;
+}
+
+/**
+ * Lee como JSON el cuerpo de una respuesta correcta. Si no lo es, no se puede asegurar que no lleve el token: se
+ * responde 500. El error no incluye el cuerpo, porque acabaría en el log.
+ */
+function leerCuerpoCorrecto(texto: string): unknown {
+  try {
+    return JSON.parse(texto) as unknown;
+  } catch {
+    throw new Error('better auth ha respondido con un cuerpo que no es json');
+  }
+}
+
 async function responderAuth(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -181,14 +213,17 @@ async function responderAuth(
   const respuesta = await auth.handler(crearPeticionAuth(request, urlPublica));
 
   if (respuesta.status < 400) {
+    const texto = await respuesta.text();
+    // Antes de copiar cabeceras y cookies: si el cuerpo no es JSON, la respuesta es un 500 sin ellas.
+    const cuerpo =
+      texto === '' ? undefined : JSON.stringify(quitarTokenSesion(leerCuerpoCorrecto(texto)));
     respuesta.headers.forEach((valor, nombre) => {
       if (nombre !== 'set-cookie' && nombre !== 'content-length') {
         reply.header(nombre, valor);
       }
     });
     copiarCookies(respuesta, reply);
-    const cuerpo = Buffer.from(await respuesta.arrayBuffer());
-    return reply.code(respuesta.status).send(cuerpo.length > 0 ? cuerpo : undefined);
+    return reply.code(respuesta.status).send(cuerpo);
   }
 
   const cuerpoOriginal = await leerCuerpoError(respuesta);
@@ -213,8 +248,8 @@ async function responderAuth(
 
 /**
  * Monta en `/api/auth/` solo las rutas de Better Auth de la lista cerrada, cada una con su método (plan de F01, §5,
- * D-F01-10); cualquier otra recibe el 404 uniforme de la API. Las respuestas correctas pasan tal cual; las de error se
- * traducen al formato uniforme. `urlPublica` es la URL base de Better Auth (D-F01-08).
+ * D-F01-10); cualquier otra recibe el 404 uniforme de la API. Las respuestas correctas pasan sin el token de
+ * sesión (C-07); las de error se traducen al formato uniforme. `urlPublica` es la URL base de Better Auth (D-F01-08).
  */
 export function montarAuth(app: FastifyInstance, auth: ManejadorAuth, urlPublica: string): void {
   for (const { metodo, ruta } of RUTAS_EXPUESTAS) {

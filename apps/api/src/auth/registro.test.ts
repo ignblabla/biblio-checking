@@ -13,10 +13,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vite
 import { crearConexionBd, type ConexionBd } from '../bd/conexion.ts';
 import { account, user } from '../bd/esquema.ts';
 import {
+  buscarSetCookieSesion,
   crearRecursosDePrueba,
   NOMBRE_COOKIE_SESION,
   obtenerCookieSesion,
+  obtenerSesion,
+  obtenerToken,
   registrar,
+  RUTA_SESION,
 } from '../pruebas/auth-de-prueba.ts';
 import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 
@@ -63,22 +67,13 @@ describe('RF-F01-01 · registro por la API', () => {
   test('CA-F01-01.1: registro correcto crea una cuenta estudiante con la sesión iniciada y el nombre Ana', async () => {
     const { app } = crearAppDePrueba();
     const email = nuevoEmail();
+    const ip = nuevaIp();
 
-    const respuesta = await registrar(
-      app,
-      { email, name: 'Ana', password: CLAVE_VALIDA },
-      nuevaIp(),
-    );
+    const respuesta = await registrar(app, { email, name: 'Ana', password: CLAVE_VALIDA }, ip);
 
     expect(respuesta.statusCode).toBe(200);
     expect(respuesta.json()).toMatchObject({ user: { name: 'Ana', rol: 'estudiante' } });
-    const sesion = await app.inject({
-      method: 'GET',
-      url: '/api/auth/get-session',
-      headers: { cookie: obtenerCookieSesion(respuesta) },
-    });
-    expect(sesion.statusCode).toBe(200);
-    expect(sesion.json()).toMatchObject({
+    expect(await obtenerSesion(app, obtenerCookieSesion(respuesta), ip)).toMatchObject({
       user: { email: email.toLowerCase(), name: 'Ana', rol: 'estudiante' },
     });
     expect(await cuentasConEmail(email)).toMatchObject([{ rol: 'estudiante', esDemo: false }]);
@@ -269,6 +264,38 @@ describe('RF-F01-01 · registro por la API', () => {
     expect(await cuentasConEmail(email)).toMatchObject([{ rol: 'estudiante' }]);
   });
 
+  test.each([
+    ['image', 'https://otro-sitio.example/foto.png'],
+    ['image', null],
+    ['callbackURL', '/perfil'],
+    ['rememberMe', false],
+    ['esDemo', true],
+    ['campoDesconocido', 'x'],
+  ])(
+    'D-F01-03: el registro rechaza %s = %s, solo o junto a rol, sin crear la cuenta',
+    async (campo, valor) => {
+      const { app } = crearAppDePrueba();
+      const ip = nuevaIp();
+      const email = nuevoEmail();
+      const datos = { email, name: 'Ana', password: CLAVE_VALIDA, [campo]: valor };
+
+      for (const cuerpo of [datos, { ...datos, rol: 'administrador' }]) {
+        const respuesta = await registrar(app, cuerpo, ip);
+        expect(respuesta.statusCode).toBe(400);
+        expect(respuesta.json()).toEqual({
+          error: {
+            codigo: 'PETICION_NO_VALIDA',
+            mensaje: 'Petición no válida',
+            idPeticion: respuesta.headers['x-request-id'],
+          },
+        });
+        expect(buscarSetCookieSesion(respuesta)).toBeUndefined();
+      }
+
+      expect(await cuentasConEmail(email)).toHaveLength(0);
+    },
+  );
+
   test('CA-F01-01.7: rechaza un nombre de 101 caracteres indicando el máximo', async () => {
     const { app } = crearAppDePrueba();
     const email = nuevoEmail();
@@ -391,14 +418,15 @@ describe('RNF-F01-01 y RNF-F01-05 · contraseña e identificador de sesión prot
   test('CA-RNF-F01-01.1: la contraseña "una contraseña larga" no se guarda tal cual ni aparece en respuestas ni en el log', async () => {
     const { app, lineas } = crearAppDePrueba();
     const email = nuevoEmail();
+    const ip = nuevaIp();
     const clave = 'una contraseña larga';
 
-    const respuesta = await registrar(app, { email, name: 'Ana', password: clave }, nuevaIp());
+    const respuesta = await registrar(app, { email, name: 'Ana', password: clave }, ip);
     expect(respuesta.statusCode).toBe(200);
     const sesion = await app.inject({
       method: 'GET',
-      url: '/api/auth/get-session',
-      headers: { cookie: obtenerCookieSesion(respuesta) },
+      url: RUTA_SESION,
+      headers: { cookie: obtenerCookieSesion(respuesta), 'x-forwarded-for': ip },
     });
 
     const [cuenta] = await cuentasConEmail(email);
@@ -429,8 +457,7 @@ describe('RNF-F01-01 y RNF-F01-05 · contraseña e identificador de sesión prot
 
     expect(respuesta.statusCode).toBe(200);
     const valorCookie = obtenerCookieSesion(respuesta).slice(`${NOMBRE_COOKIE_SESION}=`.length);
-    const token = decodeURIComponent(valorCookie).split('.')[0] ?? '';
-    expect(token.length).toBeGreaterThan(0);
+    const token = obtenerToken(respuesta);
     await vi.waitFor(() =>
       expect(registros().some((r) => r.msg === 'peticion atendida')).toBe(true),
     );

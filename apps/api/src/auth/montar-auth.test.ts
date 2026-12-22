@@ -1,5 +1,51 @@
+import { fastify } from 'fastify';
 import { describe, expect, test } from 'vitest';
-import { traducirErrorAuth } from './montar-auth.ts';
+import { registrarErrores } from '../plugins/errores.ts';
+import { ORIGEN_WEB } from '../pruebas/config-de-prueba.ts';
+import { montarAuth, quitarTokenSesion, traducirErrorAuth } from './montar-auth.ts';
+
+describe('RNF-F01-02 · token de sesión fuera del cuerpo (C-07, D-F01-10)', () => {
+  const user = { id: 'u1', name: 'Ana' };
+
+  test.each([
+    ['token', { token: 'secreto', user }, { user }],
+    [
+      'session.token',
+      { session: { id: 's1', token: 'secreto', expiresAt: 'x' }, user },
+      { session: { id: 's1', expiresAt: 'x' }, user },
+    ],
+    [
+      'token y session.token',
+      { token: 'secreto', session: { id: 's1', token: 'secreto' } },
+      { session: { id: 's1' } },
+    ],
+    ['nada si es null (sin sesión)', null, null],
+    ['nada si no hay token', { status: true }, { status: true }],
+  ])(
+    'CA-RNF-F01-02.1: quitarTokenSesion quita %s y conserva lo demás',
+    (_caso, cuerpo, esperado) => {
+      expect(quitarTokenSesion(cuerpo)).toEqual(esperado);
+    },
+  );
+
+  test('D-F01-10: una respuesta correcta que no es JSON se convierte en el 500 uniforme, sin su texto ni su cookie', async () => {
+    const app = fastify();
+    registrarErrores(app, false);
+    const auth = {
+      handler: async () =>
+        new Response('token=secreto', { headers: { 'set-cookie': 'sesion=secreto' } }),
+    };
+    montarAuth(app, auth, ORIGEN_WEB);
+
+    const respuesta = await app.inject({ method: 'GET', url: '/api/auth/get-session' });
+    await app.close();
+
+    expect(respuesta.statusCode).toBe(500);
+    expect(respuesta.json()).toMatchObject({ error: { codigo: 'ERROR_INTERNO' } });
+    expect(respuesta.body).not.toContain('secreto');
+    expect(respuesta.headers['set-cookie']).toBeUndefined();
+  });
+});
 
 describe('traducirErrorAuth (D-F01-10, Q-F01-04)', () => {
   test('D-F01-10: USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL se traduce a 409 EMAIL_YA_REGISTRADO', () => {

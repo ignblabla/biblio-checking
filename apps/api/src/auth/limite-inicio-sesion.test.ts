@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { crearConexionBd, type ConexionBd } from '../bd/conexion.ts';
-import { intentoInicioSesion } from '../bd/esquema.ts';
+import { intentoInicioSesion, session } from '../bd/esquema.ts';
 import {
   buscarSetCookieSesion,
   CLAVE_ANA,
@@ -17,7 +17,7 @@ import {
   type Registro,
   RUTA_INICIO_SESION,
 } from '../pruebas/auth-de-prueba.ts';
-import { crearConfigDePrueba, URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
+import { crearConfigDePrueba, ORIGEN_WEB, URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 import {
   calcularHuellaIntento,
   crearLimiteInicioSesion,
@@ -332,6 +332,71 @@ describe('RF-F01-02 · límite de intentos de inicio de sesión', () => {
     expect(await limite.anotarIntento(email, ip)).toEqual({ esPermitido: true });
     expect(avisos).toHaveLength(1);
     expect(JSON.stringify(avisos).toLowerCase()).not.toContain(email.toLowerCase());
+  });
+});
+
+describe('D-F01-03 · campos admitidos en el inicio de sesión', () => {
+  /** Inicio de sesión con la contraseña correcta y campos de más. */
+  function iniciarConCampos(
+    app: FastifyInstance,
+    email: string,
+    extra: Record<string, unknown>,
+    ip: string,
+  ) {
+    return app.inject({
+      method: 'POST',
+      url: RUTA_INICIO_SESION,
+      headers: { origin: ORIGEN_WEB, 'x-forwarded-for': ip },
+      payload: { email, password: CLAVE_ANA, ...extra },
+    });
+  }
+
+  /** Comprueba el `400` con el formato uniforme y sin cookie de sesión. */
+  function esperarPeticionNoValida(respuesta: LightMyRequestResponse) {
+    expect(respuesta.statusCode).toBe(400);
+    expect(respuesta.json()).toEqual({
+      error: {
+        codigo: 'PETICION_NO_VALIDA',
+        mensaje: 'Petición no válida',
+        idPeticion: respuesta.headers['x-request-id'],
+      },
+    });
+    expect(buscarSetCookieSesion(respuesta)).toBeUndefined();
+  }
+
+  function contarSesiones(idUsuario: string): Promise<number> {
+    return conexion.bd.$count(session, eq(session.userId, idUsuario));
+  }
+
+  test.each([
+    ['rememberMe: false', { rememberMe: false }],
+    ['callbackURL', { callbackURL: '/perfil' }],
+  ])(
+    'D-F01-03: el inicio de sesión rechaza %s, sin cookie, sin sesión y sin anotar el intento',
+    async (_caso, extra) => {
+      const { app } = crearApp();
+      const ip = nuevaIp();
+      const { email, id } = await registrarAna(app, conexion, recursos, ip);
+      const sesionesAntes = await contarSesiones(id);
+
+      const respuesta = await iniciarConCampos(app, email, extra, ip);
+
+      esperarPeticionNoValida(respuesta);
+      expect(await contarSesiones(id)).toBe(sesionesAntes);
+      expect(await obtenerFila(email, ip)).toBeUndefined();
+    },
+  );
+
+  test('D-F01-03: un inicio de sesión con campos de más no cambia los fallos ya anotados', async () => {
+    const { app } = crearApp();
+    const ip = nuevaIp();
+    const { email } = await registrarAna(app, conexion, recursos, ip);
+    await fallar(app, email, ip);
+
+    const respuesta = await iniciarConCampos(app, email, { rememberMe: false }, ip);
+
+    esperarPeticionNoValida(respuesta);
+    expect(await obtenerFila(email, ip)).toMatchObject({ fallos: 1 });
   });
 });
 

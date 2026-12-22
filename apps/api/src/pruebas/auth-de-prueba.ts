@@ -40,6 +40,8 @@ export function crearRecursosDePrueba() {
   const appsAbiertas: FastifyInstance[] = [];
   const emailsCreados: string[] = [];
   const ipsUsadas: string[] = [];
+  /** Peticiones a `/api/auth/` sin `x-forwarded-for`: `limpiar` falla si hay alguna. */
+  const peticionesSinIp: string[] = [];
 
   return {
     /**
@@ -58,6 +60,13 @@ export function crearRecursosDePrueba() {
             lineas.push(linea);
           },
         },
+      });
+      // Sin IP, Better Auth usa 127.0.0.1 en los tests y deja en `rate_limit` una fila que `limpiar` no borra.
+      app.addHook('onRequest', async (request) => {
+        const tieneIp = request.headers['x-forwarded-for'] !== undefined;
+        if (request.url.startsWith('/api/auth/') && !tieneIp) {
+          peticionesSinIp.push(`${request.method} ${request.url}`);
+        }
       });
       appsAbiertas.push(app);
       const registros = (): Registro[] => lineas.map((linea) => JSON.parse(linea) as Registro);
@@ -85,9 +94,10 @@ export function crearRecursosDePrueba() {
      * Cierra las apps abiertas y borra los usuarios y las filas de `rate_limit` e `intento_inicio_sesion` creados por
      * el test (las de `intento_inicio_sesion`, por la huella de cada email con cada IP y sin IP). La huella se calcula
      * con el secreto de `crearConfigDePrueba()`: un test que cambie `secretoAuth` dejaría sus filas de
-     * `intento_inicio_sesion` sin borrar.
+     * `intento_inicio_sesion` sin borrar. Después de limpiar, falla si el test ha llamado a `/api/auth/` sin IP.
      */
     async limpiar(conexion: ConexionBd): Promise<void> {
+      const sinIp = peticionesSinIp.splice(0);
       while (appsAbiertas.length > 0) {
         await appsAbiertas.pop()?.close();
       }
@@ -106,6 +116,9 @@ export function crearRecursosDePrueba() {
       }
       for (const ip of ipsUsadas.splice(0)) {
         await conexion.bd.execute(sql`delete from rate_limit where key like ${`${ip}|%`}`);
+      }
+      if (sinIp.length > 0) {
+        throw new Error(`peticiones de test sin x-forwarded-for: ${sinIp.join(', ')}`);
       }
     },
   };
@@ -194,9 +207,20 @@ export async function obtenerSesion(
   return respuesta.json();
 }
 
-/** Token de la sesión iniciada: la API lo devuelve en el cuerpo del inicio de sesión. */
-export function obtenerToken(respuesta: LightMyRequestResponse): string {
-  const { token } = respuesta.json<{ token: string }>();
+/**
+ * Token de la sesión iniciada, sacado de la cookie (`token.firma`): la API no lo devuelve en el cuerpo (C-07). Falla si
+ * no tiene el formato de Better Auth: con un token mal extraído, "el log no contiene el token" pasaría en falso.
+ */
+export function obtenerToken(
+  respuesta: LightMyRequestResponse,
+  nombre = NOMBRE_COOKIE_SESION,
+): string {
+  const cookie = obtenerCookieSesion(respuesta, nombre);
+  const valor = decodeURIComponent(cookie.slice(`${nombre}=`.length));
+  const token = valor.slice(0, valor.lastIndexOf('.'));
+  if (!/^[A-Za-z0-9]{32}$/.test(token)) {
+    throw new Error('la cookie de sesión no tiene el formato token.firma');
+  }
   return token;
 }
 

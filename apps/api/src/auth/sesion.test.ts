@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RespuestaError } from 'compartido/errores';
 import { eq } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { crearConexionBd, type ConexionBd } from '../bd/conexion.ts';
 import { session, user } from '../bd/esquema.ts';
@@ -12,16 +12,20 @@ import {
   buscarSetCookieSesion,
   CLAVE_ANA,
   crearRecursosDePrueba,
+  enviarConSesion,
   iniciarSesion,
   iniciarSesionAna,
   NOMBRE_COOKIE_SESION_SEGURA,
   obtenerAtributos,
   obtenerCookieSesion,
   obtenerSesion,
+  registrar,
   registrarAna,
   RUTA_ACTUALIZAR_USUARIO,
+  RUTA_CAMBIO_CLAVE,
   RUTA_CIERRE_SESION,
   RUTA_REGISTRO,
+  RUTA_SESION,
 } from '../pruebas/auth-de-prueba.ts';
 import { crearConfigDePrueba, ORIGEN_WEB, URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 
@@ -263,6 +267,91 @@ describe('RNF-F01-02 · cookie de sesión protegida', () => {
     );
     const cookie = obtenerCookieSesion(respuesta, NOMBRE_COOKIE_SESION_SEGURA);
     expect(await obtenerSesion(app, cookie, ip)).toMatchObject({ user: { email, name: 'Ana' } });
+  });
+});
+
+describe('RNF-F01-02 · el identificador de sesión no va en el cuerpo (C-07)', () => {
+  /** Tokens de las sesiones de un usuario, leídos de la BD: no dependen de lo que responda la API. */
+  async function obtenerTokensBd(email: string): Promise<string[]> {
+    const filas = await conexion.bd
+      .select({ token: session.token })
+      .from(session)
+      .innerJoin(user, eq(session.userId, user.id))
+      .where(eq(user.email, email));
+    return filas.map((fila) => fila.token);
+  }
+
+  /** El cuerpo conserva el usuario y no lleva ningún token de la BD ni una clave `token`. Devuelve los tokens. */
+  async function comprobarCuerpoSinToken(
+    respuesta: LightMyRequestResponse,
+    email: string,
+  ): Promise<string[]> {
+    expect(respuesta.statusCode).toBe(200);
+    expect(respuesta.json()).toMatchObject({ user: { email, name: 'Ana' } });
+    const tokens = await obtenerTokensBd(email);
+    expect(tokens.length).toBeGreaterThan(0);
+    for (const token of tokens) expect(respuesta.body).not.toContain(token);
+    expect(respuesta.body).not.toContain('"token"');
+    return tokens;
+  }
+
+  /** La cookie no cambia: sigue llevando el token de una de las sesiones de la BD. */
+  function comprobarCookieConToken(respuesta: LightMyRequestResponse, tokens: string[]): void {
+    const cookie = obtenerCookieSesion(respuesta);
+    expect(tokens.some((token) => cookie.includes(token))).toBe(true);
+  }
+
+  test('CA-RNF-F01-02.1: el cuerpo del registro no contiene el identificador de sesión', async () => {
+    const { app } = crearAppDePrueba();
+    const email = nuevoEmail();
+
+    const respuesta = await registrar(app, { email, name: 'Ana', password: CLAVE_ANA }, nuevaIp());
+
+    const tokens = await comprobarCuerpoSinToken(respuesta, email);
+    comprobarCookieConToken(respuesta, tokens);
+  });
+
+  test('CA-RNF-F01-02.1: el cuerpo del inicio de sesión no contiene el identificador de sesión', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const { email } = await registrarAna(app, conexion, recursos, ip);
+
+    const respuesta = await iniciarSesion(app, email, CLAVE_ANA, ip);
+
+    const tokens = await comprobarCuerpoSinToken(respuesta, email);
+    comprobarCookieConToken(respuesta, tokens);
+  });
+
+  test('CA-RNF-F01-02.1: el cuerpo de get-session no contiene el identificador de sesión y conserva la caducidad', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const { email, cookie } = await registrarAna(app, conexion, recursos, ip);
+
+    const respuesta = await app.inject({
+      method: 'GET',
+      url: RUTA_SESION,
+      headers: { cookie, 'x-forwarded-for': ip },
+    });
+
+    await comprobarCuerpoSinToken(respuesta, email);
+    expect(respuesta.json()).toMatchObject({ session: { expiresAt: expect.any(String) } });
+  });
+
+  test('CA-RNF-F01-02.1: el cuerpo del cambio de contraseña no contiene el identificador de sesión', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const { email, cookie } = await registrarAna(app, conexion, recursos, ip);
+
+    const respuesta = await enviarConSesion(
+      app,
+      RUTA_CAMBIO_CLAVE,
+      cookie,
+      { currentPassword: CLAVE_ANA, newPassword: 'la clave nueva de Ana para los tests' },
+      ip,
+    );
+
+    const tokens = await comprobarCuerpoSinToken(respuesta, email);
+    comprobarCookieConToken(respuesta, tokens);
   });
 });
 

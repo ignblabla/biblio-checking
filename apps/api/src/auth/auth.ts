@@ -43,8 +43,10 @@ const RUTA_INICIO_SESION = '/sign-in/email';
 const RUTA_CAMBIO_NOMBRE = '/update-user';
 const RUTA_CAMBIO_CLAVE = '/change-password';
 
-/** Único campo que admite `/update-user` (D-F01-03). */
-const CAMPO_NOMBRE = 'name';
+/** Campos que admite cada ruta (D-F01-03). El `rol` del registro se acepta y se ignora (CA-F01-01.6, D-F01-02). */
+const CAMPOS_REGISTRO = ['email', 'name', 'password', 'rol'];
+const CAMPOS_INICIO_SESION = ['email', 'password'];
+const CAMPOS_CAMBIO_NOMBRE = ['name'];
 
 /** Lo que Better Auth necesita del log de la app: sus niveles, sin `success` (D-F01-10). */
 export type LogAuth = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error'>;
@@ -93,10 +95,27 @@ function normalizarEmail(email: string): string {
 type CambioContexto = { context: { body: Record<string, unknown> } };
 
 /**
+ * Lista cerrada de campos (D-F01-03): con cualquier otro → `400 PETICION_NO_VALIDA`. Se rechazan en lugar de quitarlos:
+ * Better Auth fusiona el cuerpo que devuelve el *hook* con el original y seguirían llegando.
+ */
+function rechazarCamposNoAdmitidos(
+  cuerpo: Record<string, unknown>,
+  admitidos: readonly string[],
+): void {
+  if (Object.keys(cuerpo).some((campo) => !admitidos.includes(campo))) {
+    throw new APIError('BAD_REQUEST', {
+      code: 'FIELD_NOT_ALLOWED',
+      message: 'Field not allowed to be set',
+    });
+  }
+}
+
+/**
  * Registro (D-F01-03): valida con `DatosRegistro` (nombre y longitud de la contraseña en puntos de código) y sustituye
- * el email y el nombre por sus valores recortados (Q-F01-02).
+ * el email y el nombre por sus valores recortados (Q-F01-02). Solo admite `CAMPOS_REGISTRO`.
  */
 function validarRegistro(cuerpo: Record<string, unknown>): CambioContexto {
+  rechazarCamposNoAdmitidos(cuerpo, CAMPOS_REGISTRO);
   const resultado = DatosRegistro.safeParse({
     email: cuerpo.email,
     nombre: cuerpo.name,
@@ -110,17 +129,9 @@ function validarRegistro(cuerpo: Record<string, unknown>): CambioContexto {
   };
 }
 
-/**
- * Cambio de nombre (D-F01-03): solo admite `name`, con las reglas del registro (CA-F01-04.2). Los demás campos se
- * rechazan en lugar de quitarlos: Better Auth fusiona el cuerpo devuelto con el original y seguirían llegando.
- */
+/** Cambio de nombre (D-F01-03): solo admite `name`, con las reglas del registro (CA-F01-04.2). */
 function validarCambioNombre(cuerpo: Record<string, unknown>): CambioContexto {
-  if (Object.keys(cuerpo).some((campo) => campo !== CAMPO_NOMBRE)) {
-    throw new APIError('BAD_REQUEST', {
-      code: 'FIELD_NOT_ALLOWED',
-      message: 'Field not allowed to be set',
-    });
-  }
+  rechazarCamposNoAdmitidos(cuerpo, CAMPOS_CAMBIO_NOMBRE);
   const resultado = CambioNombre.safeParse({ nombre: cuerpo.name });
   if (!resultado.success) {
     throw crearErrorDatosNoValidos(resultado.error);
@@ -177,12 +188,14 @@ export function crearAuth(
    * Inicio de sesión, *hook* `before` (D-F01-03, D-F01-05): anota el intento **antes** de que Better Auth compruebe la
    * contraseña y lo rechaza con `429` si la combinación de email e IP está bloqueada o ya tiene 5 intentos fallidos o
    * en curso (C-06). Después sustituye el email por su valor recortado (spec §6); Better Auth ya lo pasa a minúsculas.
-   * Sin email de texto no hay nada que anotar: Better Auth responde con la regla general de D-F01-10.
+   * Sin email de texto no hay nada que anotar: Better Auth responde con la regla general de D-F01-10. Los campos no
+   * admitidos (p. ej. `rememberMe`) se rechazan antes de anotar: ni se comprueba la contraseña ni cuenta como intento.
    */
   async function comprobarInicioSesion(
     cuerpo: Record<string, unknown>,
     cabeceras: Headers | undefined,
   ): Promise<CambioContexto | undefined> {
+    rechazarCamposNoAdmitidos(cuerpo, CAMPOS_INICIO_SESION);
     if (typeof cuerpo.email !== 'string') return undefined;
     const { esPermitido } = await limite.anotarIntento(cuerpo.email, obtenerIp(cabeceras));
     if (!esPermitido) {
