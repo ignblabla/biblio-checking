@@ -164,9 +164,9 @@ async function leerCuerpoError(respuesta: Response): Promise<unknown> {
   }
 }
 
-/** Copia las cookies de la respuesta de Better Auth (pueden ser varias). */
-function copiarCookies(respuesta: Response, reply: FastifyReply): void {
-  const cookies = respuesta.headers.getSetCookie();
+/** Copia en la respuesta las cookies de las cabeceras de Better Auth (pueden ser varias). */
+export function copiarCookies(cabeceras: Headers, reply: FastifyReply): void {
+  const cookies = cabeceras.getSetCookie();
   if (cookies.length > 0) {
     reply.header('set-cookie', cookies);
   }
@@ -222,7 +222,7 @@ async function responderAuth(
         reply.header(nombre, valor);
       }
     });
-    copiarCookies(respuesta, reply);
+    copiarCookies(respuesta.headers, reply);
     return reply.code(respuesta.status).send(cuerpo);
   }
 
@@ -242,7 +242,7 @@ async function responderAuth(
 
   const { estado, ...error } = traducido;
   const cuerpo = RespuestaError.parse({ error: { ...error, idPeticion: request.id } });
-  copiarCookies(respuesta, reply);
+  copiarCookies(respuesta.headers, reply);
   return reply.code(estado).send(cuerpo);
 }
 

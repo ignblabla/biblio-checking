@@ -16,7 +16,7 @@
 | T-F01-05 | Inicio, cierre y caducidad de la sesión | 🤖 | 04 | RF-F01-02, RF-F01-03, RNF-F01-02, RNF-F01-03 | ✅ |
 | T-F01-06 | Límite de intentos de inicio de sesión | 🤖 | 05 | RF-F01-02, RNF-F01-05 | ✅ |
 | T-F01-07 | Perfil por la API | 🤖 | 05 | RF-F01-04 | ✅ |
-| T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ⬜ |
+| T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ✅ |
 | T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ⬜ |
 | T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06 | ⬜ |
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ⬜ |
@@ -217,8 +217,8 @@ graph LR
   de fusionar.
 - **Notas de T-F01-05:** Better Auth lee `BETTER_AUTH_TRUSTED_ORIGINS` del entorno, lo que ampliaría los orígenes de
   confianza: comprobar que no existe en Render.
-- **Notas de T-F01-08:** la lista de bibliotecas se ordena con `COLLATE "es-x-icu"`. Comprobar en Neon que existe
-  (`select 1 from pg_collation where collname = 'es-x-icu'`): si no, la administración respondería 500.
+- **Notas de T-F01-08:** la lista de bibliotecas se ordena con `COLLATE "es-x-icu"`. Comprobado en
+  Neon el 2026-12-22: existe.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF

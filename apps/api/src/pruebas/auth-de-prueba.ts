@@ -10,7 +10,7 @@ import { expect } from 'vitest';
 import { construirApp, type OpcionesApp } from '../app.ts';
 import { calcularHuellaIntento } from '../auth/limite-inicio-sesion.ts';
 import type { ConexionBd } from '../bd/conexion.ts';
-import { intentoInicioSesion, user } from '../bd/esquema.ts';
+import { asignacion, biblioteca, intentoInicioSesion, session, user } from '../bd/esquema.ts';
 import type { Config } from '../config.ts';
 import { crearConfigDePrueba, ORIGEN_WEB } from './config-de-prueba.ts';
 
@@ -25,6 +25,13 @@ export const NOMBRE_COOKIE_SESION = 'better-auth.session_token';
 /** Con `Secure`, Better Auth antepone el prefijo `__Secure-` al nombre de la cookie. */
 export const NOMBRE_COOKIE_SESION_SEGURA = `__Secure-${NOMBRE_COOKIE_SESION}`;
 export const CLAVE_ANA = 'la clave de Ana para los tests';
+const CLAVE_JAVIER = 'la clave de Javier para los tests';
+
+export const MINUTO_MS = 60 * 1000;
+export const HORA_MS = 60 * MINUTO_MS;
+export const DIA_MS = 24 * HORA_MS;
+/** Una sesión sin usar caduca a los 7 días (RF-F01-03). */
+export const DURACION_SESION_MS = 7 * DIA_MS;
 
 /** Una línea del log de la app, ya interpretada. */
 export type Registro = Record<string, unknown>;
@@ -40,6 +47,7 @@ export function crearRecursosDePrueba() {
   const appsAbiertas: FastifyInstance[] = [];
   const emailsCreados: string[] = [];
   const ipsUsadas: string[] = [];
+  const bibliotecasCreadas: string[] = [];
   /** Peticiones a `/api/auth/` sin `x-forwarded-for`: `limpiar` falla si hay alguna. */
   const peticionesSinIp: string[] = [];
 
@@ -91,8 +99,22 @@ export function crearRecursosDePrueba() {
     },
 
     /**
-     * Cierra las apps abiertas y borra los usuarios y las filas de `rate_limit` e `intento_inicio_sesion` creados por
-     * el test (las de `intento_inicio_sesion`, por la huella de cada email con cada IP y sin IP). La huella se calcula
+     * Crea una biblioteca y la apunta para borrarla al terminar. El nombre lleva un sufijo único: la BD no admite
+     * nombres repetidos y los archivos de test se ejecutan a la vez.
+     */
+    async crearBiblioteca(conexion: ConexionBd, nombre: string) {
+      const [creada] = await conexion.bd
+        .insert(biblioteca)
+        .values({ nombre: `${nombre} ${randomUUID()}` })
+        .returning();
+      if (creada === undefined) throw new Error('no se ha creado la biblioteca');
+      bibliotecasCreadas.push(creada.id);
+      return creada;
+    },
+
+    /**
+     * Cierra las apps abiertas y borra las bibliotecas (con sus asignaciones, en cascada), los usuarios y las filas de
+     * `rate_limit` e `intento_inicio_sesion` creados por el test (las de `intento_inicio_sesion`, por la huella de cada email con cada IP y sin IP). La huella se calcula
      * con el secreto de `crearConfigDePrueba()`: un test que cambie `secretoAuth` dejaría sus filas de
      * `intento_inicio_sesion` sin borrar. Después de limpiar, falla si el test ha llamado a `/api/auth/` sin IP.
      */
@@ -100,6 +122,11 @@ export function crearRecursosDePrueba() {
       const sinIp = peticionesSinIp.splice(0);
       while (appsAbiertas.length > 0) {
         await appsAbiertas.pop()?.close();
+      }
+      if (bibliotecasCreadas.length > 0) {
+        await conexion.bd
+          .delete(biblioteca)
+          .where(inArray(biblioteca.id, bibliotecasCreadas.splice(0)));
       }
       const { secretoAuth } = crearConfigDePrueba();
       const huellas = emailsCreados.flatMap((email) =>
@@ -237,6 +264,86 @@ export async function registrarAna(
   const [cuenta] = await conexion.bd.select().from(user).where(eq(user.email, email));
   if (cuenta === undefined) throw new Error('no se ha creado la cuenta de Ana');
   return { email, id: cuenta.id, cookie: obtenerCookieSesion(respuesta) };
+}
+
+/**
+ * Registra a Javier por la API y le da el rol administrador en la BD: el registro solo crea estudiantes (CA-F01-01.6).
+ * La cookie es la de la sesión del registro.
+ */
+export async function registrarAdministrador(
+  app: FastifyInstance,
+  conexion: ConexionBd,
+  recursos: RecursosDePrueba,
+  ip: string,
+) {
+  const email = recursos.nuevoEmail('javier');
+  const respuesta = await registrar(app, { email, name: 'Javier', password: CLAVE_JAVIER }, ip);
+  expect(respuesta.statusCode, 'registro de Javier').toBe(200);
+  const [cuenta] = await conexion.bd
+    .update(user)
+    .set({ rol: 'administrador' })
+    .where(eq(user.email, email))
+    .returning();
+  if (cuenta === undefined) throw new Error('no se ha creado la cuenta de Javier');
+  return {
+    email,
+    id: cuenta.id,
+    cookie: obtenerCookieSesion(respuesta),
+    token: obtenerToken(respuesta),
+  };
+}
+
+/** Asigna una biblioteca a un usuario. La fila se borra en cascada con la biblioteca o con el usuario. */
+export async function asignarBiblioteca(
+  conexion: ConexionBd,
+  administradorId: string,
+  bibliotecaId: string,
+): Promise<void> {
+  await conexion.bd.insert(asignacion).values({ administradorId, bibliotecaId });
+}
+
+/**
+ * Mueve las fechas de una sesión en la BD (plan de F01, §8): la sesión se prolongó por última vez en `prolongada`,
+ * así que caduca 7 días después (D-F01-04).
+ */
+export async function moverSesion(
+  conexion: ConexionBd,
+  token: string,
+  fechas: { creada: Date; prolongada: Date },
+): Promise<void> {
+  await conexion.bd
+    .update(session)
+    .set({
+      createdAt: fechas.creada,
+      updatedAt: fechas.prolongada,
+      expiresAt: new Date(fechas.prolongada.getTime() + DURACION_SESION_MS),
+    })
+    .where(eq(session.token, token));
+}
+
+/** Caducidad de una sesión en la BD, o `undefined` si la sesión no existe. */
+export async function obtenerCaducidad(
+  conexion: ConexionBd,
+  token: string,
+): Promise<Date | undefined> {
+  const [fila] = await conexion.bd
+    .select({ expiresAt: session.expiresAt })
+    .from(session)
+    .where(eq(session.token, token));
+  return fila?.expiresAt;
+}
+
+/** La respuesta envía la cookie de sesión renovada: el mismo token, 7 días más y los atributos de D-F01-04. */
+export function comprobarCookieRenovada(respuesta: LightMyRequestResponse, token: string): void {
+  expect(obtenerToken(respuesta)).toBe(token);
+  expect(obtenerAtributos(buscarSetCookieSesion(respuesta) ?? '')).toEqual(
+    expect.arrayContaining([
+      `max-age=${DURACION_SESION_MS / 1000}`,
+      'httponly',
+      'samesite=lax',
+      'path=/',
+    ]),
+  );
 }
 
 /** Registra a Ana, inicia sesión con ella y devuelve la cookie y el token de esa sesión. */

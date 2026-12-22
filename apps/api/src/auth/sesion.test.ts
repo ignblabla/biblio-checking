@@ -11,12 +11,19 @@ import type { Config } from '../config.ts';
 import {
   buscarSetCookieSesion,
   CLAVE_ANA,
+  comprobarCookieRenovada,
   crearRecursosDePrueba,
+  DIA_MS,
+  DURACION_SESION_MS,
   enviarConSesion,
+  HORA_MS,
   iniciarSesion,
   iniciarSesionAna,
+  MINUTO_MS,
+  moverSesion,
   NOMBRE_COOKIE_SESION_SEGURA,
   obtenerAtributos,
+  obtenerCaducidad,
   obtenerCookieSesion,
   obtenerSesion,
   registrar,
@@ -31,10 +38,6 @@ import { crearConfigDePrueba, ORIGEN_WEB, URL_BD_LOCAL } from '../pruebas/config
 
 const OTRO_ORIGEN = 'https://otro-sitio.example';
 
-const MINUTO_MS = 60 * 1000;
-const HORA_MS = 60 * MINUTO_MS;
-const DIA_MS = 24 * HORA_MS;
-const DURACION_SESION_MS = 7 * DIA_MS;
 /** Margen para comparar instantes calculados en el test con los que fija la API. */
 const TOLERANCIA_MS = MINUTO_MS;
 
@@ -66,29 +69,6 @@ afterAll(async () => {
 /** Construye la app con la web mínima de este archivo (la necesita NODE_ENV=production). */
 function crearAppDePrueba(config: Config = crearConfigDePrueba()) {
   return recursos.crearAppDePrueba(config, { rutaWeb: carpetaWeb });
-}
-
-/**
- * Mueve las fechas de una sesión en la BD (plan de F01, §8): la sesión se prolongó por última vez en `prolongada`,
- * así que caduca 7 días después (D-F01-04).
- */
-async function moverSesion(token: string, fechas: { creada: Date; prolongada: Date }) {
-  await conexion.bd
-    .update(session)
-    .set({
-      createdAt: fechas.creada,
-      updatedAt: fechas.prolongada,
-      expiresAt: new Date(fechas.prolongada.getTime() + DURACION_SESION_MS),
-    })
-    .where(eq(session.token, token));
-}
-
-async function obtenerCaducidad(token: string): Promise<Date | undefined> {
-  const [fila] = await conexion.bd
-    .select({ expiresAt: session.expiresAt })
-    .from(session)
-    .where(eq(session.token, token));
-  return fila?.expiresAt;
 }
 
 async function contarSesiones(idUsuario: string): Promise<number> {
@@ -176,7 +156,7 @@ describe('RF-F01-03 · cierre y caducidad de la sesión', () => {
     // La respuesta borra la cookie del navegador.
     expect(obtenerAtributos(buscarSetCookieSesion(cierre) ?? '')).toContain('max-age=0');
     expect(await obtenerSesion(app, ana.cookie, ip)).toBeNull();
-    expect(await obtenerCaducidad(ana.token)).toBeUndefined();
+    expect(await obtenerCaducidad(conexion, ana.token)).toBeUndefined();
   });
 
   test('CA-F01-03.2: una sesión cuyo último uso fue hace 7 días ha caducado', async () => {
@@ -184,7 +164,7 @@ describe('RF-F01-03 · cierre y caducidad de la sesión', () => {
     const ip = nuevaIp();
     const ana = await iniciarSesionAna(app, conexion, recursos, ip);
     const ahora = Date.now();
-    await moverSesion(ana.token, {
+    await moverSesion(conexion, ana.token, {
       creada: new Date(ahora - 10 * DIA_MS),
       prolongada: new Date(ahora - 7 * DIA_MS),
     });
@@ -204,7 +184,7 @@ describe('RF-F01-03 · cierre y caducidad de la sesión', () => {
       const ip = nuevaIp();
       const ana = await iniciarSesionAna(app, conexion, recursos, ip);
       const ultimoUso = Date.now() - (DURACION_SESION_MS - HORA_MS);
-      await moverSesion(ana.token, {
+      await moverSesion(conexion, ana.token, {
         creada: new Date(ultimoUso - DIA_MS),
         prolongada: new Date(ultimoUso - antesDelUso),
       });
@@ -218,16 +198,36 @@ describe('RF-F01-03 · cierre y caducidad de la sesión', () => {
     const ip = nuevaIp();
     const ana = await iniciarSesionAna(app, conexion, recursos, ip);
     const ahora = Date.now();
-    await moverSesion(ana.token, {
+    await moverSesion(conexion, ana.token, {
       creada: new Date(ahora - 12 * DIA_MS),
       prolongada: new Date(ahora - 6 * DIA_MS),
     });
 
     expect(await obtenerSesion(app, ana.cookie, ip)).toMatchObject({ user: { name: 'Ana' } });
 
-    const caducidad = (await obtenerCaducidad(ana.token))?.getTime() ?? 0;
+    const caducidad = (await obtenerCaducidad(conexion, ana.token))?.getTime() ?? 0;
     expect(caducidad).toBeGreaterThanOrEqual(ahora + DURACION_SESION_MS - TOLERANCIA_MS);
     expect(caducidad).toBeLessThanOrEqual(ahora + DURACION_SESION_MS + TOLERANCIA_MS);
+  });
+
+  test('CA-F01-03.4: get-session envía la cookie renovada, para que el navegador también la conserve 7 días más', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const ana = await iniciarSesionAna(app, conexion, recursos, ip);
+    const ahora = Date.now();
+    await moverSesion(conexion, ana.token, {
+      creada: new Date(ahora - 12 * DIA_MS),
+      prolongada: new Date(ahora - 6 * DIA_MS),
+    });
+
+    const respuesta = await app.inject({
+      method: 'GET',
+      url: RUTA_SESION,
+      headers: { cookie: ana.cookie, 'x-forwarded-for': ip },
+    });
+
+    expect(respuesta.statusCode).toBe(200);
+    comprobarCookieRenovada(respuesta, ana.token);
   });
 });
 
