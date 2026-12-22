@@ -28,6 +28,24 @@ describe('traducirErrorAuth (D-F01-10, Q-F01-04)', () => {
     });
   });
 
+  test('D-F01-10: INVALID_PASSWORD se traduce a 400 CLAVE_ACTUAL_INCORRECTA', () => {
+    expect(
+      traducirErrorAuth(400, { code: 'INVALID_PASSWORD', message: 'Invalid password' }),
+    ).toEqual({
+      estado: 400,
+      codigo: 'CLAVE_ACTUAL_INCORRECTA',
+      mensaje: 'La contraseña actual no es correcta',
+    });
+  });
+
+  test('D-F01-10: UNAUTHORIZED se traduce a 401 NO_AUTENTICADO', () => {
+    expect(traducirErrorAuth(401, { code: 'UNAUTHORIZED', message: 'Unauthorized' })).toEqual({
+      estado: 401,
+      codigo: 'NO_AUTENTICADO',
+      mensaje: 'Inicia sesión para continuar',
+    });
+  });
+
   test('D-F01-10: un 429 sin código (limitador de Better Auth) se traduce a DEMASIADOS_INTENTOS', () => {
     expect(
       traducirErrorAuth(429, { message: 'Too many requests. Please try again later.' }),

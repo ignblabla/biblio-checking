@@ -11,11 +11,26 @@ import {
 /** Ruta de Better Auth en la API (plan de F01, §5). */
 export const RUTA_AUTH = '/api/auth';
 
+/**
+ * Lista cerrada de rutas de Better Auth que se exponen (plan de F01, §5, D-F01-10). La librería ofrece más (p. ej.
+ * `/verify-password`, que esquivaría el límite de `/change-password`): usar otra exige añadirla antes al plan.
+ */
+const RUTAS_EXPUESTAS = [
+  { metodo: 'POST', ruta: '/sign-up/email' },
+  { metodo: 'POST', ruta: '/sign-in/email' },
+  { metodo: 'POST', ruta: '/sign-out' },
+  { metodo: 'GET', ruta: '/get-session' },
+  { metodo: 'POST', ruta: '/update-user' },
+  { metodo: 'POST', ruta: '/change-password' },
+] as const;
+
 /** Mensajes de los errores de F01 (plan de F01, §5). */
 export const MENSAJE_DATOS_NO_VALIDOS = 'Revisa los datos marcados';
 export const MENSAJE_EMAIL_YA_REGISTRADO = 'Ya existe una cuenta con ese email';
 export const MENSAJE_DEMASIADOS_INTENTOS = 'Demasiados intentos. Vuelve a intentarlo más tarde';
 export const MENSAJE_CREDENCIALES_INCORRECTAS = 'Email o contraseña incorrectos';
+export const MENSAJE_CLAVE_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta';
+export const MENSAJE_NO_AUTENTICADO = 'Inicia sesión para continuar';
 
 /** Código que lanza el *hook* de validación propio (D-F01-03), con su lista de `campos`. */
 export const CODIGO_DATOS_NO_VALIDOS = 'DATOS_NO_VALIDOS';
@@ -39,8 +54,9 @@ type Traduccion = {
  * Códigos de Better Auth traducidos (Q-F01-04). `FAILED_TO_CREATE_USER` de `/sign-up/email` no aparece: el *hook*
  * `after` de `auth.ts` lo convierte antes en `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` o en un 500 (D-F01-10).
  * `INVALID_EMAIL_OR_PASSWORD` es el mismo para una cuenta inexistente y para una contraseña incorrecta
- * (CA-F01-02.2). `INVALID_EMAIL`, `PASSWORD_TOO_LONG`, `INVALID_ORIGIN` y `MISSING_OR_NULL_ORIGIN` siguen la regla
- * general. `DEMASIADOS_INTENTOS` es el código propio del límite de inicio de sesión (D-F01-05).
+ * (CA-F01-02.2). `INVALID_EMAIL`, `PASSWORD_TOO_LONG`, `INVALID_ORIGIN`, `MISSING_OR_NULL_ORIGIN` y
+ * `FIELD_NOT_ALLOWED` siguen la regla general. `DEMASIADOS_INTENTOS` es el código propio del límite de inicio de sesión
+ * (D-F01-05). `INVALID_PASSWORD` es la contraseña actual incorrecta de `/change-password` (CA-F01-04.4).
  */
 const TRADUCCIONES = new Map<string, Traduccion>([
   [
@@ -55,6 +71,11 @@ const TRADUCCIONES = new Map<string, Traduccion>([
     'INVALID_EMAIL_OR_PASSWORD',
     { estado: 401, codigo: 'CREDENCIALES_INCORRECTAS', mensaje: MENSAJE_CREDENCIALES_INCORRECTAS },
   ],
+  [
+    'INVALID_PASSWORD',
+    { estado: 400, codigo: 'CLAVE_ACTUAL_INCORRECTA', mensaje: MENSAJE_CLAVE_ACTUAL_INCORRECTA },
+  ],
+  ['UNAUTHORIZED', { estado: 401, codigo: 'NO_AUTENTICADO', mensaje: MENSAJE_NO_AUTENTICADO }],
 ]);
 
 const CuerpoErrorAuth = z.object({
@@ -191,13 +212,18 @@ async function responderAuth(
 }
 
 /**
- * Monta Better Auth en `/api/auth/*` (plan de F01, §5, D-F01-10). Las respuestas correctas pasan tal cual; las de
- * error se traducen al formato uniforme. `urlPublica` es la URL base de Better Auth (D-F01-08).
+ * Monta en `/api/auth/` solo las rutas de Better Auth de la lista cerrada, cada una con su método (plan de F01, §5,
+ * D-F01-10); cualquier otra recibe el 404 uniforme de la API. Las respuestas correctas pasan tal cual; las de error se
+ * traducen al formato uniforme. `urlPublica` es la URL base de Better Auth (D-F01-08).
  */
 export function montarAuth(app: FastifyInstance, auth: ManejadorAuth, urlPublica: string): void {
-  app.route({
-    method: ['GET', 'POST'],
-    url: `${RUTA_AUTH}/*`,
-    handler: (request, reply) => responderAuth(request, reply, auth, urlPublica),
-  });
+  for (const { metodo, ruta } of RUTAS_EXPUESTAS) {
+    app.route({
+      method: metodo,
+      url: `${RUTA_AUTH}${ruta}`,
+      // Sin esto, Fastify añadiría `HEAD` a la ruta `GET`.
+      exposeHeadRoute: false,
+      handler: (request, reply) => responderAuth(request, reply, auth, urlPublica),
+    });
+  }
 }

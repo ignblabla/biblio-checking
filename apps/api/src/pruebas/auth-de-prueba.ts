@@ -19,6 +19,7 @@ export const RUTA_INICIO_SESION = '/api/auth/sign-in/email';
 export const RUTA_CIERRE_SESION = '/api/auth/sign-out';
 export const RUTA_SESION = '/api/auth/get-session';
 export const RUTA_ACTUALIZAR_USUARIO = '/api/auth/update-user';
+export const RUTA_CAMBIO_CLAVE = '/api/auth/change-password';
 
 export const NOMBRE_COOKIE_SESION = 'better-auth.session_token';
 /** Con `Secure`, Better Auth antepone el prefijo `__Secure-` al nombre de la cookie. */
@@ -159,6 +160,22 @@ export function iniciarSesion(app: FastifyInstance, email: string, clave: string
     url: RUTA_INICIO_SESION,
     headers: { origin: ORIGEN_WEB, 'x-forwarded-for': ip },
     payload: { email, password: clave },
+  });
+}
+
+/** `POST` con la cookie de sesión, desde el origen de la web y la IP indicada. */
+export function enviarConSesion(
+  app: FastifyInstance,
+  url: string,
+  cookie: string,
+  cuerpo: Record<string, unknown>,
+  ip: string,
+) {
+  return app.inject({
+    method: 'POST',
+    url,
+    headers: { cookie, origin: ORIGEN_WEB, 'x-forwarded-for': ip },
+    payload: cuerpo,
   });
 }
 

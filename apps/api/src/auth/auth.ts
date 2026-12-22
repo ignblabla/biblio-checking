@@ -1,8 +1,13 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
 import type { CampoError } from 'compartido/errores';
-import { DatosRegistro, LONGITUD_MINIMA_CLAVE } from 'compartido/cuentas';
+import {
+  CambioClave,
+  CambioNombre,
+  DatosRegistro,
+  LONGITUD_MINIMA_CLAVE,
+} from 'compartido/cuentas';
 import { eq } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ZodError } from 'zod';
@@ -35,6 +40,11 @@ const MAXIMO_REGISTROS = 10;
 
 const RUTA_REGISTRO = '/sign-up/email';
 const RUTA_INICIO_SESION = '/sign-in/email';
+const RUTA_CAMBIO_NOMBRE = '/update-user';
+const RUTA_CAMBIO_CLAVE = '/change-password';
+
+/** Único campo que admite `/update-user` (D-F01-03). */
+const CAMPO_NOMBRE = 'name';
 
 /** Lo que Better Auth necesita del log de la app: sus niveles, sin `success` (D-F01-10). */
 export type LogAuth = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error'>;
@@ -51,7 +61,7 @@ function resumirErrores(
     });
 }
 
-/** Convierte los errores de `DatosRegistro` en `campos`: el primer mensaje de cada campo (D-F01-10). */
+/** Convierte los errores de un esquema compartido en `campos`: el primer mensaje de cada campo (D-F01-10). */
 function crearErrorDatosNoValidos(error: ZodError): APIError {
   const campos: CampoError[] = [];
   for (const issue of error.issues) {
@@ -98,6 +108,39 @@ function validarRegistro(cuerpo: Record<string, unknown>): CambioContexto {
   return {
     context: { body: { ...cuerpo, email: resultado.data.email, name: resultado.data.nombre } },
   };
+}
+
+/**
+ * Cambio de nombre (D-F01-03): solo admite `name`, con las reglas del registro (CA-F01-04.2). Los demás campos se
+ * rechazan en lugar de quitarlos: Better Auth fusiona el cuerpo devuelto con el original y seguirían llegando.
+ */
+function validarCambioNombre(cuerpo: Record<string, unknown>): CambioContexto {
+  if (Object.keys(cuerpo).some((campo) => campo !== CAMPO_NOMBRE)) {
+    throw new APIError('BAD_REQUEST', {
+      code: 'FIELD_NOT_ALLOWED',
+      message: 'Field not allowed to be set',
+    });
+  }
+  const resultado = CambioNombre.safeParse({ nombre: cuerpo.name });
+  if (!resultado.success) {
+    throw crearErrorDatosNoValidos(resultado.error);
+  }
+  return { context: { body: { name: resultado.data.nombre } } };
+}
+
+/**
+ * Cambio de contraseña (D-F01-03, D-F01-04): valida con `CambioClave` y cierra siempre las demás sesiones, envíe lo que
+ * envíe el cliente en `revokeOtherSessions` (CA-F01-04.3).
+ */
+function validarCambioClave(cuerpo: Record<string, unknown>): CambioContexto {
+  const resultado = CambioClave.safeParse({
+    claveActual: cuerpo.currentPassword,
+    claveNueva: cuerpo.newPassword,
+  });
+  if (!resultado.success) {
+    throw crearErrorDatosNoValidos(resultado.error);
+  }
+  return { context: { body: { ...cuerpo, revokeOtherSessions: true } } };
 }
 
 /** Código de Better Auth de unas credenciales incorrectas: el único que cuenta como fallo (D-F01-05, C-06). */
@@ -177,6 +220,18 @@ export function crearAuth(
     if (ctx.path === RUTA_REGISTRO) return validarRegistro(comoObjeto(ctx.body));
     if (ctx.path === RUTA_INICIO_SESION) {
       return comprobarInicioSesion(comoObjeto(ctx.body), ctx.headers);
+    }
+    if (ctx.path === RUTA_CAMBIO_NOMBRE || ctx.path === RUTA_CAMBIO_CLAVE) {
+      // Los *hooks* se ejecutan antes que la comprobación de sesión de la librería: sin esto, una petición sin sesión y
+      // con datos no válidos recibiría 400 en vez de 401 (RNF-F01-04, D-F01-03).
+      const sesion = await getSessionFromCtx(ctx);
+      if (!sesion) {
+        throw new APIError('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized' });
+      }
+      const cuerpo = comoObjeto(ctx.body);
+      return ctx.path === RUTA_CAMBIO_NOMBRE
+        ? validarCambioNombre(cuerpo)
+        : validarCambioClave(cuerpo);
     }
     return undefined;
   });
