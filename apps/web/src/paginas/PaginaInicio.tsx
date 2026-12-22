@@ -1,5 +1,6 @@
 import type { RespuestaSalud } from 'compartido/salud';
 import { useEffect, useState } from 'react';
+import { EncabezadoPagina } from '../componentes/EncabezadoPagina.tsx';
 import { obtenerSalud } from '../servicios/salud.ts';
 
 /** `undefined`: comprobando; `null`: no se puede conectar; si no, la respuesta de la API. */
@@ -39,7 +40,7 @@ export function PaginaInicio() {
 
   return (
     <main>
-      <h1>SitioLibre</h1>
+      <EncabezadoPagina titulo="SitioLibre" />
       <p role="status">{textoSalud(salud)}</p>
       {salud ? <p>Versión {salud.version}</p> : null}
     </main>

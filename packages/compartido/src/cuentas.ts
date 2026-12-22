@@ -11,6 +11,7 @@ export const MENSAJE_NOMBRE_LARGO = `Debe tener como máximo ${LONGITUD_MAXIMA_N
 export const MENSAJE_CLAVE_CORTA = `Debe tener al menos ${LONGITUD_MINIMA_CLAVE} caracteres`;
 export const MENSAJE_CLAVE_LARGA = `Debe tener como máximo ${LONGITUD_MAXIMA_CLAVE} caracteres`;
 export const MENSAJE_CLAVE_ACTUAL_VACIA = 'Escribe tu contraseña actual';
+export const MENSAJE_CLAVE_VACIA = 'Escribe tu contraseña';
 
 /** Número de caracteres contando cada punto de código Unicode como uno (un emoji simple = 1). */
 function contarCaracteres(texto: string): number {
@@ -51,6 +52,17 @@ const clave = z
 export const DatosRegistro = z.object({ email, nombre, clave });
 
 export type DatosRegistro = z.infer<typeof DatosRegistro>;
+
+/**
+ * Datos del inicio de sesión (CA-F01-02.7, D-F01-15). Lo usa solo la web, para asociar cada error a su campo. La clave
+ * solo no puede estar vacía: su longitud no se comprueba, porque una incorrecta ya tiene su propio mensaje.
+ */
+export const DatosInicioSesion = z.object({
+  email,
+  clave: z.string({ error: MENSAJE_CLAVE_VACIA }).min(1, { error: MENSAJE_CLAVE_VACIA }),
+});
+
+export type DatosInicioSesion = z.infer<typeof DatosInicioSesion>;
 
 /** Cambio de nombre en el perfil: mismas reglas que en el registro (CA-F01-04.2). */
 export const CambioNombre = z.object({ nombre });

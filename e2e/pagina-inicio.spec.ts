@@ -107,13 +107,13 @@ test.describe('RNF-F00-04 · Mismo origen', () => {
   test('CA-RNF-F00-04.1: al recargar en una ruta interna se muestra la aplicación', async ({
     page,
   }) => {
-    await page.goto('/ruta-interna-de-prueba');
+    await page.goto('/registro');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Registro');
     const recarga = await page.reload();
 
     expect(recarga?.status()).toBe(200);
-    await expect(page).toHaveURL('/ruta-interna-de-prueba');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('SitioLibre');
-    await expect(page.getByRole('status')).toHaveText('Sistema operativo');
+    await expect(page).toHaveURL('/registro');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Registro');
   });
 });
 

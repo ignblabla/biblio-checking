@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
-import { CambioClave, CambioNombre, CuentaDemo, DatosRegistro, Rol } from './cuentas.ts';
+import {
+  CambioClave,
+  CambioNombre,
+  CuentaDemo,
+  DatosInicioSesion,
+  DatosRegistro,
+  Rol,
+} from './cuentas.ts';
 
 const EMOJI = '😀'; // un punto de código, dos unidades UTF-16
 
@@ -114,6 +121,32 @@ describe('DatosRegistro', () => {
     const datos = DatosRegistro.parse({ ...validos, rol: 'administrador' });
     expect(datos).toEqual(validos);
     expect(datos).not.toHaveProperty('rol');
+  });
+});
+
+describe('DatosInicioSesion', () => {
+  test('CA-F01-02.7 · esquema: rechaza un email sin formato válido y una clave vacía, cada uno en su campo', () => {
+    for (const email of ['', 'ana', 'ana@']) {
+      expect(erroresPorCampo(DatosInicioSesion, { email, clave: 'x' })).toEqual({
+        email: ['Escribe un email válido'],
+      });
+    }
+    expect(erroresPorCampo(DatosInicioSesion, { email: validos.email, clave: '' })).toEqual({
+      clave: ['Escribe tu contraseña'],
+    });
+    expect(erroresPorCampo(DatosInicioSesion, {})).toEqual({
+      email: ['Escribe un email válido'],
+      clave: ['Escribe tu contraseña'],
+    });
+  });
+
+  test('CA-F01-02.7 · esquema: no limita la longitud de la clave ni la recorta, y recorta el email', () => {
+    for (const clave of ['x', ' ', 'a'.repeat(14), 'a'.repeat(129)]) {
+      expect(DatosInicioSesion.parse({ email: ' Ana@Ejemplo.es ', clave })).toEqual({
+        email: 'Ana@Ejemplo.es',
+        clave,
+      });
+    }
   });
 });
 
