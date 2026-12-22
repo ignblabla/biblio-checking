@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.4** · Fecha: 2026-12-21 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06)
+> Estado: **v0.5** · Fecha: 2026-12-22 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -243,7 +243,7 @@ Cada RNF indica cómo se verifica: **[test]** automático, **[CI]** en la integr
 Criterios de los RNF verificables por test:
 
 - **CA-RNF-F01-01.1** Given se registra una cuenta con la contraseña `una contraseña larga`, Then el valor guardado no es esa contraseña ni la contiene, And ninguna respuesta de la API ni ningún log la contiene.
-- **CA-RNF-F01-02.1** Given un usuario inicia sesión, Then el identificador de sesión llega en una cookie que JavaScript no puede leer.
+- **CA-RNF-F01-02.1** Given un usuario se registra, inicia sesión, consulta su sesión o cambia su contraseña, Then el identificador de sesión solo llega en una cookie que JavaScript no puede leer, And el cuerpo de la respuesta no lo contiene (C-07).
 - **CA-RNF-F01-03.1** Given un usuario con la sesión iniciada, When otro sitio web envía en su nombre una petición para cambiar su nombre, Then se rechaza y el nombre no cambia.
 - **CA-RNF-F01-04.1** Given cada combinación de visitante, estudiante, administrador con la biblioteca asignada y administrador sin ella, When pide los datos de esa biblioteca, Then recibe, en ese orden de comprobación, "no autenticado", "prohibido", los datos o "no encontrado".
 - **CA-RNF-F01-05.1** Given un registro, un inicio de sesión correcto y uno fallido, Then ningún log contiene la contraseña ni el identificador de sesión, And el inicio de sesión fallido queda registrado como evento sin el email.
@@ -330,3 +330,9 @@ Ninguna. Todas resueltas en §9.
 | C-04 | "5 fallos en 15 minutos": ¿los últimos 15 minutos contados desde cada intento (ventana deslizante) o desde el primer fallo (ventana fija)? | Ventana fija: empieza con el primer fallo de la combinación de email e IP y dura 15 minutos; el primer fallo posterior abre una ventana nueva. Efecto de borde aceptado: entre dos ventanas seguidas caben hasta 8 fallos sin bloqueo (4 al final de una y 4 al principio de la siguiente). A la larga, el ritmo máximo sin bloqueo es el mismo que con una ventana deslizante: 4 fallos cada 15 minutos. Motivo: una sola fila por combinación, que se actualiza en una sentencia atómica, sin guardar cada fallo | RF-F01-02, CA-F01-02.3, CA-F01-02.4, nuevo CA-F01-02.6, §6 |
 | C-05 | ¿Qué hace el límite de intentos si la API no puede saber la dirección IP del cliente? | Los intentos se cuentan solo por email: todas las conexiones sin IP conocida comparten el contador de ese email. Riesgo aceptado **solo en ese caso**: alguien sin IP conocida puede bloquear durante 15 minutos ese email para las demás conexiones sin IP conocida (las que tienen IP no se ven afectadas). Queda un aviso en el log, sin el email. En la demo no debe ocurrir: la cabecera de la IP se comprueba antes de fusionar (Q-F01-01 del plan, T-F01-14) | RF-F01-02, §6 |
 | C-06 | Si llegan varios intentos de inicio de sesión a la vez, antes de que termine ninguno, ¿cuántos se comprueban? | Como mucho 5 por ventana: un intento cuenta desde que empieza. Si ya hay 5 fallidos o en curso, el siguiente se rechaza con "Demasiados intentos. Vuelve a intentarlo más tarde", aunque su contraseña sea correcta. Un intento que termina sin comprobar la contraseña (petición no válida o enviada desde otro origen) deja de contar. Solo cuentan como fallo las credenciales incorrectas, exista o no la cuenta | RF-F01-02, §6 |
+
+### Sesión 2026-12-22 (antes de T-F01-08)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-07 | La librería de autenticación envía el identificador de sesión en la cookie y, además, en el cuerpo de las respuestas de registro, inicio de sesión, consulta de la sesión y cambio de contraseña. Ese valor no basta para suplantar al usuario, porque la cookie va firmada. ¿Se acepta? | No: RNF-F01-02 dice que no es accesible desde JavaScript, y el cuerpo de una respuesta lo es. La API lo quita de todas las respuestas; la cookie no cambia. La web no lo necesita. El id interno del registro de la sesión sí puede aparecer: no sirve para autenticarse | CA-RNF-F01-02.1 |

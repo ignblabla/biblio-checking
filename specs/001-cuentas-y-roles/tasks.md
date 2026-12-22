@@ -146,6 +146,8 @@ graph LR
 - **Notas de T-F01-03:** en F02 (bibliotecas creadas desde la interfaz) hay que decidir si el nombre único de una
   biblioteca distingue mayúsculas y espacios ("Central" frente a "central "): la restricción actual solo rechaza
   nombres idénticos o en blanco.
+- **Notas de T-F01-07:** la protección de las cuentas de demo puede ir en el mismo *hook* de `/update-user` y
+  `/change-password`, justo después de comprobar la sesión.
 - **Commit:** `feat: cargar los datos iniciales y proteger las cuentas de demo`
 
 ### T-F01-10 · Web: navegación, registro e inicio de sesión · 🤖 · RF/RNF
@@ -163,12 +165,9 @@ graph LR
 - **Notas de T-F01-06:** el proxy de Vite no envía `X-Forwarded-For` y, en local, `obtenerIpCliente` devuelve
   `null`: los límites de registro e inicio de sesión cuentan sin IP (C-05). Activar `xfwd: true` en el proxy y
   comprobar con la API que la IP ya no es `null`. Amplía D-F00-07: proponer el texto del plan antes de cambiarlo.
-- **Notas de T-F01-07 (decidir y resolver ANTES de empezar esta tarea):**
-  1. Better Auth devuelve el token de sesión en el JSON de `sign-up`, `sign-in`, `get-session` y
-     `change-password`. No basta para suplantar (la cookie va firmada), pero RNF-F01-02 dice que el identificador
-     de sesión no es accesible desde JavaScript.
-  2. `/sign-up/email` acepta y guarda `image`, texto libre sin límite de longitud. No se puede rechazar todo campo
-     de más, porque CA-F01-01.6 exige aceptar `rol` e ignorarlo.
+- **Notas de T-F01-07:** el token en el JSON y los campos de más del registro y del inicio de sesión se resolvieron antes
+  de T-F01-08 (C-07, D-F01-03, D-F01-10). La web no debe usar `token`, aunque los tipos del cliente lo declaren, ni
+  enviar `rememberMe`, `callbackURL` o `image`: recibiría un `400`.
 - **Commit:** `feat: añadir la navegación, el registro y el inicio de sesión en la web`
 
 ### T-F01-11 · Web: perfil, administración y cuentas de demo · 🤖 · RF/RNF
@@ -177,6 +176,8 @@ graph LR
   datos de las cuentas de demo en `PaginaInicioSesion` cuando la API los devuelva.
 - **Fuera:** tests E2E (T-F01-12).
 - **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti, con las cuentas de demo.
+- **Notas de T-F01-07:** `/update-user` solo admite `name`. Los errores de campo llegan como `nombre`, `claveActual` y
+  `claveNueva`. El cuarto cambio de contraseña en 10 s desde una IP recibe un `429`.
 - **Commit:** `feat: añadir el perfil y la administración en la web`
 
 ### T-F01-12 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
@@ -187,6 +188,7 @@ graph LR
 - **Hecho cuando:** `pnpm e2e` en verde, con mutaciones que demuestren que los tests detectan fallos.
 - **Notas de T-F01-05:** los E2E con varios registros o inicios de sesión necesitan una IP aleatoria en
   `x-forwarded-for` (`extraHTTPHeaders` de Playwright), porque el limitador se guarda en la BD.
+- **Notas de T-F01-07:** más de 3 cambios de contraseña en 10 s necesitan IP distintas.
 - **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
 
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
