@@ -200,6 +200,8 @@ graph LR
 - **Notas de T-F01-06:** Better Auth lee `NODE_ENV` al importarse, antes de que `servidor.ts` cargue el `.env`
   con `process.loadEnvFile`: en local no sabe que está en desarrollo. Hoy no tiene efectos (`useSecureCookies` y
   `disableOriginCheck` van explícitos). Valorar `node --env-file-if-exists` en el script de arranque.
+- **Notas de T-F01-09:** añadir `bd:datos-iniciales` a CLAUDE.md y al README, y explicar que el `.env` necesita
+  `CLAVE_DEMO_ESTUDIANTE` y `CLAVE_DEMO_ADMINISTRADOR`.
 - **Commit:** `docs: actualizar el arranque local y la CI para F01`
 
 ### T-F01-14 · Render: variables, datos iniciales y cabecera de la IP · 🧑 · RF/RNF
@@ -219,6 +221,8 @@ graph LR
   confianza: comprobar que no existe en Render.
 - **Notas de T-F01-08:** la lista de bibliotecas se ordena con `COLLATE "es-x-icu"`. Comprobado en
   Neon el 2026-12-22: existe.
+- **Notas de T-F01-09:** con `MODO_DEMO=true`, las dos claves de demo deben existir en Render **antes** del build: sin ellas
+  fallan `bd:migrar`, `bd:datos-iniciales` y la API. Para cambiar una clave, desplegar con build; reiniciar no basta.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
