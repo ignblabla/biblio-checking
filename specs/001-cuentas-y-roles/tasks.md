@@ -173,10 +173,11 @@ graph LR
 - **Commit:** `feat: añadir la navegación, el registro y el inicio de sesión en la web`
 
 ### T-F01-11 · Web: perfil, administración y cuentas de demo · 🤖 · RF/RNF
-- **Requisitos:** RF-F01-04 a RF-F01-07 · **Plan:** D-F01-12, D-F01-13, D-F01-14
+- **Requisitos:** RF-F01-04 a RF-F01-07, RNF-F01-06 y RNF-F01-07 (parciales) · **Plan:** D-F01-12, D-F01-13, D-F01-14
 - **Alcance:** `PaginaPerfil`, `PaginaAdministracion` (lista, mensaje sin asignaciones, "No tienes permiso"),
   datos de las cuentas de demo en `PaginaInicioSesion` cuando la API los devuelva.
-- **Fuera:** tests E2E (T-F01-12).
+- **Fuera:** tests E2E (T-F01-12), salvo añadir a la API simulada de `e2e/navegacion.spec.ts` las dos consultas
+  nuevas.
 - **Hecho cuando:** tests unitarios en verde y verificación en el navegador por ti, con las cuentas de demo.
 - **Notas de T-F01-07:** `/update-user` solo admite `name`. Los errores de campo llegan como `nombre`, `claveActual` y
   `claveNueva`. El cuarto cambio de contraseña en 10 s desde una IP recibe un `429`.
@@ -205,6 +206,11 @@ graph LR
   También del foco tras "Reintentar" y de axe fuera de la página de inicio, con y sin errores visibles. Las
   mutaciones de `Formulario`, `BotonCierreSesion`, `AvisoSesion` y el foco necesitan un navegador: el script común
   solo ejecuta Vitest, así que hay que decidir cómo se prueban.
+- **Notas de T-F01-11:** E2E del perfil: foco, campos y avisos tras guardar, también dos veces seguidas y con un fallo
+  después; error en la contraseña actual; dos pestañas (la otra sigue con la sesión si no consulta durante el cambio)
+  y otro dispositivo. Administración: carga, "Reintentar" y su foco, `401` y `403`. Cuentas de demo con y sin
+  `MODO_DEMO`. axe con el campo oculto del gestor de contraseñas. Altura mínima de 24 px; valorar el enlace de
+  `PaginaNoEncontrada`.
 - **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
 
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
@@ -255,4 +261,7 @@ graph LR
 - **Alcance:** `specs/001-cuentas-y-roles/traceability.md` como la de F00: criterio → prueba, lectura inversa,
   parciales, desviaciones y registro de revisiones (clon limpio, Render, Q-F01-01).
 - **Hecho cuando:** matriz validada, `spec.md` en "implementada" y T-F01-16 ✅.
+- **Notas de T-F01-11:** anotar como limitación conocida de CA-F01-04.3 la carrera del cambio de contraseña (plan §10,
+  casos A y B; C-17), que se revisa en M10. Anotar también el resultado de la prueba manual con un gestor de
+  contraseñas.
 - **Commit:** `docs: añadir la matriz de trazabilidad de F01`

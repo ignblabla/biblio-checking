@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.6** · Fecha: 2026-12-22 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08; v0.6: navegación, estados de la sesión en la web y envío de formularios, C-08 a C-15, al preparar T-F01-10)
+> Estado: **v0.7** · Fecha: 2026-12-23 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08; v0.6: navegación, estados de la sesión en la web y envío de formularios, C-08 a C-15, al preparar T-F01-10; v0.7: perfil, administración y cuentas de demo en la web, C-16 a C-21, al preparar T-F01-11)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -189,6 +189,12 @@ El email no se puede cambiar. (HU-F01-03)
   Given Ana tiene la sesión iniciada
   When intenta cambiar la contraseña por una de 14 caracteres
   Then el cambio se rechaza con el mismo motivo que en el registro
+- **CA-F01-04.6** (guardar sin salir del perfil)
+  Given Ana está en su perfil
+  When guarda un cambio de nombre o de contraseña
+  Then ve un mensaje que lo confirma, también anunciado a los lectores de pantalla, sin que el foco se mueva
+  And puede volver a guardar, y los campos de contraseña quedan vacíos
+  And si un envío posterior falla, el mensaje de confirmación anterior desaparece
 
 ### RF-F01-05 · Acceso según la sesión y el rol
 Las zonas privadas solo son accesibles con sesión, y la administración solo para administradores. (HU-F01-02, HU-F01-04)
@@ -242,6 +248,16 @@ En la administración, un administrador ve el nombre de las bibliotecas que tien
   Given un administrador sin ninguna asignación
   When abre la administración
   Then ve el mensaje "No tienes bibliotecas asignadas"
+- **CA-F01-06.4** (carga y fallo)
+  Given un administrador abre la administración
+  When las bibliotecas aún no han llegado
+  Then ve "Cargando las bibliotecas…"
+  And si no llegan en 6 segundos o la petición falla, ve "No se puede conectar con el servidor" y puede reintentar
+- **CA-F01-06.5** (sesión o rol cambiados)
+  Given un usuario al que la web todavía muestra como administrador
+  When pide sus bibliotecas y el servidor responde que no hay sesión o que su rol no tiene permiso
+  Then no ve ningún dato de la administración
+  And se le pide iniciar sesión o se le indica que no tiene permiso, según corresponda
 
 ### RF-F01-07 · Cuentas de demo
 La demo incluye una cuenta de demo de estudiante y otra de administrador, que no se pueden modificar.
@@ -261,6 +277,11 @@ La demo incluye una cuenta de demo de estudiante y otra de administrador, que no
   Given la aplicación en local con los datos iniciales cargados
   Then las cuentas de demo existen y se puede iniciar sesión con ellas
   And sus datos de acceso están en el README, no en la página de inicio de sesión
+- **CA-F01-07.4** (avisos de las cuentas de demo)
+  Given la evaluadora abre el perfil de una cuenta de demo
+  Then lee "Las cuentas de demo no se pueden modificar" antes de los formularios
+  And si los datos de acceso no se pueden cargar en el inicio de sesión, el formulario funciona igual y no se muestra
+  ningún error
 
 ## 5. Requisitos no funcionales
 
@@ -311,6 +332,10 @@ Criterios de los RNF verificables por test:
 - **Administrador sin asignaciones:** CA-F01-06.3.
 - **Registro que se completa después del límite de 15 segundos:** al reintentar, recibe "Ya existe una cuenta con
   ese email" y tiene a la vista el enlace para iniciar sesión, que conserva la página pedida.
+- **Cambio de contraseña que se completa después del límite de 15 segundos:** el usuario ve "No se puede conectar con el
+  servidor", pero su sesión anterior ya no vale: la siguiente acción le pide iniciar sesión, con la contraseña nueva.
+- **Consulta de la sesión que coincide con un cambio de contraseña:** puede cerrar la sesión también en el navegador que la
+  cambió (C-17).
 
 ## 7. Fuera de alcance
 
@@ -390,3 +415,14 @@ Ninguna. Todas resueltas en §9.
 | C-13 | ¿Qué recibe quien escribe mal el email al iniciar sesión? | El error junto al campo | Nuevo CA-F01-02.7 |
 | C-14 | ¿Cuánto se espera al enviar un formulario y qué se conserva? | 15 segundos. Se conservan todos los campos, también la contraseña, solo mientras la página está abierta | RNF-F01-07, CA-RNF-F01-07.1, §6 |
 | C-15 | ¿Qué pasa si se envía varias veces? | Una sola petición; el botón conserva el foco | RNF-F01-07, CA-RNF-F01-07.2 |
+
+### Sesión 2026-12-23 (al preparar T-F01-11)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-16 | ¿Qué pasa tras guardar en el perfil, si el usuario se queda en la página? | Mensaje visible y anunciado, foco quieto, contraseñas vacías y se puede volver a guardar. Cada formulario es independiente | Nuevo CA-F01-04.6 |
+| C-17 | ¿Qué se ve tras cambiar la contraseña en este dispositivo y en los demás? | Aquí: "Contraseña cambiada. Se ha cerrado la sesión en tus otros dispositivos". En los demás, la siguiente acción pide iniciar sesión, sin explicar el motivo. Otra pestaña del mismo navegador conserva la sesión, salvo que la consulte durante el cambio: riesgo aceptado, limitación conocida de CA-F01-04.3 | §6 |
+| C-18 | ¿Qué ve una cuenta de demo en su perfil? | Un aviso antes de los formularios, que siguen utilizables | Nuevo CA-F01-07.4 |
+| C-19 | ¿Y la administración mientras carga, si falla o si la sesión o el rol han cambiado? | Aviso de carga; a los 6 segundos o si falla, mensaje y "Reintentar"; si el servidor rechaza la petición, se vuelve a comprobar la sesión una sola vez | Nuevos CA-F01-06.4 y CA-F01-06.5 |
+| C-20 | ¿Y si las cuentas de demo no se pueden cargar en el inicio de sesión? | No se muestra nada | CA-F01-07.4 |
+| C-21 | Si se pide iniciar sesión al guardar en el perfil, ¿se conserva lo escrito? | No. Las contraseñas no se guardan en ningún sitio | Ninguno |
