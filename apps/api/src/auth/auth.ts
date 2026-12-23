@@ -43,6 +43,7 @@ const MAXIMO_REGISTROS = 10;
 
 const RUTA_REGISTRO = '/sign-up/email';
 const RUTA_INICIO_SESION = '/sign-in/email';
+const RUTA_CIERRE_SESION = '/sign-out';
 const RUTA_CAMBIO_NOMBRE = '/update-user';
 const RUTA_CAMBIO_CLAVE = '/change-password';
 
@@ -230,6 +231,14 @@ export function crearAuth(
     if (ctx.path === RUTA_REGISTRO) return validarRegistro(comoObjeto(ctx.body));
     if (ctx.path === RUTA_INICIO_SESION) {
       return comprobarInicioSesion(comoObjeto(ctx.body), ctx.headers);
+    }
+    if (ctx.path === RUTA_CIERRE_SESION) {
+      // D-F01-10: la librería ignora un fallo al borrar la sesión y responde 200. Aquí el error sale antes de que borre la
+      // cookie (CA-F01-03.6). Sin cookie o con una firma no válida no hay token, y sigue la librería.
+      const { authCookies, internalAdapter, secret } = ctx.context;
+      const token = await ctx.getSignedCookie(authCookies.sessionToken.name, secret);
+      if (token) await internalAdapter.deleteSession(token);
+      return undefined;
     }
     if (ctx.path === RUTA_CAMBIO_NOMBRE || ctx.path === RUTA_CAMBIO_CLAVE) {
       // Los *hooks* se ejecutan antes que la comprobación de sesión de la librería: sin esto, una petición sin sesión y

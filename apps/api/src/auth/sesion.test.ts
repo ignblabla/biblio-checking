@@ -21,11 +21,13 @@ import {
   iniciarSesionAna,
   MINUTO_MS,
   moverSesion,
+  NOMBRE_COOKIE_SESION,
   NOMBRE_COOKIE_SESION_SEGURA,
   obtenerAtributos,
   obtenerCaducidad,
   obtenerCookieSesion,
   obtenerSesion,
+  obtenerSetCookies,
   registrar,
   registrarAna,
   RUTA_ACTUALIZAR_USUARIO,
@@ -157,6 +159,58 @@ describe('RF-F01-03 · cierre y caducidad de la sesión', () => {
     expect(obtenerAtributos(buscarSetCookieSesion(cierre) ?? '')).toContain('max-age=0');
     expect(await obtenerSesion(app, ana.cookie, ip)).toBeNull();
     expect(await obtenerCaducidad(conexion, ana.token)).toBeUndefined();
+  });
+
+  /** Cierre sin nada que borrar: responde como cualquier cierre, con todas sus cookies caducadas. */
+  function comprobarCierreCorrecto(cierre: LightMyRequestResponse): void {
+    expect(cierre.statusCode).toBe(200);
+    expect(cierre.json()).toEqual({ success: true });
+    expect(buscarSetCookieSesion(cierre)).toBeDefined();
+    for (const setCookie of obtenerSetCookies(cierre)) {
+      expect(obtenerAtributos(setCookie)).toContain('max-age=0');
+    }
+  }
+
+  test('CA-F01-03.1: cerrar sin cookie responde 200 y no cierra la sesión de nadie', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const ana = await iniciarSesionAna(app, conexion, recursos, ip);
+
+    const cierre = await app.inject({
+      method: 'POST',
+      url: RUTA_CIERRE_SESION,
+      headers: { origin: ORIGEN_WEB, 'x-forwarded-for': ip },
+    });
+
+    comprobarCierreCorrecto(cierre);
+    expect(await obtenerSesion(app, ana.cookie, ip)).toMatchObject({ user: { name: 'Ana' } });
+  });
+
+  test('CA-F01-03.1: cerrar con el token de Ana y una firma no válida responde 200 y no cierra su sesión', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const ana = await iniciarSesionAna(app, conexion, recursos, ip);
+    // Se cambia el primer carácter de la firma: con otra longitud o sin el `=` final, se rechazaría por el formato.
+    const valor = decodeURIComponent(ana.cookie.slice(`${NOMBRE_COOKIE_SESION}=`.length));
+    const firma = valor.slice(ana.token.length + 1);
+    const firmaFalsa = `${firma.startsWith('A') ? 'B' : 'A'}${firma.slice(1)}`;
+    expect(firmaFalsa).toMatch(/^.{43}=$/);
+    const cookieFalsa = `${NOMBRE_COOKIE_SESION}=${encodeURIComponent(`${ana.token}.${firmaFalsa}`)}`;
+
+    const cierre = await enviarConSesion(app, RUTA_CIERRE_SESION, cookieFalsa, {}, ip);
+
+    comprobarCierreCorrecto(cierre);
+    expect(await obtenerSesion(app, ana.cookie, ip)).toMatchObject({ user: { name: 'Ana' } });
+  });
+
+  test('CA-F01-03.1: cerrar una sesión ya borrada responde 200', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    const ana = await iniciarSesionAna(app, conexion, recursos, ip);
+    comprobarCierreCorrecto(await enviarConSesion(app, RUTA_CIERRE_SESION, ana.cookie, {}, ip));
+    expect(await obtenerCaducidad(conexion, ana.token)).toBeUndefined();
+
+    comprobarCierreCorrecto(await enviarConSesion(app, RUTA_CIERRE_SESION, ana.cookie, {}, ip));
   });
 
   test('CA-F01-03.2: una sesión cuyo último uso fue hace 7 días ha caducado', async () => {

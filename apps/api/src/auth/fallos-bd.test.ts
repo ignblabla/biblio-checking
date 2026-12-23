@@ -6,10 +6,16 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import {
+  buscarSetCookieSesion,
   CLAVE_ANA,
   crearRecursosDePrueba,
+  enviarConSesion,
   iniciarSesionAna,
+  obtenerAtributos,
+  obtenerSesion,
+  obtenerSetCookies,
   type Registro,
+  RUTA_CIERRE_SESION,
 } from '../pruebas/auth-de-prueba.ts';
 import { type BdTemporal, crearBdTemporal } from '../pruebas/bd-temporal.ts';
 import { crearConfigDePrueba, ORIGEN_WEB } from '../pruebas/config-de-prueba.ts';
@@ -37,6 +43,19 @@ function rechazar(tabla: Tabla): Fallo {
     codigo: '23514',
     romper: `alter table "${tabla}" add constraint fallo_de_prueba check (false) not valid`,
     reparar: `alter table "${tabla}" drop constraint fallo_de_prueba`,
+  };
+}
+
+/** La tabla se puede leer y escribir, pero rechaza los borrados. */
+function rechazarBorrado(tabla: Tabla): Fallo {
+  return {
+    nombre: `la tabla ${tabla} rechaza los borrados`,
+    codigo: 'P0001',
+    romper: `create function fallo_de_prueba() returns trigger language plpgsql
+        as $$ begin raise exception 'borrado rechazado'; end $$;
+      create trigger fallo_de_prueba before delete on "${tabla}"
+        for each row execute function fallo_de_prueba()`,
+    reparar: `drop trigger fallo_de_prueba on "${tabla}"; drop function fallo_de_prueba()`,
   };
 }
 
@@ -83,7 +102,10 @@ const CASOS: Record<(typeof RUTAS_EXPUESTAS)[number]['ruta'], [Caso, ...Caso[]]>
       datos: ({ ip }) => [TOKEN_SESION, ip, NAVEGADOR],
     },
   ],
-  '/sign-out': [{ fallo: ocultar('session'), cuerpo: () => ({}), datos: ({ token }) => [token] }],
+  '/sign-out': [
+    { fallo: ocultar('session'), cuerpo: () => ({}), datos: ({ token }) => [token] },
+    { fallo: rechazarBorrado('session'), cuerpo: () => ({}), datos: ({ token }) => [token] },
+  ],
   '/get-session': [{ fallo: ocultar('session'), datos: ({ token }) => [token] }],
   '/update-user': [
     {
@@ -225,15 +247,37 @@ describe('fallos de la BD en las rutas con sesión o credenciales', () => {
       // Para diagnosticar: un mismo registro lleva el idPeticion y el código de PostgreSQL.
       expect(dePeticion().flatMap(obtenerCodigos)).toContain(fallo.codigo);
 
-      // El cierre de sesión responde 200 aunque falle la BD: se corrige aparte (CA-F01-03.6).
-      if (url !== `${RUTA_AUTH}/sign-out`) {
-        expect(respuesta?.statusCode).toBe(500);
-        expect(respuesta?.json()).toEqual({
-          error: { codigo: 'ERROR_INTERNO', mensaje: 'Error interno del servidor', idPeticion },
-        });
-      }
+      expect(respuesta?.statusCode).toBe(500);
+      expect(respuesta?.json()).toEqual({
+        error: { codigo: 'ERROR_INTERNO', mensaje: 'Error interno del servidor', idPeticion },
+      });
     },
   );
+
+  test('CA-F01-03.6: si la BD no borra la sesión, responde 500 sin tocar la cookie, la sesión sigue valiendo y el cierre se puede repetir', async () => {
+    const { app } = recursos.crearAppDePrueba(crearConfigDePrueba({ urlBd: temporal.urlBd }));
+    const ip = recursos.nuevaIp();
+    const { cookie } = await iniciarSesionAna(app, temporal.conexion, recursos, ip);
+    const cerrar = () => enviarConSesion(app, RUTA_CIERRE_SESION, cookie, {}, ip);
+
+    const fallo = rechazarBorrado('session');
+    await temporal.conexion.pool.query(fallo.romper);
+    try {
+      const fallido = await cerrar();
+      expect(fallido.statusCode).toBe(500);
+      expect(fallido.json()).toMatchObject({ error: { codigo: 'ERROR_INTERNO' } });
+      expect(obtenerSetCookies(fallido)).toEqual([]);
+      // Con la BD todavía rota: solo falla el borrado, no la lectura.
+      expect(await obtenerSesion(app, cookie, ip)).toMatchObject({ user: { name: 'Ana' } });
+    } finally {
+      await temporal.conexion.pool.query(fallo.reparar);
+    }
+
+    const repetido = await cerrar();
+    expect(repetido.statusCode).toBe(200);
+    expect(obtenerAtributos(buscarSetCookieSesion(repetido) ?? '')).toContain('max-age=0');
+    expect(await obtenerSesion(app, cookie, ip)).toBeNull();
+  });
 
   test('D-F01-10: un error no previsto se registra una vez, con su tipo y el lugar del fallo', async () => {
     const { app, registros } = recursos.crearAppDePrueba(
