@@ -20,7 +20,7 @@
 | T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ✅ |
 | T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06, RNF-F01-07 | ✅ |
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ✅ |
-| T-F01-12 | Tests E2E con la API real | 🤖 | 11 | RF-F01-01 a RF-F01-07 | ⬜ |
+| T-F01-12 | Tests E2E con la API real | 🤖 | 11 | RF-F01-01 a RF-F01-07 | ✅ |
 | T-F01-17 | Tests E2E de foco, avisos y accesibilidad | 🤖 | 12 | RF-F01-01 a RF-F01-07, RNF-F01-06, RNF-F01-07 | ⬜ |
 | T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 17 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
 | T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ⬜ |
@@ -269,6 +269,9 @@ graph LR
   `ERROR [Better Auth]` sin pasar por el log de Fastify, en contra de D-F01-10. **Resuelto antes de T-F01-12:** otras
   líneas sí llevaban datos personales. Ya no se escribe nada en la consola, y cualquier test de la API que lo haga
   falla. Las claves de demo de Render, sin espacios dobles: la web los mostraría como uno solo.
+- **Notas de T-F01-12:** comprobar que en Render no existen `BETTER_AUTH_SECRETS`, `BETTER_AUTH_TELEMETRY` ni
+  `BETTER_AUTH_TELEMETRY_ENDPOINT`: la primera sustituiría a `BETTER_AUTH_SECRET`, y las otras dos juntas activarían la
+  telemetría aunque `auth.ts` la desactive. Las claves de demo de los E2E están en el repositorio: no usarlas en Render.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
