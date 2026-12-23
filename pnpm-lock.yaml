@@ -286,6 +286,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      compartido:
+        specifier: workspace:*
+        version: link:../packages/compartido
 
   packages/compartido:
     dependencies:

@@ -1,12 +1,9 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page, type Route, test } from '@playwright/test';
+import { comprobarAxe } from './axe.ts';
 
 const RUTA_SALUD = '/api/salud';
 
 const TEXTO_COMPROBANDO = 'Comprobando el estado del sistema…';
-
-/** Reglas A y AA de WCAG 2.0, 2.1 y 2.2, más las de buenas prácticas de axe (D-F00-22). */
-const REGLAS_AXE = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 const responderOperativo = (route: Route) =>
   route.fulfill({ status: 200, json: { estado: 'ok', bd: 'ok', version: 'abc1234' } });
@@ -133,14 +130,7 @@ test.describe('RNF-F00-09 · Accesibilidad base', () => {
       await abrirInicio(page, responder);
       await expect(page.getByRole('status')).toHaveText(texto);
 
-      const { violations, passes, incomplete } = await new AxeBuilder({ page })
-        .withTags(REGLAS_AXE)
-        .analyze();
-
-      expect(violations).toEqual([]);
-      // Una regla que axe no puede evaluar no cuenta como infracción: el contraste debe estar evaluado.
-      expect(passes.map(({ id }) => id)).toContain('color-contrast');
-      expect(incomplete.map(({ id }) => id)).not.toContain('color-contrast');
+      await comprobarAxe(page);
     });
   }
 });

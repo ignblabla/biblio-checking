@@ -1,4 +1,5 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { ApiSimulada, SESION, USUARIO } from './api-simulada.ts';
 import {
   biblioteca,
   botonCierre,
@@ -348,4 +349,81 @@ test.describe('RF-F01-07 · Cuentas de demo', () => {
       await expect(navegacion(otroDispositivo).getByText(nombre, { exact: true })).toBeVisible();
     });
   }
+});
+
+test.describe('D-F01-16 · API simulada', () => {
+  type Llamada = { operacion: string; estado: number; cuerpo: unknown };
+
+  /** Hace desde la página, y en este orden, una petición a cada ruta de Better Auth que simula `ApiSimulada`. */
+  async function llamarRutasAuth(page: Page): Promise<Llamada[]> {
+    const email = crearEmail();
+    const clave = 'una clave de prueba';
+    const claveNueva = 'una clave nueva de prueba';
+    const peticiones = [
+      { ruta: 'sign-up/email', datos: { email, name: 'Ana', password: clave } },
+      { ruta: 'get-session' },
+      { ruta: 'update-user', datos: { name: 'Ana María' } },
+      { ruta: 'change-password', datos: { currentPassword: clave, newPassword: claveNueva } },
+      { ruta: 'sign-out', datos: {} },
+      { ruta: 'sign-in/email', datos: { email, password: claveNueva } },
+    ];
+
+    await page.goto('/');
+    return page.evaluate(async (lista) => {
+      const llamadas = [];
+      for (const { ruta, datos } of lista) {
+        const respuesta = await fetch(
+          `/api/auth/${ruta}`,
+          datos && {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(datos),
+          },
+        );
+        const cuerpo: unknown = await respuesta.json();
+        llamadas.push({ operacion: ruta, estado: respuesta.status, cuerpo });
+      }
+      return llamadas;
+    }, peticiones);
+  }
+
+  /** Nombres de los campos, ordenados, también los de los objetos anidados: `user`, `user.email`… */
+  function listarCampos(valor: unknown, prefijo = ''): string[] {
+    if (typeof valor !== 'object' || valor === null) return [];
+    return Object.entries(valor)
+      .flatMap(([nombre, contenido]) => [
+        `${prefijo}${nombre}`,
+        ...listarCampos(contenido, `${prefijo}${nombre}.`),
+      ])
+      .sort();
+  }
+
+  const resumir = (llamadas: Llamada[]) =>
+    llamadas.map(({ operacion, estado, cuerpo }) => ({
+      operacion,
+      estado,
+      campos: listarCampos(cuerpo),
+    }));
+
+  test('D-F01-16: las respuestas de Better Auth tienen los mismos campos en la API real y en la simulada', async ({
+    page,
+    otroDispositivo,
+  }) => {
+    const simulada = new ApiSimulada();
+    await otroDispositivo.route('**/api/**', (route) => simulada.responder(route));
+
+    const reales = await llamarRutasAuth(page);
+    const simuladas = await llamarRutasAuth(otroDispositivo);
+
+    // Las reales son correctas: dos errores también tendrían los mismos campos.
+    expect(reales.map(({ estado }) => estado)).toEqual([200, 200, 200, 200, 200, 200]);
+    expect(resumir(simuladas)).toEqual(resumir(reales));
+
+    // La sesión real, con los campos exactos de las dos constantes que usan los demás tests.
+    const sesionReal = reales.find(({ operacion }) => operacion === 'get-session')?.cuerpo;
+    expect(listarCampos(sesionReal)).toEqual(listarCampos({ session: SESION, user: USUARIO }));
+    // Las simuladas las ha respondido `ApiSimulada`, y ninguna ha llegado a la API real.
+    expect(simulada.contar('POST /api/auth/sign-up/email')).toBe(1);
+    expect(simulada.noPrevistas).toEqual([]);
+  });
 });
