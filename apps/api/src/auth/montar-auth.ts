@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   CODIGO_ERROR_INTERNO,
   CODIGO_PETICION_NO_VALIDA,
+  crearRespuestaError,
   MENSAJE_ERROR_INTERNO,
   MENSAJE_PETICION_NO_VALIDA,
 } from '../plugins/errores.ts';
@@ -15,7 +16,7 @@ export const RUTA_AUTH = '/api/auth';
  * Lista cerrada de rutas de Better Auth que se exponen (plan de F01, §5, D-F01-10). La librería ofrece más (p. ej.
  * `/verify-password`, que esquivaría el límite de `/change-password`): usar otra exige añadirla antes al plan.
  */
-const RUTAS_EXPUESTAS = [
+export const RUTAS_EXPUESTAS = [
   { metodo: 'POST', ruta: '/sign-up/email' },
   { metodo: 'POST', ruta: '/sign-in/email' },
   { metodo: 'POST', ruta: '/sign-out' },
@@ -214,7 +215,16 @@ async function responderAuth(
   auth: ManejadorAuth,
   urlPublica: string,
 ): Promise<FastifyReply> {
-  const respuesta = await auth.handler(crearPeticionAuth(request, urlPublica));
+  let respuesta: Response;
+  try {
+    respuesta = await auth.handler(crearPeticionAuth(request, urlPublica));
+  } catch (error) {
+    // Lo que la librería no ha previsto, p. ej. un fallo de la BD (`onAPIError.throw`, D-F01-10).
+    request.log.error({ err: error }, 'error no previsto de better auth');
+    return reply
+      .code(500)
+      .send(crearRespuestaError(request, CODIGO_ERROR_INTERNO, MENSAJE_ERROR_INTERNO));
+  }
 
   if (respuesta.status < 400) {
     const texto = await respuesta.text();

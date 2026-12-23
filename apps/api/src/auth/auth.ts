@@ -14,6 +14,7 @@ import type { ZodError } from 'zod';
 import type { ConexionBd } from '../bd/conexion.ts';
 import * as esquema from '../bd/esquema.ts';
 import type { Config } from '../config.ts';
+import { describirError, type DescripcionError, obtenerLogPeticion } from '../plugins/logs.ts';
 import { obtenerIpCliente, opcionesIpCliente } from './ip-cliente.ts';
 import { crearLimiteInicioSesion } from './limite-inicio-sesion.ts';
 import {
@@ -53,16 +54,9 @@ const CAMPOS_CAMBIO_NOMBRE = ['name'];
 /** Lo que Better Auth necesita del log de la app: sus niveles, sin `success` (D-F01-10). */
 export type LogAuth = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error'>;
 
-/** Nombre y código de un error, sin su mensaje ni su detalle (pueden contener el email, D-F01-10). */
-function resumirErrores(
-  argumentos: readonly unknown[],
-): Array<{ nombre: string; codigo?: string }> {
-  return argumentos
-    .filter((argumento): argumento is Error => argumento instanceof Error)
-    .map((error) => {
-      const codigo: unknown = 'code' in error ? error.code : undefined;
-      return typeof codigo === 'string' ? { nombre: error.name, codigo } : { nombre: error.name };
-    });
+/** Errores que la librería pasa a su log, solo con la lista cerrada de D-F00-06. Lo demás que pase no se escribe. */
+function describirErrores(argumentos: readonly unknown[]): DescripcionError[] {
+  return argumentos.filter((argumento) => argumento instanceof Error).map(describirError);
 }
 
 /** Convierte los errores de un esquema compartido en `campos`: el primer mensaje de cada campo (D-F01-10). */
@@ -281,10 +275,9 @@ export function crearAuth(
         message: 'User already exists. Use another email.',
       });
     }
-    throw new APIError('INTERNAL_SERVER_ERROR', {
-      code: 'FAILED_TO_CREATE_USER',
-      message: 'Failed to create user',
-    });
+    // No es un `APIError`: la librería respondería con su cuerpo, pero con el 422 del endpoint. Así llega a
+    // `montar-auth.ts`, que responde 500.
+    throw new Error('better auth no ha podido crear el usuario');
   }
 
   /** *Hook* `after` propio: elige el tratamiento según la ruta. */
@@ -351,11 +344,15 @@ export function crearAuth(
       disableOriginCheck: false,
     },
     hooks: { before: antesDeAuth, after: despuesDeAuth },
-    // D-F01-10: los logs de la librería van al log de la app, sin el detalle de los errores.
+    // D-F01-10: los errores no previstos llegan a `montar-auth.ts`. Sin esto, la librería los escribe en la consola, con
+    // los parámetros de la consulta (email, hash, token).
+    onAPIError: { throw: true },
+    // D-F01-10: los logs de la librería van al de la petición en curso, sin el detalle de los errores.
     logger: {
       level: 'warn',
       log: (nivel, mensaje, ...argumentos: unknown[]) => {
-        log[nivel]({ origen: 'better-auth', errores: resumirErrores(argumentos) }, mensaje);
+        const destino = obtenerLogPeticion() ?? log;
+        destino[nivel]({ origen: 'better-auth', errores: describirErrores(argumentos) }, mensaje);
       },
     },
     telemetry: { enabled: false },

@@ -15,6 +15,7 @@ import { registrarAdministracion } from './modulos/administracion/ruta.ts';
 import { registrarCuentasDemo } from './modulos/cuentas-demo/ruta.ts';
 import { registrarRutaSalud } from './modulos/salud/ruta.ts';
 import { registrarErrores, responderError } from './plugins/errores.ts';
+import { ejecutarConLogPeticion, OPCIONES_LOG_ERRORES } from './plugins/logs.ts';
 import { registrarWeb, RUTA_WEB } from './plugins/web.ts';
 
 /** Cabecera con el identificador de petición, de entrada y de salida (D-F00-06). */
@@ -97,6 +98,7 @@ class RegistroPeticiones extends LogController {
 export function construirApp(config: Config, opciones: OpcionesApp = {}): FastifyInstance {
   const app = fastify({
     logger: {
+      ...OPCIONES_LOG_ERRORES,
       level: config.nivelLog,
       redact: RUTAS_OCULTAS_LOG,
       ...(opciones.destinoLog ? { stream: opciones.destinoLog } : {}),
@@ -119,6 +121,11 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header(CABECERA_ID_PETICION, request.id);
+  });
+  // El log de la petición, para Better Auth (D-F01-10). En `preHandler`, con el cuerpo ya leído: antes, los eventos de
+  // esa lectura podrían perder el contexto.
+  app.addHook('preHandler', (request, _reply, done) => {
+    ejecutarConLogPeticion(request.log, done);
   });
 
   // Antes de crear la conexión a la BD: si lanza `ErrorWeb`, no queda nada abierto.
