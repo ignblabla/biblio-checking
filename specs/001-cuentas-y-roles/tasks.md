@@ -20,8 +20,9 @@
 | T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ✅ |
 | T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06, RNF-F01-07 | ✅ |
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ✅ |
-| T-F01-12 | Tests E2E y de accesibilidad | 🤖 | 11 | RF-F01-01 a RF-F01-07, RNF-F01-06 | ⬜ |
-| T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 12 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
+| T-F01-12 | Tests E2E con la API real | 🤖 | 11 | RF-F01-01 a RF-F01-07 | ⬜ |
+| T-F01-17 | Tests E2E de foco, avisos y accesibilidad | 🤖 | 12 | RF-F01-01 a RF-F01-07, RNF-F01-06, RNF-F01-07 | ⬜ |
+| T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 17 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
 | T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ⬜ |
 | T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ⬜ |
 | T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
@@ -33,7 +34,7 @@ graph LR
   T05 --> T06 & T07 & T08
   T07 & T08 --> T09
   T06 --> T10
-  T09 & T10 --> T11 --> T12 --> T13 --> T14 --> T15 --> T16
+  T09 & T10 --> T11 --> T12 --> T17 --> T13 --> T14 --> T15 --> T16
 ```
 
 ---
@@ -189,29 +190,43 @@ graph LR
   cómo se anuncia que el cambio se ha guardado.
 - **Commit:** `feat: añadir el perfil y la administración en la web`
 
-### T-F01-12 · Tests E2E y de accesibilidad · 🤖 · RF/RNF
-- **Requisitos:** los criterios marcados como E2E en el plan §8, CA-RNF-F01-06.1 · **Plan:** §8, D-F00-22
-- **Alcance:** especificaciones de Playwright para registro, inicio y cierre de sesión, perfil, acceso según
-  el rol, administración y cuentas de demo; axe en las cuatro páginas, con errores visibles.
-- **Fuera:** repetir en E2E lo que ya prueban los tests de integración (límites, caducidad).
-- **Hecho cuando:** `pnpm e2e` en verde, con mutaciones que demuestren que los tests detectan fallos.
+### T-F01-12 · Tests E2E con la API real · 🤖 · RF
+- **Requisitos:** los criterios marcados como E2E en el plan §8 que recorren web, API y BD · **Plan:** §8, D-F00-22,
+  D-F01-16
+- **Alcance:** BD propia de los E2E (D-F01-16) y recorridos con la API real: registro, inicio y cierre de sesión,
+  perfil, acceso según el rol, administración y cuentas de demo.
+- **Fuera:** repetir en E2E lo que ya prueban los tests de integración (límites, caducidad); foco, avisos y axe
+  (T-F01-17).
+- **Hecho cuando:** `pnpm e2e` en verde sin cambiar la BD local, con mutaciones que demuestren que los tests detectan
+  fallos.
 - **Notas de T-F01-05:** los E2E con varios registros o inicios de sesión necesitan una IP aleatoria en
   `x-forwarded-for` (`extraHTTPHeaders` de Playwright), porque el limitador se guarda en la BD.
 - **Notas de T-F01-07:** más de 3 cambios de contraseña en 10 s necesitan IP distintas.
 - **Notas de T-F01-09:** Playwright fija `MODO_DEMO=false` y las claves de demo vacías: hay que cambiarlo para probar
   las cuentas de demo.
+- **Notas de T-F01-11:** error en la contraseña actual; dos pestañas (la otra sigue con la sesión si no consulta durante
+  el cambio) y otro dispositivo. Cuentas de demo con `MODO_DEMO`.
+- **Commit:** `test: añadir los tests E2E de F01 con la API real`
+
+### T-F01-17 · Tests E2E de foco, avisos y accesibilidad · 🤖 · RF/RNF
+- **Requisitos:** los criterios E2E del plan §8 que no cubre T-F01-12, CA-RNF-F01-06.1 · **Plan:** §8, D-F01-13,
+  D-F01-16
+- **Alcance:** con la API simulada, foco, avisos, esperas, fallos y envíos repetidos; axe en las páginas de F01, con y
+  sin errores visibles; tamaño mínimo del enlace de `PaginaNoEncontrada`.
+- **Fuera:** repetir lo que ya prueban T-F01-12 y los tests de integración.
+- **Hecho cuando:** `pnpm e2e` en verde, con mutaciones de `Formulario`, `BotonCierreSesion`, `AvisoSesion` y el foco
+  detectadas.
 - **Notas de T-F01-10:** añadir E2E de CA-F01-05.5, CA-RNF-F01-06.2 y CA-RNF-F01-07.2 (doble Intro); de que el
   formulario conserva lo escrito y el foco cuando llega la respuesta de la sesión; del fallo posterior
   (CA-F01-05.7) y del cierre fallido (CA-F01-03.6).
   También del foco tras "Reintentar" y de axe fuera de la página de inicio, con y sin errores visibles. Las
   mutaciones de `Formulario`, `BotonCierreSesion`, `AvisoSesion` y el foco necesitan un navegador: el script común
-  solo ejecuta Vitest, así que hay que decidir cómo se prueban.
+  se amplía para ejecutar Playwright, en un commit `chore` anterior a T-F01-12.
 - **Notas de T-F01-11:** E2E del perfil: foco, campos y avisos tras guardar, también dos veces seguidas y con un fallo
-  después; error en la contraseña actual; dos pestañas (la otra sigue con la sesión si no consulta durante el cambio)
-  y otro dispositivo. Administración: carga, "Reintentar" y su foco, `401` y `403`. Cuentas de demo con y sin
-  `MODO_DEMO`. axe con el campo oculto del gestor de contraseñas. Altura mínima de 24 px; valorar el enlace de
-  `PaginaNoEncontrada`.
-- **Commit:** `test: añadir los tests E2E y de accesibilidad de F01`
+  después. Administración: carga, "Reintentar" y su foco, `401` y `403`. Página de inicio de
+  sesión sin `MODO_DEMO`. axe con el campo oculto del gestor de contraseñas. Altura mínima de 24 px,
+  también en el enlace de `PaginaNoEncontrada`.
+- **Commit:** `test: añadir los tests E2E de foco, avisos y accesibilidad de F01`
 
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
 - **Requisitos:** RNF-F00-01, RNF-F00-02, CA-F01-07.3 · **Plan:** D-F01-11 (en `pnpm dev`), §6
@@ -224,6 +239,8 @@ graph LR
   `disableOriginCheck` van explícitos). Valorar `node --env-file-if-exists` en el script de arranque.
 - **Notas de T-F01-09:** añadir `bd:datos-iniciales` a CLAUDE.md y al README, y explicar que el `.env` necesita
   `CLAVE_DEMO_ESTUDIANTE` y `CLAVE_DEMO_ADMINISTRADOR`.
+- **Notas de T-F01-12:** la CI no necesita cargar los datos iniciales para los E2E: `bd:preparar-e2e` crea su propia BD.
+  Explicar `sitiolibre_e2e` en el README.
 - **Commit:** `docs: actualizar el arranque local y la CI para F01`
 
 ### T-F01-14 · Render: variables, datos iniciales y cabecera de la IP · 🧑 · RF/RNF
