@@ -14,8 +14,12 @@ export type ConexionBd = {
 /**
  * Crea la conexión a PostgreSQL. No conecta hasta la primera consulta.
  * El límite de duración de cada consulta lo aplica quien la hace (p. ej. la consulta de salud, T-F00-07).
+ * Solo `bd:migrar` cambia el tiempo de conexión (D-F00-23).
  */
-export function crearConexionBd(urlBd: string): ConexionBd {
-  const pool = new Pool({ connectionString: urlBd, connectionTimeoutMillis: TIEMPO_CONEXION_MS });
+export function crearConexionBd(
+  urlBd: string,
+  tiempoConexionMs: number = TIEMPO_CONEXION_MS,
+): ConexionBd {
+  const pool = new Pool({ connectionString: urlBd, connectionTimeoutMillis: tiempoConexionMs });
   return { bd: drizzle({ client: pool, schema: esquema }), pool };
 }

@@ -51,10 +51,11 @@ async function ejecutarEnBdLocal(sentencia: SQL): Promise<void> {
 }
 
 /**
- * Crea una BD vacía con las migraciones aplicadas. Quien la crea llama a `eliminar` en su `afterAll`, con todas las demás
- * conexiones ya cerradas: se borra sin `force`, para que una conexión olvidada haga fallar el test.
+ * Crea una BD vacía con las migraciones aplicadas, o sin ninguna tabla con `esMigrada: false`. Quien la crea llama a
+ * `eliminar` en su `afterAll`, con todas las demás conexiones ya cerradas: se borra sin `force`, para que una conexión
+ * olvidada haga fallar el test.
  */
-export async function crearBdTemporal() {
+export async function crearBdTemporal({ esMigrada = true }: { esMigrada?: boolean } = {}) {
   const nombre = exigirNombreTemporal(`sitiolibre_prueba_${randomBytes(8).toString('hex')}`);
   await ejecutarEnBdLocal(sql`create database ${sql.identifier(nombre)}`);
   const url = new URL(URL_BD_LOCAL);
@@ -74,7 +75,7 @@ export async function crearBdTemporal() {
   }
 
   try {
-    await migrate(conexion.bd, { migrationsFolder: RUTA_MIGRACIONES });
+    if (esMigrada) await migrate(conexion.bd, { migrationsFolder: RUTA_MIGRACIONES });
   } catch (error) {
     await eliminar();
     throw error;

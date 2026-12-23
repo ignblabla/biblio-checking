@@ -26,6 +26,11 @@ const FORMATO_TIPO = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
 const FORMATO_CODIGO = /^[A-Za-z0-9_]{1,64}$/;
 const LINEA_PILA = /^\s*at /;
 
+/** ¿Tiene la forma de un código y no la de un texto libre? Solo así se puede escribir. */
+export function esCodigo(valor: unknown): valor is string {
+  return typeof valor === 'string' && FORMATO_CODIGO.test(valor);
+}
+
 /** Nombre de la clase del error; si es solo `Error`, su `name`, que algunas librerías usan para distinguirlo. */
 function obtenerTipo(error: Error): string {
   const clase: unknown = error.constructor?.name;
@@ -61,7 +66,7 @@ function describir(valor: unknown, vistos: Set<unknown>): DescripcionError {
   const { cause } = valor;
   return {
     tipo: obtenerTipo(valor),
-    ...(typeof codigo === 'string' && FORMATO_CODIGO.test(codigo) ? { codigo } : {}),
+    ...(esCodigo(codigo) ? { codigo } : {}),
     ...(pila === undefined ? {} : { pila }),
     // `vistos` evita un bucle si un error es causa de sí mismo.
     ...(cause === undefined || vistos.has(cause) ? {} : { causa: describir(cause, vistos) }),
@@ -71,6 +76,16 @@ function describir(valor: unknown, vistos: Set<unknown>): DescripcionError {
 /** Tipo, código y pila de un error y de toda su cadena de causas, sin ningún mensaje ni otro campo. */
 export function describirError(error: unknown): DescripcionError {
   return describir(error, new Set());
+}
+
+/** El error y sus causas en una línea, sin la pila: `Tipo ← Tipo (código)`. Para la salida de los scripts. */
+export function resumirCausas(error: unknown): string {
+  const causas: string[] = [];
+  for (let actual = describirError(error); ; actual = actual.causa) {
+    causas.push(actual.codigo === undefined ? actual.tipo : `${actual.tipo} (${actual.codigo})`);
+    if (actual.causa === undefined) break;
+  }
+  return causas.join(' ← ');
 }
 
 /** ¿Se registra un error sin mensaje de log? Es cuando pino copia en `msg` el del error, sin pasar por el serializador. */

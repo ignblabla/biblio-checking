@@ -12,9 +12,9 @@ const RUTA_SCRIPT = resolve(import.meta.dirname, 'comprobar.ts');
 const LIMITE_TEST_MS = 15_000;
 
 /** Ejecuta el script como proceso real. Estas variables tienen prioridad sobre el .env (D-F00-13). */
-async function ejecutarComprobar(urlBd: string) {
+async function ejecutarComprobar(urlBd: string, secreto = SECRETO_AUTH) {
   const proceso = spawn(process.execPath, [RUTA_SCRIPT], {
-    env: { ...process.env, DATABASE_URL: urlBd, BETTER_AUTH_SECRET: SECRETO_AUTH },
+    env: { ...process.env, DATABASE_URL: urlBd, BETTER_AUTH_SECRET: secreto },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let salida = '';
@@ -61,6 +61,15 @@ describe('script bd:comprobar', { timeout: LIMITE_TEST_MS }, () => {
     expect(salidaError).toContain('Configuración no válida');
     expect(salidaError).toContain('DATABASE_URL');
     expect(todo).not.toContain(CONTRASENA);
+  });
+
+  test('D-F00-23: con un .env antiguo, sin BETTER_AUTH_SECRET, la nombra y dice de dónde copiarla', async () => {
+    const { codigo, todo } = await ejecutarComprobar(URL_BD_LOCAL, '');
+    expect(codigo).toBe(1);
+    expect(todo).toBe(
+      'Configuración no válida. Revisa estas variables de entorno: BETTER_AUTH_SECRET. ' +
+        'En local, compara tu .env con .env.example y copia las variables que falten.\n',
+    );
   });
 
   // `.invalid` nunca existe (RFC 2606): si fallara la protección, el test no llegaría a ningún servidor.

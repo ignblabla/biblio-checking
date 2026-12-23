@@ -5,7 +5,7 @@ import { Client, type ClientConfig } from 'pg';
 import { type ConexionBd, crearConexionBd } from '../bd/conexion.ts';
 import { cargarDatosIniciales, ErrorDatosIniciales } from '../bd/datos-iniciales.ts';
 import { type Config, ErrorConfig, obtenerConfig } from '../config.ts';
-import { describirError } from '../plugins/logs.ts';
+import { describirError, resumirCausas } from '../plugins/logs.ts';
 
 // Script `bd:preparar-e2e` (plan de F01, D-F01-16): BORRA la BD de los E2E y la crea de nuevo, con las migraciones y los
 // datos iniciales. Lo ejecuta Playwright antes de arrancar la API. A propósito, no lee el .env.
@@ -129,12 +129,7 @@ export function describirFallo(error: unknown): string {
   ) {
     return error.message;
   }
-  const causas: string[] = [];
-  for (let actual = describirError(error); ; actual = actual.causa) {
-    causas.push(actual.codigo === undefined ? actual.tipo : `${actual.tipo} (${actual.codigo})`);
-    if (actual.causa === undefined) break;
-  }
-  return `No se ha podido preparar la base de datos de los E2E: ${causas.join(' ← ')}`;
+  return `No se ha podido preparar la base de datos de los E2E: ${resumirCausas(error)}`;
 }
 
 if (import.meta.main) {

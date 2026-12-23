@@ -3,8 +3,16 @@ import { resolve } from 'node:path';
 import { isAPIError } from 'better-auth/api';
 import { and, eq, inArray } from 'drizzle-orm';
 import { crearAuth, type LogAuth } from '../auth/auth.ts';
-import { type Config, ErrorConfig, obtenerClavesDemo, obtenerConfig } from '../config.ts';
+import {
+  AYUDA_ENV,
+  AYUDA_README,
+  type Config,
+  ErrorConfig,
+  obtenerClavesDemo,
+  obtenerConfig,
+} from '../config.ts';
 import { CUENTAS_DEMO } from '../modulos/cuentas-demo/servicio.ts';
+import { esCodigo, resumirCausas } from '../plugins/logs.ts';
 import { type ConexionBd, crearConexionBd } from './conexion.ts';
 import { account, asignacion, biblioteca, session, user } from './esquema.ts';
 
@@ -25,7 +33,7 @@ type Bd = Pick<ConexionBd, 'bd'>;
 type Auth = ReturnType<typeof crearAuth>;
 type CuentaInicial = (typeof CUENTAS_DEMO)[number];
 
-/** Los errores llegan como excepciones y los describe `describirError`: los logs de la librería no hacen falta. */
+/** Los errores llegan como excepciones y los describe `describirFallo`: los logs de la librería no hacen falta. */
 const LOG_SILENCIOSO: LogAuth = {
   debug: () => {},
   info: () => {},
@@ -154,17 +162,21 @@ export async function cargarDatosIniciales(
   return conexion.bd.transaction((bd) => cargar(config, { bd }));
 }
 
-/** Nombre y código de un error no previsto. Su mensaje no: el de Drizzle lleva el email y el hash de la contraseña. */
-function describirError(error: unknown): string {
-  if (isAPIError(error)) return `${error.name} (${error.body?.code ?? error.statusCode})`;
-  if (!(error instanceof Error)) return 'error desconocido';
-  // Drizzle envuelve el error de pg: el código está en `cause`.
-  for (const candidato of [error, error.cause]) {
-    if (candidato instanceof Error && 'code' in candidato && typeof candidato.code === 'string') {
-      return `${candidato.name} (${candidato.code})`;
-    }
-  }
-  return error.name;
+/**
+ * Tipo y código de un error no previsto y de sus causas, nunca su mensaje: el de Drizzle lleva el email y el hash de la
+ * contraseña. Better Auth guarda su código en `body`, donde `resumirCausas` no mira; si no es válido, el número HTTP.
+ */
+function describirCausa(error: unknown): string {
+  if (!isAPIError(error)) return resumirCausas(error);
+  const codigo: unknown = error.body?.code;
+  return `APIError (${esCodigo(codigo) ? codigo : error.statusCode})`;
+}
+
+/** Texto para la salida de error, con lo que hay que hacer (D-F00-23). */
+export function describirFallo(error: unknown): string {
+  if (error instanceof ErrorConfig) return `${error.message}. ${AYUDA_ENV}`;
+  if (error instanceof ErrorDatosIniciales) return `${error.message} ${AYUDA_README}`;
+  return `No se han podido cargar los datos iniciales: ${describirCausa(error)}. ${AYUDA_README}`;
 }
 
 /** Ejecuta el script y devuelve las líneas que hay que escribir. */
@@ -190,11 +202,7 @@ if (import.meta.main) {
     const lineas = await ejecutar();
     process.stdout.write(`${lineas.join('\n')}\n`);
   } catch (error) {
-    const esConocido = error instanceof ErrorConfig || error instanceof ErrorDatosIniciales;
-    const motivo = esConocido
-      ? error.message
-      : `No se han podido cargar los datos iniciales: ${describirError(error)}`;
-    process.stderr.write(`${motivo}\n`);
+    process.stderr.write(`${describirFallo(error)}\n`);
     process.exitCode = 1;
   }
 }

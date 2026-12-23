@@ -28,6 +28,14 @@ export class ErrorConfig extends Error {
   override name = 'ErrorConfig';
 }
 
+/**
+ * Qué hacer si falla un script de `pnpm dev` (D-F00-23): con un `ErrorConfig` y con cualquier otro error. Empiezan por "En
+ * local" porque dos de esos scripts también se ejecutan en Render, donde no se debe copiar nada de `.env.example`.
+ */
+export const AYUDA_ENV =
+  'En local, compara tu .env con .env.example y copia las variables que falten.';
+export const AYUDA_README = 'En local, mira «Problemas frecuentes» en el README.';
+
 /** Valores por defecto de las variables opcionales: los de la columna "Local" (F00, §5, y F01, §6). */
 const PUERTO_POR_DEFECTO = 3000;
 const ENTORNO_POR_DEFECTO: Config['entorno'] = 'development';

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
+import { APIError } from 'better-auth/api';
 import { verifyPassword } from 'better-auth/crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
@@ -13,7 +14,7 @@ import {
 } from '../pruebas/auth-de-prueba.ts';
 import { type BdTemporal, crearBdTemporal } from '../pruebas/bd-temporal.ts';
 import { crearConfigDePrueba } from '../pruebas/config-de-prueba.ts';
-import { cargarDatosIniciales, ErrorDatosIniciales } from './datos-iniciales.ts';
+import { cargarDatosIniciales, describirFallo, ErrorDatosIniciales } from './datos-iniciales.ts';
 import { account, asignacion, biblioteca, session, user } from './esquema.ts';
 
 const RUTA_SCRIPT = resolve(import.meta.dirname, 'datos-iniciales.ts');
@@ -351,6 +352,62 @@ describe('script bd:datos-iniciales', { timeout: LIMITE_MS }, () => {
 
     expect(codigo).toBe(1);
     await comprobarSalida(salida, [EMAIL_ESTUDIANTE]);
+  });
+
+  test('D-F00-23: sin las claves de demo, dice de dónde copiarlas', async () => {
+    const { codigo, salida } = await ejecutarScript({ estudiante: '', administrador: '' });
+
+    expect(codigo).toBe(1);
+    expect(salida).toBe(
+      'Configuración no válida. Revisa estas variables de entorno: ' +
+        'CLAVE_DEMO_ESTUDIANTE, CLAVE_DEMO_ADMINISTRADOR. ' +
+        'En local, compara tu .env con .env.example y copia las variables que falten.\n',
+    );
+  });
+
+  test('D-F00-23: con los demás fallos, remite a los problemas frecuentes del README', async () => {
+    const claves = { estudiante: CLAVE_ESTUDIANTE, administrador: CLAVE_ADMINISTRADOR };
+    const ayuda = 'En local, mira «Problemas frecuentes» en el README.\n';
+    await conFalloEnLaUltimaAsignacion(async () => {
+      const { codigo, salida } = await ejecutarScript(claves);
+      expect(codigo).toBe(1);
+      expect(salida).toBe(
+        'No se han podido cargar los datos iniciales: ' +
+          `DrizzleQueryError ← DatabaseError (P0001). ${ayuda}`,
+      );
+    });
+
+    const { app } = recursos.crearAppDePrueba(crearConfig());
+    await registrar(
+      app,
+      { email: EMAIL_ESTUDIANTE, name: 'Otra persona', password: 'la clave de otra persona' },
+      recursos.nuevaIp(),
+    );
+    const { codigo, salida } = await ejecutarScript(claves);
+    expect(codigo).toBe(1);
+    expect(salida).toBe(
+      `Ya existe una cuenta con el email ${EMAIL_ESTUDIANTE} que no es de demo. ` +
+        `No se ha cambiado nada. ${ayuda}`,
+    );
+  });
+
+  test.each([
+    [
+      'con código, lo muestra',
+      new APIError('UNPROCESSABLE_ENTITY', { code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' }),
+      'APIError (USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL)',
+    ],
+    ['sin código, muestra el número HTTP', new APIError('TOO_MANY_REQUESTS'), 'APIError (429)'],
+    [
+      'con texto libre en lugar del código, muestra el número HTTP',
+      new APIError('BAD_REQUEST', { code: 'ana@ejemplo.es ya existe' }),
+      'APIError (400)',
+    ],
+  ])('D-F00-23: de un error de Better Auth %s', (_caso, error, causa) => {
+    expect(describirFallo(error)).toBe(
+      `No se han podido cargar los datos iniciales: ${causa}. ` +
+        'En local, mira «Problemas frecuentes» en el README.',
+    );
   });
 
   test('RNF-F01-05: de un error no previsto solo muestra el nombre y el código', async () => {

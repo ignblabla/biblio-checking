@@ -9,7 +9,7 @@
     "test": "vitest run",
     "bd:comprobar": "node src/bd/comprobar.ts",
     "bd:generar": "drizzle-kit generate",
-    "bd:migrar": "drizzle-kit migrate",
+    "bd:migrar": "node src/bd/migrar.ts",
     "bd:datos-iniciales": "node src/bd/datos-iniciales.ts",
     "bd:preparar-e2e": "node src/pruebas/preparar-bd-e2e.ts",
     "bd:generar-auth": "auth generate --config src/auth/auth-para-cli.ts --output src/bd/esquema-auth.ts --yes"
