@@ -2,11 +2,14 @@
 // Uso: node mutaciones.mjs <repositorio> <lista.mjs>
 //
 // La lista está en el scratchpad y exporta:
-//   PAQUETE     opcional: 'apps/api' (por defecto), 'apps/web' o 'packages/compartido'
+//   PAQUETE     opcional: 'apps/api' (por defecto), 'apps/web', 'packages/compartido' o 'e2e'
 //   TESTS       archivos de test, relativos al paquete
 //   MUTACIONES  [{ nombre, cambios: [{ archivo, original, mutado }], esperados }]
 //               archivo: relativo al paquete · original: debe aparecer una sola vez; se aplican en orden
 //               esperados: cada texto debe estar en el título de algún test que falle
+//
+// Con 'e2e' se muta el código de la aplicación (archivo: '../apps/web/src/…' o '../apps/api/src/…'). En cada ejecución
+// se compila la web y Playwright arranca la API de la copia.
 //
 // Solo LEE el repositorio: copia sus archivos a `copia-mutaciones`, junto a la lista, muta la copia y la borra al final.
 import { execFileSync, execSync, spawnSync } from 'node:child_process';
@@ -57,7 +60,7 @@ const COPIA = join(dirname(LISTA), 'copia-mutaciones');
 const INFORME = join(dirname(LISTA), 'informe-vitest-mutaciones.json');
 if (estaDentro(REPO, LISTA)) abortar('la lista y la copia no pueden estar dentro del repositorio');
 
-const PAQUETES = ['apps/api', 'apps/web', 'packages/compartido'];
+const PAQUETES = ['apps/api', 'apps/web', 'packages/compartido', 'e2e'];
 const { PAQUETE = 'apps/api', TESTS, MUTACIONES } = await import(pathToFileURL(LISTA).href);
 if (!PAQUETES.includes(PAQUETE)) abortar(`PAQUETE debe ser uno de: ${PAQUETES.join(', ')}`);
 const RUTA_PAQUETE = join(COPIA, PAQUETE);
@@ -107,9 +110,66 @@ function contarFilas() {
   return filas;
 }
 
+/** Todos los casos de un grupo del informe de Playwright, también los de sus subgrupos. */
+function listarCasosE2e({ specs = [], suites = [] }) {
+  return [...specs, ...suites.flatMap(listarCasosE2e)];
+}
+
+/** Compila la web en la copia y ejecuta Playwright allí. Devuelve lo mismo que `ejecutarTests`. */
+function ejecutarTestsE2e() {
+  const rutaWeb = join(COPIA, 'apps/web');
+  const compilacion = spawnSync(
+    process.execPath,
+    [join(rutaWeb, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'],
+    { cwd: rutaWeb, encoding: 'utf8', timeout: 60_000 },
+  );
+  if (compilacion.status !== 0) {
+    // Sin esto se probaría la web de la compilación anterior, sin la mutación.
+    const salida = `La web no compila\n${compilacion.stdout}${compilacion.stderr}`;
+    return { cargado: false, total: 0, fallidos: [], salida };
+  }
+  const proceso = spawnSync(
+    process.execPath,
+    [
+      join(RUTA_PAQUETE, 'node_modules', '@playwright', 'test', 'cli.js'),
+      'test',
+      ...TESTS,
+      '--reporter=json',
+      // Un reintento ocultaría un test que falla solo a veces.
+      '--retries=0',
+      // Menor que `timeout`: así es Playwright quien termina, y cierra su API.
+      '--global-timeout=150000',
+    ],
+    {
+      cwd: RUTA_PAQUETE,
+      encoding: 'utf8',
+      timeout: 180_000,
+      env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: INFORME },
+    },
+  );
+  if (!existsSync(INFORME)) {
+    return { cargado: false, total: 0, fallidos: [], salida: proceso.stdout + proceso.stderr };
+  }
+  const informe = JSON.parse(readFileSync(INFORME, 'utf8'));
+  const casos = informe.suites.flatMap(listarCasosE2e);
+  const estados = casos.flatMap((caso) => caso.tests.map((test) => test.status));
+  return {
+    cargado:
+      // Errores fuera de los tests: la API no arranca, un archivo no carga o se agota el tiempo.
+      informe.errors.length === 0 &&
+      informe.suites.length === TESTS.length &&
+      // 'skipped' también es el estado de un test que no ha llegado a ejecutarse.
+      estados.every((estado) => estado === 'expected' || estado === 'unexpected'),
+    total: casos.length,
+    fallidos: casos.filter((caso) => !caso.ok).map((caso) => caso.title),
+    salida: informe.errors.map((error) => error.message).join('\n') + proceso.stderr,
+  };
+}
+
 /** Ejecuta los tests en la copia. `cargado` es false si no se han podido ejecutar todos los archivos. */
 function ejecutarTests() {
   rmSync(INFORME, { force: true });
+  if (PAQUETE === 'e2e') return ejecutarTestsE2e();
   const proceso = spawnSync(
     process.execPath,
     [
@@ -217,6 +277,9 @@ if (!esListaDe(MUTACIONES, esMutacion)) {
 }
 if (existsSync(COPIA)) abortar(`ya existe ${COPIA}`);
 if (await hayAlguienEn(3000)) abortar('hay algo en el puerto 3000: para "pnpm dev" (misma BD)');
+if (PAQUETE === 'e2e' && (await hayAlguienEn(3100))) {
+  abortar('hay algo en el puerto 3100: lo necesita la API de los E2E');
+}
 
 // --- Copia, control, mutaciones y filas ---------------------------------------------------------------------------
 let esCorrecto = true;
