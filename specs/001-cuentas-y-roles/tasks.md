@@ -231,17 +231,19 @@ graph LR
 ### T-F01-13 · `pnpm dev`, README y CI · 🤖 + 🧑 · RNF
 - **Requisitos:** RNF-F00-01, RNF-F00-02, CA-F01-07.3 · **Plan:** D-F01-11 (en `pnpm dev`), §6
 - **Alcance:** `pnpm dev` = `bd:comprobar && bd:migrar && bd:datos-iniciales && …`; README (cuentas de demo en
-  local, variables nuevas, problemas frecuentes); la CI ejecuta los datos iniciales si los E2E los necesitan.
+  local, variables nuevas, problemas frecuentes); `bd:migrar` con un script propio que dice por qué falla (D-F00-23).
 - **Hecho cuando:** CI en verde y **clon limpio por ti** siguiendo el README: arranca con los mismos 3 comandos
   y se puede entrar con las dos cuentas de demo.
 - **Notas de T-F01-06:** Better Auth lee `NODE_ENV` al importarse, antes de que `servidor.ts` cargue el `.env`
   con `process.loadEnvFile`: en local no sabe que está en desarrollo. Hoy no tiene efectos (`useSecureCookies` y
-  `disableOriginCheck` van explícitos). Valorar `node --env-file-if-exists` en el script de arranque.
+  `disableOriginCheck` van explícitos). `node --env-file-if-exists` **no se adopta**: no corrige nada, y en local una
+  petición sin IP contaría como `127.0.0.1` sin aviso, lo que ocultaría un fallo de la cabecera de la IP (C-05).
 - **Notas de T-F01-09:** añadir `bd:datos-iniciales` a CLAUDE.md y al README, y explicar que el `.env` necesita
   `CLAVE_DEMO_ESTUDIANTE` y `CLAVE_DEMO_ADMINISTRADOR`.
 - **Notas de T-F01-12:** la CI no necesita cargar los datos iniciales para los E2E: `bd:preparar-e2e` crea su propia BD.
   Explicar `sitiolibre_e2e` en el README.
-- **Commit:** `docs: actualizar el arranque local y la CI para F01`
+- **Commits:** `feat: explicar por qué falla bd:migrar` y `feat: cargar los datos iniciales en pnpm dev y actualizar el
+  README`
 
 ### T-F01-14 · Render: variables, datos iniciales y cabecera de la IP · 🧑 · RF/RNF
 - **Requisitos:** RF-F01-07, RNF-F01-02, Q-F01-01 · **Plan:** §6, §7, D-F01-07
