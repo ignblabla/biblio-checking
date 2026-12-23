@@ -99,7 +99,7 @@ Además, tres tests de CA-F00-02.3 citan también D-F00-19 (coherencia entre có
 | Límite de 2 s de la consulta de salud | Limitación | Sin test propio: riesgo aceptado en D-F00-18. El límite de 5 s de la spec sí lo tiene |
 | Estados degradado y sin API | Limitación | En los E2E se interceptan en el navegador (D-F00-22). El 503 real se prueba en integración |
 | RNF-F00-09 | Limitación | axe solo detecta la parte automatizable de WCAG 2.2 AA |
-| Diagnóstico de migraciones fallidas | Limitación | `drizzle-kit migrate` termina con error, pero no muestra el de PostgreSQL, ni en la CI ni en Render (visto en R-03). Se revisa en M10 |
+| Diagnóstico de migraciones fallidas | Limitación | `drizzle-kit migrate` termina con error, pero no muestra el de PostgreSQL, ni en la CI ni en Render (visto en R-03). Resuelto en T-F01-13 (D-F00-23) |
 | Consulta de salud sin límite de frecuencia | Riesgo aceptado | C-05 de la spec; se revisa en M10 |
 
 ## 6. Desviaciones encontradas

@@ -22,7 +22,7 @@
 | T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ✅ |
 | T-F01-12 | Tests E2E con la API real | 🤖 | 11 | RF-F01-01 a RF-F01-07 | ✅ |
 | T-F01-17 | Tests E2E de foco, avisos y accesibilidad | 🤖 | 12 | RF-F01-01 a RF-F01-07, RNF-F01-06, RNF-F01-07 | ✅ |
-| T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 17 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
+| T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 17 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ✅ |
 | T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ⬜ |
 | T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ⬜ |
 | T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
