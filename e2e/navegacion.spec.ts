@@ -49,6 +49,16 @@ class ApiSimulada {
         this.tieneSesion = false;
         await this.retencionCierre;
         return route.fulfill({ json: { success: true } });
+      case 'GET /api/administracion/bibliotecas':
+        return route.fulfill({ json: [] });
+      case 'GET /api/cuentas-demo':
+        // Como fuera de la demo (CA-F01-07.3).
+        return route.fulfill({
+          status: 404,
+          json: {
+            error: { codigo: 'NO_ENCONTRADO', mensaje: 'Recurso no encontrado', idPeticion: 'p1' },
+          },
+        });
       default:
         this.noPrevistas.push(operacion);
         return route.abort();

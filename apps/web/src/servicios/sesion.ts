@@ -1,48 +1,18 @@
 import { inferAdditionalFields } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
-import { type DatosInicioSesion, type DatosRegistro, Rol } from 'compartido/cuentas';
-import { type CampoError, RespuestaError } from 'compartido/errores';
+import {
+  type CambioClave,
+  type CambioNombre,
+  type DatosInicioSesion,
+  type DatosRegistro,
+  Rol,
+} from 'compartido/cuentas';
+import { type CampoError, type CodigoError, RespuestaError } from 'compartido/errores';
 import { useState } from 'react';
 import { anotarCierre, haHabidoOtroCierre, iniciarCierre, terminarCierre } from './navegacion.ts';
+import { fetchConLimite, MENSAJE_SIN_CONEXION } from './peticion.ts';
 
-/** Límite de la consulta de la sesión (C-10): el mismo que el de la consulta de salud. */
-export const LIMITE_SESION_MS = 6000;
-/** Límite de los envíos (C-14): más amplio, porque un registro cortado puede haberse completado. */
-export const LIMITE_ENVIO_MS = 15_000;
-
-export const MENSAJE_SIN_CONEXION = 'No se puede conectar con el servidor';
 export const MENSAJE_CIERRE_FALLIDO = 'No se ha podido cerrar la sesión. Inténtalo de nuevo';
-
-const RUTA_CONSULTA_SESION = '/get-session';
-
-/**
- * `fetch` con límite de tiempo, que incluye leer el cuerpo (D-F01-12). El cliente de Better Auth no tiene límite e ignora
- * su opción `timeout` al consultar la sesión. Se cancela con una señal propia: si se usara la del cliente, este creería
- * que otra consulta ha sustituido a la actual y nunca saldría de "comprobando".
- */
-async function fetchConLimite(
-  url: string | URL | Request,
-  opciones: RequestInit = {},
-): Promise<Response> {
-  const direccion = url instanceof Request ? url.url : String(url);
-  const [ruta = ''] = direccion.split('?', 1);
-  const limite = ruta.endsWith(RUTA_CONSULTA_SESION) ? LIMITE_SESION_MS : LIMITE_ENVIO_MS;
-
-  const controlador = new AbortController();
-  const temporizador = setTimeout(() => controlador.abort(), limite);
-  const senales = [controlador.signal, ...(opciones.signal ? [opciones.signal] : [])];
-  try {
-    const respuesta = await fetch(url, { ...opciones, signal: AbortSignal.any(senales) });
-    const cuerpo = await respuesta.text();
-    return new Response(cuerpo === '' ? null : cuerpo, {
-      status: respuesta.status,
-      statusText: respuesta.statusText,
-      headers: respuesta.headers,
-    });
-  } finally {
-    clearTimeout(temporizador);
-  }
-}
 
 /** Cliente de Better Auth. Sus tipos declaran `token`, pero la API no lo envía: no se usa (C-07). */
 const cliente = createAuthClient({
@@ -63,32 +33,66 @@ const cliente = createAuthClient({
 export type ResultadoEnvio =
   { esCorrecto: true } | { esCorrecto: false; mensaje: string; campos: CampoError[] };
 
+/** Una petición del cliente de Better Auth. */
+type PeticionCliente = () => Promise<{ error: object | null }>;
+
+/** Errores de la API que, sin ser `DATOS_NO_VALIDOS`, corresponden a un campo del formulario (D-F01-13). */
+const CAMPO_POR_CODIGO: Partial<Record<CodigoError, string>> = {
+  EMAIL_YA_REGISTRADO: 'email',
+  CLAVE_ACTUAL_INCORRECTA: 'claveActual',
+};
+
 /**
- * Convierte un error del cliente en un mensaje y sus campos. El cliente mezcla el cuerpo de la API con `status` y
- * `statusText`, que `RespuestaError` no admite: solo se valida la parte de la API. Si no tiene el formato de la API
- * (p. ej. el 502 vacío de un proxy), es que no se ha podido hablar con ella.
+ * Error de la API dentro de un error del cliente, o `null` si no tiene su formato (p. ej. el 502 vacío de un proxy). El
+ * cliente mezcla el cuerpo de la API con `status` y `statusText`, que `RespuestaError` no admite: solo se valida la parte
+ * de la API.
  */
-function interpretarError(error: object): ResultadoEnvio {
+function obtenerErrorApi(error: object): RespuestaError['error'] | null {
   const respuesta = RespuestaError.safeParse({ error: 'error' in error ? error.error : undefined });
-  if (!respuesta.success) {
-    return { esCorrecto: false, mensaje: MENSAJE_SIN_CONEXION, campos: [] };
-  }
-  const { codigo, mensaje } = respuesta.data.error;
-  if (respuesta.data.error.codigo === 'DATOS_NO_VALIDOS') {
-    return { esCorrecto: false, mensaje, campos: respuesta.data.error.campos };
-  }
-  const campos = codigo === 'EMAIL_YA_REGISTRADO' ? [{ campo: 'email', mensaje }] : [];
-  return { esCorrecto: false, mensaje, campos };
+  return respuesta.success ? respuesta.data.error : null;
 }
 
-/** Hace una petición del cliente. Nunca rechaza: un error de red o el límite de tiempo son "sin conexión". */
-async function enviar(peticion: () => Promise<{ error: object | null }>): Promise<ResultadoEnvio> {
-  try {
-    const { error } = await peticion();
-    return error === null ? { esCorrecto: true } : interpretarError(error);
-  } catch {
+/** Convierte un error en un mensaje y sus campos. Sin error de la API, es que no se ha podido hablar con ella. */
+function interpretarError(error: RespuestaError['error'] | null): ResultadoEnvio {
+  if (error === null) {
     return { esCorrecto: false, mensaje: MENSAJE_SIN_CONEXION, campos: [] };
   }
+  const { codigo, mensaje } = error;
+  if (error.codigo === 'DATOS_NO_VALIDOS') {
+    return { esCorrecto: false, mensaje, campos: error.campos };
+  }
+  const campo = CAMPO_POR_CODIGO[codigo];
+  return { esCorrecto: false, mensaje, campos: campo === undefined ? [] : [{ campo, mensaje }] };
+}
+
+/**
+ * Hace una petición del cliente. Nunca rechaza: un error de red o el límite de tiempo son "sin conexión". `alFallar`
+ * recibe el código de la API, si lo hay, y termina antes de devolver el resultado.
+ */
+async function enviar(
+  peticion: PeticionCliente,
+  alFallar?: (codigo: CodigoError | undefined) => Promise<void>,
+): Promise<ResultadoEnvio> {
+  let errorApi: RespuestaError['error'] | null = null;
+  try {
+    const { error } = await peticion();
+    if (error === null) return { esCorrecto: true };
+    errorApi = obtenerErrorApi(error);
+  } catch {
+    // Error de red, tiempo agotado o cuerpo que no es JSON: no hay error de la API.
+  }
+  await alFallar?.(errorApi?.codigo);
+  return interpretarError(errorApi);
+}
+
+/**
+ * Envío desde el perfil. Si la API responde que no hay sesión, se vuelve a consultar una vez: si se confirma,
+ * `RutaProtegida` pide iniciarla (CA-F01-05.7, C-19). Se mira el código, no el número: `CUENTA_DEMO` es solo un mensaje.
+ */
+function enviarDesdePerfil(peticion: PeticionCliente): Promise<ResultadoEnvio> {
+  return enviar(peticion, async (codigo) => {
+    if (codigo === 'NO_AUTENTICADO') await repetirConsultaSesion();
+  });
 }
 
 /** Registro (RF-F01-01). La API rechaza cualquier campo que no sea uno de estos (D-F01-03). */
@@ -99,6 +103,31 @@ export function registrar({ email, nombre, clave }: DatosRegistro): Promise<Resu
 /** Inicio de sesión (RF-F01-02). Sin `rememberMe` ni `callbackURL`: la API los rechaza (D-F01-03). */
 export function iniciarSesion({ email, clave }: DatosInicioSesion): Promise<ResultadoEnvio> {
   return enviar(() => cliente.signIn.email({ email, password: clave }));
+}
+
+/**
+ * Cambio de nombre (CA-F01-04.2). La API solo admite `name`. El nombre nuevo se escribe en la sesión conocida, que es la
+ * que muestra la navegación: se ve sin recargar aunque falle la consulta que el cliente hace después (D-F01-12).
+ */
+export async function cambiarNombre({ nombre }: CambioNombre): Promise<ResultadoEnvio> {
+  const resultado = await enviarDesdePerfil(() => cliente.updateUser({ name: nombre }));
+  const consulta = cliente.$store.atoms.session;
+  const actual = consulta?.get();
+  if (resultado.esCorrecto && actual?.data) {
+    const { data } = actual;
+    consulta?.set({ ...actual, data: { ...data, user: { ...data.user, name: nombre } } });
+  }
+  return resultado;
+}
+
+/**
+ * Cambio de contraseña (CA-F01-04.3 a 04.5). La API cierra siempre las demás sesiones, sin que se lo pida la web
+ * (D-F01-04), y renueva la cookie de este navegador.
+ */
+export function cambiarClave({ claveActual, claveNueva }: CambioClave): Promise<ResultadoEnvio> {
+  return enviarDesdePerfil(() =>
+    cliente.changePassword({ currentPassword: claveActual, newPassword: claveNueva }),
+  );
 }
 
 /**
@@ -120,7 +149,13 @@ export async function cerrarSesion(): Promise<ResultadoEnvio> {
 
 // --- Sesión ---------------------------------------------------------------------------------------------------------
 
-export type Usuario = { nombre: string; email: string; rol: Rol };
+export type Usuario = { nombre: string; email: string; rol: Rol; esDemo: boolean };
+
+/** Nombre de cada rol en la interfaz (CA-F01-04.1). */
+export const NOMBRE_ROL: Record<Rol, string> = {
+  estudiante: 'Estudiante',
+  administrador: 'Administrador',
+};
 
 export type EstadoSesion =
   | { estado: 'comprobando' }
@@ -130,7 +165,7 @@ export type EstadoSesion =
 
 /** Lo que se usa de la consulta de la sesión del cliente. */
 export type ConsultaSesion = {
-  data: { user: { name: string; email: string; rol?: unknown } } | null;
+  data: { user: { name: string; email: string; rol?: unknown; esDemo?: unknown } } | null;
   error: unknown;
   isPending: boolean;
 };
@@ -151,7 +186,13 @@ export function interpretarSesion(
     return rol.success
       ? {
           estado: 'con_sesion',
-          usuario: { nombre: data.user.name, email: data.user.email, rol: rol.data },
+          usuario: {
+            nombre: data.user.name,
+            email: data.user.email,
+            rol: rol.data,
+            // Si no llega, no hay aviso previo; la API rechaza los cambios igualmente (C-18).
+            esDemo: data.user.esDemo === true,
+          },
         }
       : { estado: 'error', esReintentando: false };
   }
@@ -186,6 +227,14 @@ export function recuperarSesion(): Promise<void> {
     consulta.set({ ...consulta.get(), data: null, error: null, isPending: true });
   }
   return consulta.get().refetch();
+}
+
+/**
+ * Repite la consulta de la sesión cuando la API ha rechazado una petición por la sesión o por el rol (C-19). Nunca
+ * rechaza: si falla, se conserva la sesión conocida (CA-F01-05.7).
+ */
+export async function repetirConsultaSesion(): Promise<void> {
+  await cliente.$store.atoms.session?.get().refetch();
 }
 
 /** Consulta de la sesión sin React, para los tests. */

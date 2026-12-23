@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { AvisoSesion } from '../componentes/AvisoSesion.tsx';
 import type { DefinicionCampo } from '../componentes/CampoFormulario.tsx';
+import { CuentasDemo } from '../componentes/CuentasDemo.tsx';
 import { EncabezadoPagina } from '../componentes/EncabezadoPagina.tsx';
 import { Formulario } from '../componentes/Formulario.tsx';
 import { contarCierres, obtenerDestino, RUTA_REGISTRO } from '../servicios/navegacion.ts';
@@ -52,6 +53,7 @@ export function PaginaInicioSesion() {
           Regístrate
         </Link>
       </p>
+      <CuentasDemo />
     </main>
   );
 }

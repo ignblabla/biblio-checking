@@ -32,7 +32,10 @@ function listarEnlaces(html: string): (string | undefined)[] {
 }
 
 function conSesion(rol: 'estudiante' | 'administrador'): EstadoSesion {
-  return { estado: 'con_sesion', usuario: { nombre: 'Ana López', email: 'ana@ejemplo.es', rol } };
+  return {
+    estado: 'con_sesion',
+    usuario: { nombre: 'Ana López', email: 'ana@ejemplo.es', rol, esDemo: false },
+  };
 }
 
 describe('NavegacionPrincipal', () => {
@@ -48,7 +51,7 @@ describe('NavegacionPrincipal', () => {
   it('CA-F01-01.1: con la sesión iniciada muestra el nombre del usuario y "Cerrar sesión"', () => {
     const html = pintar(conSesion('estudiante'));
     expect(html).toContain('<li>Ana López</li>');
-    expect(html).toMatch(/<button type="button">Cerrar sesión<\/button>/);
+    expect(html).toMatch(/<button type="button"[^>]*>Cerrar sesión<\/button>/);
   });
 
   it('CA-F01-03.1: sin sesión ofrece registrarse e iniciar sesión, y no cerrarla', () => {

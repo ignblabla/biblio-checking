@@ -1,5 +1,5 @@
 import type { Rol } from 'compartido/cuentas';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Navigate, useLocation, useNavigationType } from 'react-router';
 import {
   contarCierres,
@@ -65,7 +65,10 @@ export function RutaProtegida({
         <AvisoSesion sesion={sesion} reintentar={reintentar} />
       ) : null}
       {tienePermiso ? null : <p>Tu cuenta no puede acceder a esta página.</p>}
-      {acceso === 'permitido' ? children : null}
+      {/* Si en otra pestaña entra otro usuario, el contenido se vuelve a montar: no quedan a la vista datos del anterior. */}
+      {acceso === 'permitido' && sesion.estado === 'con_sesion' ? (
+        <Fragment key={sesion.usuario.email}>{children}</Fragment>
+      ) : null}
     </main>
   );
 }

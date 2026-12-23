@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import {
   RUTA_ADMINISTRACION,
@@ -10,9 +10,7 @@ import {
 } from '../servicios/navegacion.ts';
 import { useSesion } from '../servicios/sesion.ts';
 import { BotonCierreSesion } from './BotonCierreSesion.tsx';
-
-/** Al menos 24 px de alto (WCAG 2.2 AA, 2.5.8): con los estilos del navegador, los enlaces miden 17 px. */
-const ENLACE: CSSProperties = { display: 'inline-block', paddingBlock: 4 };
+import { ENLACE } from './estilos.ts';
 
 /**
  * Navegación común a todas las páginas (D-F01-12). Mientras no se sabe si hay sesión, solo muestra "Inicio" (C-10). El

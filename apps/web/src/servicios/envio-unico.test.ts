@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { crearEnvioUnico } from './envio-unico.ts';
-import { cerrarSesion, iniciarSesion, type ResultadoEnvio, registrar } from './sesion.ts';
+import {
+  cambiarClave,
+  cambiarNombre,
+  cerrarSesion,
+  iniciarSesion,
+  type ResultadoEnvio,
+  registrar,
+} from './sesion.ts';
 
 const ANA = { email: 'ana@ejemplo.es', nombre: 'Ana', clave: 'una contraseña larga' };
 
@@ -8,6 +15,12 @@ const ENVIOS: Array<[string, string, () => Promise<ResultadoEnvio>]> = [
   ['el registro', '/sign-up/email', () => registrar(ANA)],
   ['el inicio de sesión', '/sign-in/email', () => iniciarSesion(ANA)],
   ['el cierre de sesión', '/sign-out', () => cerrarSesion()],
+  ['el cambio de nombre', '/update-user', () => cambiarNombre(ANA)],
+  [
+    'el cambio de contraseña',
+    '/change-password',
+    () => cambiarClave({ claveActual: ANA.clave, claveNueva: 'otra contraseña larga' }),
+  ],
 ];
 
 /** `fetch` que responde lo que diga `responder` cuando se llama a `continuar`. */
@@ -55,6 +68,19 @@ describe('crearEnvioUnico', () => {
 
     await expect(enviar(peticion)).resolves.toBeNull();
     expect(peticion).toHaveBeenCalledTimes(1);
+  });
+
+  it('CA-F01-04.6: si es repetible, se puede volver a guardar, pero no mientras hay un envío en curso', async () => {
+    const enviar = crearEnvioUnico({ esRepetible: true });
+    const peticion = vi.fn(async () => ({ esCorrecto: true }));
+
+    const primero = enviar(peticion);
+    await expect(enviar(peticion)).resolves.toBeNull();
+    await primero;
+    expect(peticion).toHaveBeenCalledTimes(1);
+
+    await expect(enviar(peticion)).resolves.toEqual({ esCorrecto: true });
+    expect(peticion).toHaveBeenCalledTimes(2);
   });
 
   it('CA-RNF-F01-07.1: después de un envío fallido se puede reintentar', async () => {

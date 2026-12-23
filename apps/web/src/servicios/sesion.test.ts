@@ -68,7 +68,7 @@ async function consultar(responder: FetchFalsa) {
 
 const conSesionAna = {
   estado: 'con_sesion',
-  usuario: { nombre: 'Ana', email: ANA.email, rol: 'estudiante' },
+  usuario: { nombre: 'Ana', email: ANA.email, rol: 'estudiante', esDemo: false },
 };
 
 beforeEach(async () => {
@@ -156,6 +156,141 @@ describe('iniciarSesion', () => {
         esCorrecto: false,
         mensaje,
         campos: [],
+      });
+    },
+  );
+});
+
+describe('cambios en el perfil', () => {
+  const CLAVES = { claveActual: 'la contraseña de antes', claveNueva: 'una contraseña nueva' };
+  const NO_AUTENTICADO = { codigo: 'NO_AUTENTICADO', mensaje: 'Inicia sesión para continuar' };
+
+  const leerEstado = () =>
+    sesion.interpretarSesion(obtenerConsulta().get() as ConsultaSesion, null);
+
+  /** API que rechaza los envíos con un error y responde a la consulta de la sesión con `sesionApi`. */
+  function simularRechazo(estado: number, error: object, sesionApi: unknown = SESION_API) {
+    const fetchFalsa = simularFetch(async (url) =>
+      String(url).endsWith('/get-session')
+        ? Response.json(sesionApi)
+        : Response.json({ error: { ...error, idPeticion: 'p1' } }, { status: estado }),
+    );
+    return () => fetchFalsa.mock.calls.map(([url]) => String(url).split('/api/auth')[1]);
+  }
+
+  beforeEach(async () => {
+    await consultar(async () => Response.json(SESION_API));
+  });
+
+  it('CA-F01-04.2: el cambio de nombre envía solo el nombre', async () => {
+    const fetchFalsa = simularFetch(async () => Response.json({ status: true }));
+
+    await expect(sesion.cambiarNombre({ nombre: 'Ana María' })).resolves.toEqual({
+      esCorrecto: true,
+    });
+
+    const { ruta, metodo, cuerpo } = leerPeticion(fetchFalsa);
+    expect(ruta).toMatch(/\/api\/auth\/update-user$/);
+    expect(metodo).toBe('POST');
+    expect(cuerpo).toEqual({ name: 'Ana María' });
+  });
+
+  it('CA-F01-04.2: la sesión conocida tiene el nombre nuevo al terminar, también si la consulta siguiente falla', async () => {
+    const conNombreNuevo = {
+      ...conSesionAna,
+      usuario: { ...conSesionAna.usuario, nombre: 'Ana María' },
+    };
+    simularFetch(async () => Response.json({ status: true }));
+
+    await sesion.cambiarNombre({ nombre: 'Ana María' });
+    expect(leerEstado()).toEqual(conNombreNuevo);
+
+    await expect(consultar(redCaida)).resolves.toEqual(conNombreNuevo);
+  });
+
+  it('CA-F01-04.2: un cambio de nombre rechazado no toca la sesión conocida', async () => {
+    const campos = [{ campo: 'nombre', mensaje: 'Escribe tu nombre' }];
+    responderError(400, 'DATOS_NO_VALIDOS', 'Revisa los datos marcados', { campos });
+
+    await expect(sesion.cambiarNombre({ nombre: '' })).resolves.toEqual({
+      esCorrecto: false,
+      mensaje: 'Revisa los datos marcados',
+      campos,
+    });
+    expect(leerEstado()).toEqual(conSesionAna);
+  });
+
+  it('CA-F01-04.3: el cambio de contraseña envía solo la actual y la nueva', async () => {
+    const fetchFalsa = simularFetch(async () => Response.json({ user: USUARIO_API }));
+
+    await expect(sesion.cambiarClave(CLAVES)).resolves.toEqual({ esCorrecto: true });
+
+    const { ruta, metodo, cuerpo } = leerPeticion(fetchFalsa);
+    expect(ruta).toMatch(/\/api\/auth\/change-password$/);
+    expect(metodo).toBe('POST');
+    expect(cuerpo).toEqual({
+      currentPassword: CLAVES.claveActual,
+      newPassword: CLAVES.claveNueva,
+    });
+  });
+
+  it('CA-F01-04.4: la contraseña actual incorrecta muestra su mensaje, asociado a su campo', async () => {
+    const mensaje = 'La contraseña actual no es correcta';
+    responderError(400, 'CLAVE_ACTUAL_INCORRECTA', mensaje);
+
+    await expect(sesion.cambiarClave(CLAVES)).resolves.toEqual({
+      esCorrecto: false,
+      mensaje,
+      campos: [{ campo: 'claveActual', mensaje }],
+    });
+  });
+
+  it('CA-F01-05.7: si la API responde que no hay sesión, la consulta una vez y la pierde', async () => {
+    const listarPeticiones = simularRechazo(401, NO_AUTENTICADO, null);
+
+    await expect(sesion.cambiarClave(CLAVES)).resolves.toMatchObject({ esCorrecto: false });
+
+    expect(listarPeticiones()).toEqual(['/change-password', '/get-session']);
+    expect(leerEstado()).toEqual({ estado: 'sin_sesion' });
+  });
+
+  it('CA-F01-05.7: si la consulta contradice el rechazo, no se repite y se muestra el mensaje', async () => {
+    const listarPeticiones = simularRechazo(401, NO_AUTENTICADO);
+
+    await expect(sesion.cambiarNombre({ nombre: 'Ana María' })).resolves.toEqual({
+      esCorrecto: false,
+      mensaje: NO_AUTENTICADO.mensaje,
+      campos: [],
+    });
+
+    expect(listarPeticiones()).toEqual(['/update-user', '/get-session']);
+    expect(leerEstado()).toEqual(conSesionAna);
+  });
+
+  it('CA-F01-07.2: el rechazo de una cuenta de demo es un mensaje y no consulta la sesión', async () => {
+    const mensaje = 'Las cuentas de demo no se pueden modificar';
+    const listarPeticiones = simularRechazo(403, { codigo: 'CUENTA_DEMO', mensaje });
+
+    await expect(sesion.cambiarNombre({ nombre: 'Otro' })).resolves.toEqual({
+      esCorrecto: false,
+      mensaje,
+      campos: [],
+    });
+
+    expect(listarPeticiones()).toEqual(['/update-user']);
+  });
+
+  it.each([
+    ['true', true, true],
+    ['ausente', undefined, false],
+    ['un texto', 'true', false],
+  ])(
+    'CA-F01-07.4: con esDemo %s, la cuenta es de demo: %j → %s',
+    async (_caso, esDemo, esperado) => {
+      const cuerpo = { ...SESION_API, user: { ...USUARIO_API, esDemo } };
+
+      await expect(consultar(async () => Response.json(cuerpo))).resolves.toMatchObject({
+        usuario: { esDemo: esperado },
       });
     },
   );

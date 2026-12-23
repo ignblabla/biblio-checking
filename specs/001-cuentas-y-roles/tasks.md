@@ -19,7 +19,7 @@
 | T-F01-08 | Autorización y bibliotecas asignadas | 🤖 | 05 | RF-F01-05, RF-F01-06, RNF-F01-04 | ✅ |
 | T-F01-09 | Datos iniciales y cuentas de demo | 🤖 | 07, 08 | RF-F01-06, RF-F01-07 | ✅ |
 | T-F01-10 | Web: navegación, registro e inicio de sesión | 🤖 | 06 | RF-F01-01, RF-F01-02, RF-F01-03, RF-F01-05, RNF-F01-06, RNF-F01-07 | ✅ |
-| T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ⬜ |
+| T-F01-11 | Web: perfil, administración y cuentas de demo | 🤖 | 09, 10 | RF-F01-04 a RF-F01-07, RNF-F01-06 | ✅ |
 | T-F01-12 | Tests E2E y de accesibilidad | 🤖 | 11 | RF-F01-01 a RF-F01-07, RNF-F01-06 | ⬜ |
 | T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 12 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ⬜ |
 | T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ⬜ |
@@ -248,6 +248,10 @@ graph LR
 - **Notas de T-F01-10:** comprobar a mano la página congelada, que no tiene E2E y en local no se puede reproducir con
   Vite: con la sesión iniciada en `/perfil`, ir a otra web, cerrar la sesión en otra pestaña y volver con Atrás. Debe
   pedir iniciar sesión. Anotar el resultado para la matriz (T-F01-16).
+- **Notas de T-F01-11:** al rechazar un cambio en una cuenta de demo, Better Auth escribe en la consola una línea
+  `ERROR [Better Auth]` sin pasar por el log de Fastify, en contra de D-F01-10. La línea vista no lleva datos
+  personales, pero no se sabe si otras los llevan: averiguarlo y corregirlo **antes** de desplegar. Las claves de demo
+  de Render, sin espacios dobles: la web los mostraría como uno solo.
 - **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF

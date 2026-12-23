@@ -31,7 +31,10 @@ function pintar(sesion: EstadoSesion): string {
 }
 
 function conSesion(rol: 'estudiante' | 'administrador'): EstadoSesion {
-  return { estado: 'con_sesion', usuario: { nombre: 'Ana', email: 'ana@ejemplo.es', rol } };
+  return {
+    estado: 'con_sesion',
+    usuario: { nombre: 'Ana', email: 'ana@ejemplo.es', rol, esDemo: false },
+  };
 }
 
 describe('RutaProtegida', () => {

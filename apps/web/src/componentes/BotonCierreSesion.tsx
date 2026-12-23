@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { crearEnvioUnico } from '../servicios/envio-unico.ts';
 import { RUTA_INICIO } from '../servicios/navegacion.ts';
 import { cerrarSesion } from '../servicios/sesion.ts';
+import { CONTROL } from './estilos.ts';
 
 /**
  * Botón "Cerrar sesión" (CA-F01-03.1, 03.5 y 03.6). Es un componente propio, que solo existe mientras hay sesión, porque
@@ -29,7 +30,7 @@ export function BotonCierreSesion() {
 
   return (
     <>
-      <button type="button" onClick={() => void cerrar()}>
+      <button type="button" style={CONTROL} onClick={() => void cerrar()}>
         Cerrar sesión
       </button>
       {/* `aria-live` y no `role="status"`: la página de inicio ya tiene su propia región de estado. */}
