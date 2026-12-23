@@ -240,6 +240,28 @@ describe('D-F01-11 · datos iniciales', () => {
       (await iniciarSesion(app, EMAIL_ESTUDIANTE, CLAVE_ESTUDIANTE_NUEVA, ip)).statusCode,
     ).toBe(200);
   });
+
+  test('D-F01-11: tras cambiar una clave, la segunda ejecución no cambia nada ni cierra sesiones', async () => {
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+    const config = crearConfig(CLAVE_ESTUDIANTE_NUEVA);
+    expect(await cargarDatosIniciales(config, temporal.conexion)).toEqual([
+      'clave de demo actualizada: estudiante',
+    ]);
+    const { app } = recursos.crearAppDePrueba(config);
+    const inicio = await iniciarSesion(
+      app,
+      EMAIL_ESTUDIANTE,
+      CLAVE_ESTUDIANTE_NUEVA,
+      recursos.nuevaIp(),
+    );
+    expect(inicio.statusCode).toBe(200);
+    const antes = await leerEstado();
+    expect(antes.sesiones).toHaveLength(1);
+
+    expect(await cargarDatosIniciales(config, temporal.conexion)).toEqual([]);
+
+    expect(await leerEstado()).toEqual(antes);
+  });
 });
 
 /** Ejecuta el script como proceso real. Estas variables tienen prioridad sobre el .env (D-F00-13). */
