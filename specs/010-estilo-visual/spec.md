@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Especificación
 
-> Estado: **v0.1 · borrador** · Fecha: 2026-12-24
+> Estado: **v0.2 · clarificada** · Fecha: 2026-12-24 (v0.1 borrador; v0.2: P-01 a P-03 resueltas y C-07 a C-10)
 > Rama: `feature/010-estilo-visual` · Feature: F10 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3), §5 y §7, spec de F01, `docs/glossary.md`
 
@@ -74,11 +74,15 @@ El logotipo y los nombres de las bibliotecas se muestran como un tejuelo. (HU-F1
 - **CA-F10-01.1** (logotipo)
   Given cualquier página de la aplicación
   When se abre
-  Then la cabecera muestra "SitioLibre" en un tejuelo
+  Then la cabecera muestra "SitioLibre" en un tejuelo, que no es un enlace (C-04)
 - **CA-F10-01.2** (bibliotecas)
   Given Javier tiene asignadas "Central" y "Norte"
   When abre la administración
   Then cada nombre aparece en su propio tejuelo
+- **CA-F10-01.3** (icono de la pestaña, C-06)
+  Given cualquier página de la aplicación
+  When se abre
+  Then la pestaña del navegador muestra un icono propio: un tejuelo con "SL"
 
 ### RF-F10-02 · Cabecera y navegación
 Todas las páginas comparten una cabecera con el color de marca, el logotipo y la navegación, que indica la página actual.
@@ -96,10 +100,12 @@ Todas las páginas comparten una cabecera con el color de marca, el logotipo y l
 - **CA-F10-02.3** (todo a la vista)
   Given la pantalla de un móvil de 320 píxeles de ancho y un administrador con la sesión iniciada
   When abre cualquier página
-  Then ve todos los enlaces, su nombre y "Cerrar sesión", sin menús ocultos
+  Then ve todos los enlaces, su nombre y "Cerrar sesión", sin menús ocultos (C-05)
 
 ### RF-F10-03 · Formularios y avisos
 Los formularios se presentan en una columna de campos, con cada etiqueta a la vista y cada error junto a su campo.
+Los anchos de este documento son con el tamaño de letra normal: con la letra más grande, una pantalla ancha pasa a
+comportarse como una estrecha (C-07).
 (HU-F10-01, HU-F10-02)
 
 - **CA-F10-03.1** (errores)
@@ -139,13 +145,13 @@ nombre de cada dato y su valor. (HU-F10-02)
 |---|---|---|
 | **RNF-F10-01** | **Sin pérdidas:** F10 no cambia textos, comportamiento ni direcciones. Todos los criterios de F00 y F01 se siguen cumpliendo. | [test] los existentes, sin debilitar ninguno |
 | **RNF-F10-02** | **Contraste:** el texto tiene al menos 4,5:1; los bordes de los campos, el indicador de foco y los demás elementos necesarios, 3:1 (WCAG 2.2 AA, 1.4.3 y 1.4.11). | [test] + [revisión] |
-| **RNF-F10-03** | **Foco visible:** todo elemento que recibe el foco con el teclado muestra un indicador de al menos 2 píxeles, que ningún otro elemento tapa (2.4.7 y 2.4.11). | [test] + [revisión] |
+| **RNF-F10-03** | **Foco visible:** todo elemento que recibe el foco con el teclado muestra un indicador de al menos 2 píxeles, que ningún otro elemento tapa (2.4.7 y 2.4.11). También el encabezado de la página, cuando recibe el foco al navegar con el teclado (C-08). | [test] + [revisión] |
 | **RNF-F10-04** | **Adaptación:** entre 320 y 1920 píxeles de ancho, y con el texto al 200 %, no hay desplazamiento horizontal ni contenido cortado o superpuesto (1.4.4 y 1.4.10). | [test] + [revisión] |
-| **RNF-F10-05** | **Tamaño para tocar:** botones, campos y enlaces de la navegación miden al menos 44 píxeles de alto. Los demás enlaces mantienen los 24 de F01. | [test] |
+| **RNF-F10-05** | **Tamaño para tocar:** botones, campos y enlaces de la navegación miden al menos 44 píxeles de alto. Los demás enlaces mantienen los 24 de F01, y los que van dentro de una frase no tienen mínimo (C-09). | [test] |
 | **RNF-F10-06** | **Movimiento:** solo hay cambios de estado breves, de 200 milisegundos como máximo. Con `prefers-reduced-motion`, ninguno. | [test] + [revisión] |
 | **RNF-F10-07** | **Un solo origen del estilo:** cada color se define una vez, como variable CSS con nombre según su uso (`--color-texto`, `--color-accion`). Los componentes no contienen valores de color sueltos. Se declara `color-scheme: light`. | [test] |
 | **RNF-F10-08** | **Letra propia:** la letra se sirve desde la propia web, sin peticiones a terceros. Si no carga, la página se lee con la del sistema desde el primer momento. | [test] |
-| **RNF-F10-09** | **Rendimiento:** el estilo y la letra añaden como máximo 60 kB comprimidos a la primera carga. | [test] |
+| **RNF-F10-09** | **Rendimiento:** el estilo y la letra añaden como máximo 60 kB comprimidos a la primera carga de un texto en español (C-10). | [test] |
 
 Criterios de los RNF verificables por test:
 
@@ -183,11 +189,7 @@ Criterios de los RNF verificables por test:
 
 ## 9. Preguntas abiertas
 
-| ID | Pregunta | Propuesta |
-|---|---|---|
-| P-01 | ¿El logotipo es un enlace a la página de inicio? | No: ya existe "Inicio" justo al lado, y serían dos enlaces seguidos al mismo sitio para quien usa teclado o lector de pantalla |
-| P-02 | En el móvil, ¿el menú se oculta tras un botón? | No: son como mucho cuatro elementos. Se reparten en dos líneas y no hay que aprender nada (CA-F10-02.3) |
-| P-03 | ¿Se añade un icono para la pestaña del navegador? | Sí: un tejuelo con "SL". Hoy la pestaña muestra el icono genérico, y es lo primero que ve Marta |
+Ninguna. Todas resueltas en §10.
 
 ## 10. Clarificaciones
 
@@ -198,3 +200,15 @@ Criterios de los RNF verificables por test:
 | C-01 | ¿Qué composición? | "Horario", entre tres propuestas dibujadas con los mismos colores y la misma letra | §4 |
 | C-02 | ¿Modo oscuro? | No por ahora | §8, RNF-F10-07 |
 | C-03 | ¿Antes o después de F02? | Antes: hay pocas pantallas, y F02 nace con el estilo | Mapa de features |
+
+### Sesión 2026-12-24 (preguntas abiertas y revisión de la v0.1)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-04 | P-01: ¿el logotipo es un enlace a la página de inicio? | No. "Inicio" está al lado: serían dos enlaces seguidos al mismo sitio para quien usa teclado o lector de pantalla | CA-F10-01.1 |
+| C-05 | P-02: ¿el menú se oculta en el móvil? | No. Son como mucho cuatro elementos y se reparten en varias líneas | CA-F10-02.3 |
+| C-06 | P-03: ¿hay icono para la pestaña? | Sí, un tejuelo con "SL" | Nuevo CA-F10-01.3 |
+| C-07 | ¿Qué pasa en un ordenador si la persona aumenta la letra al 200 %? Los 768 píxeles podrían dejar dos columnas estrechas | El límite se mide según el tamaño de la letra: con la letra grande se pasa a una columna | RF-F10-03 |
+| C-08 | Al navegar, el encabezado recibe el foco (F01). ¿Muestra el indicador? | Sí, si se navega con el teclado: ayuda a saber dónde se está. Con el ratón, no | RNF-F10-03 |
+| C-09 | ¿El mínimo de 44 píxeles vale para un enlace dentro de una frase, como "Regístrate"? | No: separaría las líneas. WCAG también los exceptúa | RNF-F10-05 |
+| C-10 | ¿Los 60 kB cuentan los caracteres de otros idiomas? | No: ese archivo solo se descarga si un nombre los usa, como "Łukasz" | RNF-F10-09 |
