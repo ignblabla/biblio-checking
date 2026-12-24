@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tejuelo con "SL" (CA-F10-01.3). Un SVG no lee las variables de la página: repite los colores de la spec §4 (D-F10-10). -->
+  <rect x="1" y="5" width="30" height="22" fill="#ffffff" stroke="#1c5a45" stroke-width="2" />
+  <path
+    d="M14.25 11.5H10a2.25 2.25 0 0 0 0 4.5h2a2.25 2.25 0 0 1 0 4.5H7.75M19.75 10v10.5h6"
+    fill="none"
+    stroke="#17211e"
+    stroke-width="3"
+  />
+</svg>

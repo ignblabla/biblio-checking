@@ -10,7 +10,7 @@
 | Tarea | Título | Resp. | Depende de | Requisitos | Estado |
 |---|---|---|---|---|---|
 | T-F10-01 | Informe más claro del script de mutaciones | 🤖 | — | Técnica | ✅ |
-| T-F10-02 | Base: letra, variables e icono | 🤖 | 01 | RF-F10-01, RNF-F10-06 a RNF-F10-09 | ⬜ |
+| T-F10-02 | Base: letra, variables e icono | 🤖 | 01 | RF-F10-01, RNF-F10-06 a RNF-F10-09 | ✅ |
 | T-F10-03 | Cabecera, tejuelo y zona de contenido | 🤖 | 02 | RF-F10-01, RF-F10-02, RNF-F10-03, RNF-F10-05 | ⬜ |
 | T-F10-04 | Formularios y avisos | 🤖 | 03 | RF-F10-03, RNF-F10-05 | ⬜ |
 | T-F10-05 | Datos en filas y estados | 🤖 | 04 | RF-F10-01, RF-F10-04, RNF-F10-07 | ⬜ |

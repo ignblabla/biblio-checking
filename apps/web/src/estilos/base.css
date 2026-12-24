@@ -1,0 +1,54 @@
+/* Estilo del documento (D-F10-05, D-F10-09). Lo propio de cada componente va en su módulo. */
+body {
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-size: var(--texto-normal);
+  line-height: 1.5;
+}
+
+/* El navegador no les pasa la letra de la página. */
+button,
+input {
+  font: inherit;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: var(--texto-titulo);
+}
+
+h2 {
+  font-size: var(--texto-subtitulo);
+}
+
+h3 {
+  font-size: var(--texto-normal);
+}
+
+/* Conservan el subrayado del navegador: no se distinguen solo por el color. */
+a {
+  color: var(--color-accion);
+}
+
+a:hover {
+  color: var(--color-accion-activa);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+/* Se parte de "sin movimiento" y se añade (RNF-F10-06). */
+@media (prefers-reduced-motion: no-preference) {
+  a {
+    transition: color var(--duracion-cambio);
+  }
+}
