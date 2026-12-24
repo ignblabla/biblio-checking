@@ -23,7 +23,7 @@
 | T-F01-12 | Tests E2E con la API real | 🤖 | 11 | RF-F01-01 a RF-F01-07 | ✅ |
 | T-F01-17 | Tests E2E de foco, avisos y accesibilidad | 🤖 | 12 | RF-F01-01 a RF-F01-07, RNF-F01-06, RNF-F01-07 | ✅ |
 | T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 17 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ✅ |
-| T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ⬜ |
+| T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ✅ |
 | T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ⬜ |
 | T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
 
@@ -249,7 +249,7 @@ graph LR
 - **Requisitos:** RF-F01-07, RNF-F01-02, Q-F01-01 · **Plan:** §6, §7, D-F01-07
 - **Pasos:** variables nuevas en Render (`BETTER_AUTH_SECRET` aleatoria y secreta); build command con
   `bd:datos-iniciales`; despliegue de prueba desde la rama; **resolver Q-F01-01** con una petición que envíe
-  una IP falsa; volver la rama a `main`.
+  una IP falsa. La rama vuelve a `main` en T-F01-15, después de fusionar.
 - **Hecho cuando:** la demo de prueba permite entrar con las cuentas de demo, la cookie lleva `Secure`, y
   Q-F01-01 está resuelta y anotada en el plan.
 - **Notas de T-F01-01:** comprobar que el `BETTER_AUTH_SECRET` de Render **no** es el de `.env.example`, que es
@@ -274,11 +274,22 @@ graph LR
 - **Notas de T-F01-12:** comprobar que en Render no existen `BETTER_AUTH_SECRETS`, `BETTER_AUTH_TELEMETRY` ni
   `BETTER_AUTH_TELEMETRY_ENDPOINT`: la primera sustituiría a `BETTER_AUTH_SECRET`, y las otras dos juntas activarían la
   telemetría aunque `auth.ts` la desactive. Las claves de demo de los E2E están en el repositorio: no usarlas en Render.
-- **Commit:** `docs: registrar la configuración de Render de F01` (plan y tareas)
+- **Resultado (2026-12-24):**
+  - Variables creadas y ninguna de las prohibidas. Migraciones y datos iniciales aplicados en Neon desde el build.
+  - El build falló al principio con `EROFS`: Render ya no permite sustituir su pnpm. Corregido en D-F00-25.
+  - Las dos cuentas de demo entran; el administrador ve Central y Norte. Cookie con `__Secure-`, `HttpOnly`, `Secure`
+    y `SameSite=Lax`.
+  - Q-F01-01 resuelta: `cf-connecting-ip` (pruebas en el plan, §3).
+  - Página congelada: Chrome la congela ("Successfully served from back/forward cache") y, al volver con Atrás después
+    de cerrar la sesión en otra pestaña, pide iniciar sesión. No se anotó si el perfil llega a verse un instante.
+  - Gestor de contraseñas de Chrome, con una cuenta guardada: ofrece guardar al registrarse, rellena al iniciar
+    sesión y ofrece actualizar al cambiar la contraseña.
+- **Commit:** `docs: registrar la configuración de Render de F01` (planes de F00 y F01, y tareas)
 
 ### T-F01-15 · Fusionar y verificar el despliegue · 🧑 · RF
 - **Requisitos:** RF-F01-01 a RF-F01-07 · **Plan:** §7
-- **Pasos:** pull request a `main` con merge commit; comprobar que Render despliega solo y, en la demo:
+- **Pasos:** pull request a `main` con merge commit; con el CI de `main` en verde, volver la rama de Render a `main`,
+  que despliega sola; y comprobar, en la demo:
   registro, inicio de sesión, cuentas de demo, administración y cierre de sesión.
 - **Hecho cuando:** la demo muestra la versión del merge commit y los flujos funcionan.
 
