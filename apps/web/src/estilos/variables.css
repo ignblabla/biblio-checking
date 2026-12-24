@@ -20,6 +20,16 @@
   --texto-normal: 1.0625rem;
   --texto-titulo: 1.75rem;
   --texto-subtitulo: 1.25rem;
+  --ancho-contenido: 70rem;
+  --margen-contenido: 1rem;
+  /* 44 px con la letra normal (RNF-F10-05). */
+  --alto-control: 2.75rem;
 
   --duracion-cambio: 120ms;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --margen-contenido: 2rem;
+  }
 }

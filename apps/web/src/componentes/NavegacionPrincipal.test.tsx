@@ -17,10 +17,10 @@ beforeEach(() => {
   useSesion.mockReset();
 });
 
-function pintar(sesion: EstadoSesion): string {
+function pintar(sesion: EstadoSesion, ruta = '/'): string {
   useSesion.mockReturnValue({ sesion, reintentar: () => undefined });
   return renderToStaticMarkup(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[ruta]}>
       <NavegacionPrincipal />
     </MemoryRouter>,
   );
@@ -67,5 +67,48 @@ describe('NavegacionPrincipal', () => {
     const html = pintar(sesion);
     expect(listarEnlaces(html)).toEqual(['Inicio']);
     expect(html).not.toContain('Cerrar sesión');
+  });
+
+  it.each<[string, EstadoSesion]>([
+    ['sin sesión', { estado: 'sin_sesion' }],
+    ['con sesión', conSesion('administrador')],
+    ['mientras se comprueba la sesión', { estado: 'comprobando' }],
+    ['sin conexión', { estado: 'error', esReintentando: false }],
+  ])(
+    'CA-F10-01.1: %s muestra el logotipo, que no es un enlace ni un encabezado',
+    (_caso, sesion) => {
+      // Entre la navegación y la lista solo está el tejuelo: nada lo envuelve.
+      expect(pintar(sesion)).toMatch(/<nav [^>]*><span [^>]*>SitioLibre<\/span><ul/);
+    },
+  );
+
+  /** Texto de los enlaces marcados como la página actual. */
+  function listarActuales(html: string): (string | undefined)[] {
+    return [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>([^<]*)<\/a>/g)].map(
+      ([, texto]) => texto,
+    );
+  }
+
+  it.each<[string, EstadoSesion, string]>([
+    ['/', { estado: 'sin_sesion' }, 'Inicio'],
+    ['/registro', { estado: 'sin_sesion' }, 'Registrarse'],
+    ['/iniciar-sesion', { estado: 'sin_sesion' }, 'Iniciar sesión'],
+    ['/perfil', conSesion('administrador'), 'Perfil'],
+    // La barra final abre la misma página.
+    ['/perfil/', conSesion('administrador'), 'Perfil'],
+    ['/administracion', conSesion('administrador'), 'Administración'],
+  ])('CA-F10-02.1: en %s solo su enlace es la página actual', (ruta, sesion, enlace) => {
+    expect(listarActuales(pintar(sesion, ruta))).toEqual([enlace]);
+  });
+
+  it.each<[string, EstadoSesion]>([
+    ['/no-existe', conSesion('administrador')],
+    ['/perfil/no-existe', conSesion('administrador')],
+    ['/administracion', conSesion('estudiante')],
+  ])('CA-F10-02.2: en %s, sin enlace propio, no se marca ninguno', (ruta, sesion) => {
+    const html = pintar(sesion, ruta);
+    // Control: los enlaces están; lo que falta es la marca.
+    expect(listarEnlaces(html)).toContain('Perfil');
+    expect(html).not.toContain('aria-current');
   });
 });

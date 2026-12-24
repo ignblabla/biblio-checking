@@ -1,0 +1,38 @@
+.boton {
+  box-sizing: border-box;
+  min-height: var(--alto-control);
+  padding: 0.25rem 0.75rem;
+  border: 1px solid;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  overflow-wrap: normal;
+}
+
+.boton:hover,
+.boton:active {
+  background: var(--color-accion-activa);
+}
+
+/* Vacío, fuera del reparto en líneas: en una línea propia sumaría su separación. No se oculta con `display: none`, para
+   que siga en el árbol de accesibilidad y el lector de pantalla anuncie el texto cuando llegue. */
+.aviso:empty {
+  position: absolute;
+}
+
+/* Banda a todo el ancho de la cabecera (100cqi). El margen negativo sale del margen interior de la navegación, y el
+   relleno devuelve el texto a su sitio. Abajo, llega hasta el borde de la cabecera. */
+.error {
+  flex: none;
+  box-sizing: border-box;
+  width: 100cqi;
+  margin: 0.5rem calc(50% - 50cqi) -0.5rem;
+  padding: 0.5rem calc(50cqi - 50%);
+  background: var(--color-error);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boton {
+    transition: background-color var(--duracion-cambio);
+  }
+}

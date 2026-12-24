@@ -5,6 +5,7 @@ import { AvisoSesion } from '../componentes/AvisoSesion.tsx';
 import type { DefinicionCampo } from '../componentes/CampoFormulario.tsx';
 import { EncabezadoPagina } from '../componentes/EncabezadoPagina.tsx';
 import { Formulario } from '../componentes/Formulario.tsx';
+import { Pagina } from '../componentes/Pagina.tsx';
 import { contarCierres, obtenerDestino, RUTA_INICIO_SESION } from '../servicios/navegacion.ts';
 import { registrar, useSesion } from '../servicios/sesion.ts';
 import { validarFormulario } from '../servicios/validacion.ts';
@@ -36,7 +37,7 @@ export function PaginaRegistro() {
     return <Navigate to={obtenerDestino(state, contarCierres())} replace />;
   }
   return (
-    <main>
+    <Pagina>
       <EncabezadoPagina titulo="Registro" />
       <Formulario
         campos={CAMPOS}
@@ -54,6 +55,6 @@ export function PaginaRegistro() {
           Inicia sesión
         </Link>
       </p>
-    </main>
+    </Pagina>
   );
 }

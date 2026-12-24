@@ -1,10 +1,18 @@
 /* Estilo del documento (D-F10-05, D-F10-09). Lo propio de cada componente va en su módulo. */
 body {
-  background: var(--color-superficie);
+  margin: 0;
+  background: var(--color-fondo);
   color: var(--color-texto);
   font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   font-size: var(--texto-normal);
   line-height: 1.5;
+}
+
+/* La zona blanca llega hasta el final de la ventana aunque haya poco contenido (spec §7). */
+#raiz {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
 /* El navegador no les pasa la letra de la página. */
