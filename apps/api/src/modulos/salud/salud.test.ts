@@ -5,13 +5,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { construirApp } from '../../app.ts';
 import { crearConexionBd, type ConexionBd } from '../../bd/conexion.ts';
 import type { Config } from '../../config.ts';
+import { crearConfigDePrueba, URL_BD_LOCAL } from '../../pruebas/config-de-prueba.ts';
 import { comprobarSalud } from './servicio.ts';
 
-/**
- * PostgreSQL de Docker (docker-compose.yml). URL fija a propósito: nunca `DATABASE_URL`, para que los
- * tests no apunten a Neon por error (D-F00-18).
- */
-const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
 const PUERTO_BD_LOCAL = 5432;
 
 /** CA-F00-01.2: la respuesta llega en 5 segundos o menos. */
@@ -29,10 +25,6 @@ afterEach(async () => {
     await pendientesDeCerrar.pop()?.();
   }
 });
-
-function crearConfig(urlBd: string, version = 'local'): Config {
-  return { urlBd, puerto: 3000, entorno: 'test', nivelLog: 'info', version };
-}
 
 /** Construye la app recogiendo su log en memoria. */
 function crearAppDePrueba(config: Config) {
@@ -157,7 +149,7 @@ function comprobarSinFugas(cuerpo: string, url: string, puerto: number): void {
 
 describe('GET /api/salud', () => {
   test('CA-F00-01.1: con la BD operativa responde 200 con estado ok y bd ok', async () => {
-    const { app } = crearAppDePrueba(crearConfig(URL_BD_LOCAL));
+    const { app } = crearAppDePrueba(crearConfigDePrueba({ urlBd: URL_BD_LOCAL }));
     const { respuesta } = await pedirSalud(app);
 
     expect(respuesta.statusCode).toBe(200);
@@ -171,7 +163,7 @@ describe('GET /api/salud', () => {
     'CA-F00-01.2: con una BD que acepta la conexión y no contesta responde 503 degradado en menos de 5 s',
     async () => {
       const bd = await crearBdQueNoContesta();
-      const { app } = crearAppDePrueba(crearConfig(bd.url));
+      const { app } = crearAppDePrueba(crearConfigDePrueba({ urlBd: bd.url }));
       const { respuesta, duracionMs } = await pedirSalud(app);
 
       expect(bd.estado.aceptados).toBe(1);
@@ -186,7 +178,9 @@ describe('GET /api/salud', () => {
   test('CA-F00-01.2: con una BD que rechaza la conexión responde 503 degradado', async () => {
     const puerto = await obtenerPuertoCerrado();
     const { app } = crearAppDePrueba(
-      crearConfig(`postgres://sitiolibre:sitiolibre@127.0.0.1:${puerto}/sitiolibre`),
+      crearConfigDePrueba({
+        urlBd: `postgres://sitiolibre:sitiolibre@127.0.0.1:${puerto}/sitiolibre`,
+      }),
     );
     const { respuesta, duracionMs } = await pedirSalud(app);
 
@@ -199,7 +193,7 @@ describe('GET /api/salud', () => {
     'CA-F00-01.2: si la consulta se cuelga después de conectar responde 503 degradado en menos de 5 s',
     async () => {
       const proxy = await crearProxyCongelable();
-      const { app } = crearAppDePrueba(crearConfig(proxy.url));
+      const { app } = crearAppDePrueba(crearConfigDePrueba({ urlBd: proxy.url }));
 
       // Primero, a través del proxy, la BD real responde: la conexión queda abierta en el pool.
       const operativa = await pedirSalud(app);
@@ -223,7 +217,7 @@ describe('liberación de la conexión que pierde la carrera (D-F00-18)', () => {
     const conexion: ConexionBd = crearConexionBd(url);
     conexion.pool.on('error', () => {});
     pendientesDeCerrar.push(() => conexion.pool.end());
-    const { app } = crearAppDePrueba(crearConfig(URL_BD_LOCAL));
+    const { app } = crearAppDePrueba(crearConfigDePrueba({ urlBd: URL_BD_LOCAL }));
     return { conexion, log: app.log };
   }
 
@@ -283,7 +277,7 @@ describe('liberación de la conexión que pierde la carrera (D-F00-18)', () => {
 
 describe('sin fuga de información', () => {
   test('CA-F00-01.3: con la BD operativa, la respuesta no contiene datos de conexión ni texto de error', async () => {
-    const { app } = crearAppDePrueba(crearConfig(URL_BD_LOCAL));
+    const { app } = crearAppDePrueba(crearConfigDePrueba({ urlBd: URL_BD_LOCAL }));
     const { respuesta } = await pedirSalud(app);
 
     expect(respuesta.statusCode).toBe(200);
@@ -293,7 +287,7 @@ describe('sin fuga de información', () => {
   test('CA-F00-01.3: con la BD inaccesible, la respuesta no contiene datos de conexión ni texto de error, que van solo al log', async () => {
     const puerto = await obtenerPuertoCerrado();
     const url = `postgres://sitiolibre:sitiolibre@127.0.0.1:${puerto}/sitiolibre`;
-    const { app, registros } = crearAppDePrueba(crearConfig(url));
+    const { app, registros } = crearAppDePrueba(crearConfigDePrueba({ urlBd: url }));
     const { respuesta } = await pedirSalud(app);
 
     expect(respuesta.statusCode).toBe(503);
@@ -314,7 +308,7 @@ describe('sin fuga de información', () => {
     'CA-F00-01.3: con la BD colgada, la respuesta no contiene datos de conexión ni texto de error, que van solo al log',
     async () => {
       const bd = await crearBdQueNoContesta();
-      const { app, registros } = crearAppDePrueba(crearConfig(bd.url));
+      const { app, registros } = crearAppDePrueba(crearConfigDePrueba({ urlBd: bd.url }));
       const { respuesta } = await pedirSalud(app);
 
       expect(respuesta.statusCode).toBe(503);
@@ -330,14 +324,18 @@ describe('sin fuga de información', () => {
 
 describe('versión', () => {
   test('CA-F00-01.4: la respuesta incluye la versión desplegada abc1234', async () => {
-    const { app } = crearAppDePrueba(crearConfig(URL_BD_LOCAL, 'abc1234'));
+    const { app } = crearAppDePrueba(
+      crearConfigDePrueba({ urlBd: URL_BD_LOCAL, version: 'abc1234' }),
+    );
     const { respuesta } = await pedirSalud(app);
 
     expect(respuesta.json()).toMatchObject({ version: 'abc1234' });
   });
 
   test('CA-F00-01.4: en una ejecución local sin versión desplegada, la versión es local', async () => {
-    const { app } = crearAppDePrueba(crearConfig(URL_BD_LOCAL, 'local'));
+    const { app } = crearAppDePrueba(
+      crearConfigDePrueba({ urlBd: URL_BD_LOCAL, version: 'local' }),
+    );
     const { respuesta } = await pedirSalud(app);
 
     expect(respuesta.json()).toMatchObject({ version: 'local' });
@@ -346,7 +344,10 @@ describe('versión', () => {
   test('CA-F00-01.4: también con la BD inaccesible la respuesta incluye la versión', async () => {
     const puerto = await obtenerPuertoCerrado();
     const { app } = crearAppDePrueba(
-      crearConfig(`postgres://sitiolibre:sitiolibre@127.0.0.1:${puerto}/sitiolibre`, 'abc1234'),
+      crearConfigDePrueba({
+        urlBd: `postgres://sitiolibre:sitiolibre@127.0.0.1:${puerto}/sitiolibre`,
+        version: 'abc1234',
+      }),
     );
     const { respuesta } = await pedirSalud(app);
 

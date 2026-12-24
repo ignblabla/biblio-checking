@@ -1,3 +1,4 @@
+import type { CodigoError, RespuestaError } from 'compartido/errores';
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ARCHIVO_INDICE, esRutaDeLaWeb } from './web.ts';
 
@@ -11,17 +12,13 @@ export const MENSAJE_NO_ENCONTRADO = 'Recurso no encontrado';
 export const MENSAJE_PETICION_NO_VALIDA = 'Petición no válida';
 export const MENSAJE_ERROR_INTERNO = 'Error interno del servidor';
 
-export type CodigoError =
-  typeof CODIGO_NO_ENCONTRADO | typeof CODIGO_PETICION_NO_VALIDA | typeof CODIGO_ERROR_INTERNO;
+/** Todos los códigos menos `DATOS_NO_VALIDOS`, que exige `campos` (D-F01-15). */
+type CodigoErrorSinCampos = Exclude<CodigoError, 'DATOS_NO_VALIDOS'>;
 
-/** Formato uniforme de error de la API (plan de F00, §4). */
-export type RespuestaError = {
-  error: { codigo: CodigoError; mensaje: string; idPeticion: string };
-};
-
-function crearRespuestaError(
+/** Cuerpo de un error con el formato uniforme (RNF-F00-07). */
+export function crearRespuestaError(
   request: FastifyRequest,
-  codigo: CodigoError,
+  codigo: CodigoErrorSinCampos,
   mensaje: string,
 ): RespuestaError {
   return { error: { codigo, mensaje, idPeticion: request.id } };

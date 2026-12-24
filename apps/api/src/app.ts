@@ -7,10 +7,15 @@ import {
   type FastifyRequest,
   LogController,
 } from 'fastify';
+import { crearAuth } from './auth/auth.ts';
+import { montarAuth } from './auth/montar-auth.ts';
 import { crearConexionBd } from './bd/conexion.ts';
 import type { Config } from './config.ts';
+import { registrarAdministracion } from './modulos/administracion/ruta.ts';
+import { registrarCuentasDemo } from './modulos/cuentas-demo/ruta.ts';
 import { registrarRutaSalud } from './modulos/salud/ruta.ts';
 import { registrarErrores, responderError } from './plugins/errores.ts';
+import { ejecutarConLogPeticion, OPCIONES_LOG_ERRORES } from './plugins/logs.ts';
 import { registrarWeb, RUTA_WEB } from './plugins/web.ts';
 
 /** Cabecera con el identificador de petición, de entrada y de salida (D-F00-06). */
@@ -35,6 +40,8 @@ export type OpcionesApp = {
   destinoLog?: DestinoLog;
   /** Solo para tests: carpeta de la web compilada. Por defecto, `apps/web/dist`. */
   rutaWeb?: string;
+  /** Solo para tests: reloj del límite de inicio de sesión (D-F01-05). Por defecto, la hora actual. */
+  ahora?: () => Date;
 };
 
 /** Reutiliza `x-request-id` si es válido; si falta o no lo es, genera un UUID (D-F00-06). */
@@ -91,6 +98,7 @@ class RegistroPeticiones extends LogController {
 export function construirApp(config: Config, opciones: OpcionesApp = {}): FastifyInstance {
   const app = fastify({
     logger: {
+      ...OPCIONES_LOG_ERRORES,
       level: config.nivelLog,
       redact: RUTAS_OCULTAS_LOG,
       ...(opciones.destinoLog ? { stream: opciones.destinoLog } : {}),
@@ -114,6 +122,11 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
   app.addHook('onRequest', async (request, reply) => {
     reply.header(CABECERA_ID_PETICION, request.id);
   });
+  // El log de la petición, para Better Auth (D-F01-10). En `preHandler`, con el cuerpo ya leído: antes, los eventos de
+  // esa lectura podrían perder el contexto.
+  app.addHook('preHandler', (request, _reply, done) => {
+    ejecutarConLogPeticion(request.log, done);
+  });
 
   // Antes de crear la conexión a la BD: si lanza `ErrorWeb`, no queda nada abierto.
   const tieneWeb = registrarWeb(app, opciones.rutaWeb ?? RUTA_WEB, config.entorno);
@@ -131,6 +144,17 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
   });
 
   registrarRutaSalud(app, conexion, config.version);
+
+  // Better Auth en /api/auth/* (plan de F01, §5), con sus logs en el de la app (D-F01-10).
+  const auth = crearAuth(
+    config,
+    conexion,
+    app.log,
+    opciones.ahora === undefined ? {} : { ahora: opciones.ahora },
+  );
+  montarAuth(app, auth, config.urlPublica);
+  registrarAdministracion(app, conexion, auth);
+  registrarCuentasDemo(app, config);
 
   return app;
 }

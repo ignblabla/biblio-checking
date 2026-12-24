@@ -6,7 +6,13 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:3000',
+      '/api': {
+        target: 'http://localhost:3000',
+        // Vite solo lo añade por su cuenta cuando el proxy se escribe como texto (D-F01-07).
+        changeOrigin: true,
+        // Envía la IP del navegador en x-forwarded-for: la necesitan los límites de intentos (D-F01-07).
+        xfwd: true,
+      },
     },
   },
 });

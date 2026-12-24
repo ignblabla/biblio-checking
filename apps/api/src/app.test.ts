@@ -1,15 +1,9 @@
-import type { FastifyInstance } from 'fastify';
+import { fastify, type FastifyInstance, type FastifyReply } from 'fastify';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { construirApp } from './app.ts';
-import type { Config } from './config.ts';
+import { crearConfigDePrueba } from './pruebas/config-de-prueba.ts';
 
-const CONFIG: Config = {
-  urlBd: 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre',
-  puerto: 3000,
-  entorno: 'test',
-  nivelLog: 'info',
-  version: 'local',
-};
+const CONFIG = crearConfigDePrueba();
 
 const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -45,6 +39,21 @@ function crearAppDePrueba() {
     return atendidas();
   };
   return { app, lineas, registros, esperarAtendidas };
+}
+
+/** Mensaje del error con el que Fastify rechaza una URL antes del enrutado, sin las opciones de la app. */
+async function obtenerMensajeDeFastify(url: string): Promise<string | undefined> {
+  let mensaje: string | undefined;
+  const app = fastify({
+    frameworkErrors: (error, _request, reply: FastifyReply) => {
+      mensaje = error.message;
+      void reply.code(400).send();
+    },
+  });
+  app.get('/api/administracion/bibliotecas/:id', async () => ({}));
+  await app.inject({ method: 'GET', url });
+  await app.close();
+  return mensaje;
 }
 
 describe('404 uniforme de /api', () => {
@@ -180,7 +189,7 @@ describe('logs estructurados', () => {
 
 describe('errores uniformes', () => {
   test('CA-RNF-F00-07.1: un error no controlado responde 500 uniforme, con mensaje genérico y sin traza', async () => {
-    const { app, registros, esperarAtendidas } = crearAppDePrueba();
+    const { app, lineas, registros, esperarAtendidas } = crearAppDePrueba();
     const detalle = 'detalle-interno-Zx93 en servidor-bd-interno';
     // Ruta registrada solo en este test.
     app.get('/api/prueba-error', async () => {
@@ -198,12 +207,77 @@ describe('errores uniformes', () => {
       expect(respuesta.body).not.toContain(fuga);
     }
 
-    // La traza sí queda en el log, asociada a la petición.
+    // La traza sí queda en el log, asociada a la petición y sin el mensaje del error (D-F00-06).
     const [atendida] = await esperarAtendidas(1);
     expect(atendida).toMatchObject({ idPeticion, codigo: 500 });
     const registroError = registros().find((r) => r.msg === 'error no controlado');
-    expect(registroError).toMatchObject({ level: 50, idPeticion, err: { message: detalle } });
-    expect(JSON.stringify(registroError)).toContain('app.test.ts');
+    expect(registroError).toMatchObject({
+      level: 50,
+      idPeticion,
+      err: { tipo: 'Error', pila: expect.stringContaining('app.test.ts') as string },
+    });
+    expect(lineas.join('')).not.toContain('detalle-interno-Zx93');
+  });
+
+  test('RNF-F00-06: una URL mal codificada con un email en la query no lo deja en ningún registro', async () => {
+    const url = '/api/%zz?correo=ana@ejemplo.es';
+    // El email se puede encontrar: está en el mensaje original del error.
+    expect(await obtenerMensajeDeFastify(url)).toContain('ana@ejemplo.es');
+    const { app, lineas, registros, esperarAtendidas } = crearAppDePrueba();
+    const respuesta = await app.inject({ method: 'GET', url });
+    expect(respuesta.statusCode).toBe(400);
+
+    await esperarAtendidas(1);
+    expect(lineas.join('')).not.toContain('ana@ejemplo.es');
+    expect(registros().find((r) => r.msg === 'peticion no valida')).toMatchObject({
+      idPeticion: respuesta.headers['x-request-id'],
+      err: { codigo: 'FST_ERR_BAD_URL' },
+    });
+  });
+
+  test('RNF-F00-06: un parámetro demasiado largo con un email no lo deja en el registro del error', async () => {
+    // En la ruta: el mensaje de este error no incluye la query.
+    const url = `/api/administracion/bibliotecas/ana@ejemplo.es${'a'.repeat(101)}`;
+    expect(await obtenerMensajeDeFastify(url)).toContain('ana@ejemplo.es');
+    const { app, registros, esperarAtendidas } = crearAppDePrueba();
+    const respuesta = await app.inject({ method: 'GET', url });
+    expect(respuesta.statusCode).toBe(414);
+
+    await esperarAtendidas(1);
+    // Solo se mira el registro del error. `peticion atendida` sí escribe la ruta recibida, sin la query (D-F00-06): no es
+    // una fuga del error, porque las rutas de la API solo llevan identificadores, nunca datos personales.
+    const registroError = registros().find((r) => r.msg === 'peticion no valida');
+    expect(registroError).toBeDefined();
+    expect(JSON.stringify(registroError)).not.toContain('ana@ejemplo.es');
+    expect(registroError).toMatchObject({
+      idPeticion: respuesta.headers['x-request-id'],
+      err: { codigo: 'FST_ERR_MAX_PARAM_LENGTH' },
+    });
+  });
+
+  // Aquí protege Fastify, no el serializador de la app: cambia el error de `JSON.parse`, que cita el texto recibido, por un
+  // mensaje fijo. Sin nuestro serializador, los datos tampoco aparecerían y solo fallaría la comprobación del código.
+  test.each([
+    ['el email y la contraseña', '{"email":ana@ejemplo.es,"password":Zx81Kp}'],
+    ['la contraseña cortada', '{"email":"ana@ejemplo.es","password":"Zx81Kp'],
+  ])('RNF-F00-06: un JSON mal formado con %s no los deja en el log', async (_nombre, payload) => {
+    const { app, lineas, registros, esperarAtendidas } = crearAppDePrueba();
+    const respuesta = await app.inject({
+      method: 'POST',
+      url: '/api/auth/sign-up/email',
+      headers: { 'content-type': 'application/json' },
+      payload,
+    });
+    expect(respuesta.statusCode).toBe(400);
+
+    await esperarAtendidas(1);
+    for (const dato of ['ana@ejemplo.es', 'Zx81Kp']) {
+      expect(payload).toContain(dato);
+      expect(lineas.join('')).not.toContain(dato);
+    }
+    expect(registros().find((r) => r.msg === 'peticion no valida')).toMatchObject({
+      err: { tipo: 'FastifyError', codigo: 'FST_ERR_CTP_INVALID_JSON_BODY' },
+    });
   });
 
   test('RNF-F00-07: una URL mal codificada (GET /api/%zz) responde 400 PETICION_NO_VALIDA con el formato uniforme', async () => {

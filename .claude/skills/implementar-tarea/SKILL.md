@@ -40,23 +40,35 @@ y después continúas. Ante dos interpretaciones válidas, no elijas en silencio
 ## 4. Implementar
 
 - Respeta el "Alcance" y el "Fuera" de la tarea. Nada más, aunque parezca útil: propónlo en el resumen.
-- Crea y modifica archivos **solo con la herramienta de edición de archivos**, nunca con comandos de shell
-  (`cat >`, `echo >`, here-docs…), para que pueda revisar cada archivo.
+- Crea y modifica los archivos del repositorio **solo con la herramienta de edición, archivo a archivo**, nunca con
+  comandos de shell (`cat >`, `echo >`, `sed -i`, here-docs…) ni con scripts, para que pueda revisar cada archivo.
   Única excepción: `pnpm exec prettier --write <archivos concretos>`, solo para corregir formato en archivos
   que ya has tocado en esta tarea, nunca sobre carpetas ni todo el repo; dilo en el resumen.
 - Ejecuta los comandos **de uno en uno**, cada uno con un propósito claro.
 - Los scripts de shell que borran, mueven o sobrescriben archivos empiezan con `set -euo pipefail` y comprueban
   el directorio de trabajo antes de escribir; aborta si no es el esperado. Las pruebas que modifican archivos
   (mutaciones, casos negativos) se hacen en una copia temporal, nunca en el repositorio.
+- Las mutaciones usan **siempre** el script común, ya aprobado. En cada tarea escribe en el scratchpad solo su lista
+  (`PAQUETE`, opcional: `apps/api` por defecto, `apps/web`, `packages/compartido` o `e2e`; `TESTS` y `MUTACIONES`;
+  formato en la cabecera del script) y enséñame solo esa lista antes de ejecutarlo:
+  `node .claude/skills/implementar-tarea/scripts/mutaciones.mjs . <lista.mjs>`.
+  Cada lista cubre un solo paquete: si una tarea toca dos, son dos listas. Con `e2e`, los tests son de Playwright y se
+  muta el código de la web o de la API: úsalo para lo que solo se ve en un navegador.
+- **Nunca** crees enlaces (symlink o junction) al repositorio ni a sus `node_modules`: al borrar la copia se podría
+  borrar el original.
 - Enséñame **entero** cualquier script antes de ejecutarlo por primera vez. Si cambias un script ya aprobado
   (aunque sea una línea, aunque haya fallado), enséñame el diff y espera mi aprobación antes de volver a ejecutarlo.
   Comprobar solo la sintaxis (`node --check`) no sustituye a enseñarlo.
 - No modifiques `specs/`, `docs/` ni `CLAUDE.md`, salvo lo indicado en el paso 6.
 - Nunca debilites, borres ni omitas un test para que pase. Si crees que un test está mal, para y explícalo.
+- En tests de permisos, un recurso "ajeno" debe **pertenecer a otro usuario**; no basta con que no sea de nadie.
+- Si un test comprueba que algo **no** aparece (en un log, una respuesta, una lista), demuestra también que se podía
+  encontrar: la misma búsqueda lo encuentra donde sí está.
 
 ## 5. Verificar
 
-1. Ejecuta `pnpm tipos`, `pnpm lint` y `pnpm test`; todos deben terminar con código 0.
+1. Ejecuta `pnpm tipos`, `pnpm lint` y `pnpm test`, **de uno en uno** (nunca en paralelo ni encadenados); todos deben
+   terminar con código 0.
 2. Comprueba el "Hecho cuando" de la tarea, punto por punto.
 3. Cuando la tarea configure una herramienta o una regla, comprueba también que **falla** ante un caso incorrecto.
 4. Ejecuta `git status` y confirma que solo han cambiado los archivos del plan aprobado.

@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
-import { ErrorConfig, obtenerConfig } from '../config.ts';
+import { AYUDA_ENV, ErrorConfig, obtenerConfig } from '../config.ts';
 import { crearConexionBd } from './conexion.ts';
 
-// Script `bd:comprobar` (D-F00-23): `pnpm dev` lo ejecuta antes de aplicar las migraciones, porque
-// `drizzle-kit migrate` no dice el motivo si la BD no responde. Ningún mensaje muestra valores de variables.
+// Script `bd:comprobar` (D-F00-23): `pnpm dev` lo ejecuta antes de aplicar las migraciones, para no migrar una BD que no sea
+// local y decir enseguida cómo arrancarla si está parada. Ningún mensaje muestra valores de variables.
 
 /** Únicos servidores admitidos: `pnpm dev` nunca debe migrar la BD de la demo. */
 const SERVIDORES_LOCALES = ['localhost', '127.0.0.1'];
@@ -55,7 +55,7 @@ async function comprobar(): Promise<string | null> {
     return await comprobarBd(obtenerConfig(process.env).urlBd);
   } catch (error) {
     if (error instanceof ErrorConfig) {
-      return error.message;
+      return `${error.message}. ${AYUDA_ENV}`;
     }
     throw error;
   }

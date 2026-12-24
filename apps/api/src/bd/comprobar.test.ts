@@ -2,18 +2,19 @@ import { spawn } from 'node:child_process';
 import { createServer, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
 
-/** PostgreSQL de Docker. URL fija a propósito: nunca `DATABASE_URL` (D-F00-18). */
-const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sitiolibre';
 const CONTRASENA = 'Zq7-contrasena-unica-91x';
+/** Valor de prueba: en la CI no hay .env del que leerlo. */
+const SECRETO_AUTH = 'secreto-de-prueba-para-los-tests-de-la-api';
 const RUTA_SCRIPT = resolve(import.meta.dirname, 'comprobar.ts');
 /** Margen para arrancar un proceso de Node y agotar el tiempo de conexión de 2 s. */
 const LIMITE_TEST_MS = 15_000;
 
-/** Ejecuta el script como proceso real. `DATABASE_URL` tiene prioridad sobre el .env (D-F00-13). */
-async function ejecutarComprobar(urlBd: string) {
+/** Ejecuta el script como proceso real. Estas variables tienen prioridad sobre el .env (D-F00-13). */
+async function ejecutarComprobar(urlBd: string, secreto = SECRETO_AUTH) {
   const proceso = spawn(process.execPath, [RUTA_SCRIPT], {
-    env: { ...process.env, DATABASE_URL: urlBd },
+    env: { ...process.env, DATABASE_URL: urlBd, BETTER_AUTH_SECRET: secreto },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let salida = '';
@@ -60,6 +61,15 @@ describe('script bd:comprobar', { timeout: LIMITE_TEST_MS }, () => {
     expect(salidaError).toContain('Configuración no válida');
     expect(salidaError).toContain('DATABASE_URL');
     expect(todo).not.toContain(CONTRASENA);
+  });
+
+  test('D-F00-23: con un .env antiguo, sin BETTER_AUTH_SECRET, la nombra y dice de dónde copiarla', async () => {
+    const { codigo, todo } = await ejecutarComprobar(URL_BD_LOCAL, '');
+    expect(codigo).toBe(1);
+    expect(todo).toBe(
+      'Configuración no válida. Revisa estas variables de entorno: BETTER_AUTH_SECRET. ' +
+        'En local, compara tu .env con .env.example y copia las variables que falten.\n',
+    );
   });
 
   // `.invalid` nunca existe (RFC 2606): si fallara la protección, el test no llegaría a ningún servidor.
