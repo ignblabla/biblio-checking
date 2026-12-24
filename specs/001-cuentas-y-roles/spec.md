@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Especificación
 
-> Estado: **v0.7** · Fecha: 2026-12-23 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08; v0.6: navegación, estados de la sesión en la web y envío de formularios, C-08 a C-15, al preparar T-F01-10; v0.7: perfil, administración y cuentas de demo en la web, C-16 a C-21, al preparar T-F01-11)
+> Estado: **v0.8 · implementada** (validada en `traceability.md`) · Fecha: 2026-12-24 (v0.1 borrador; v0.2 clarificada; v0.3: precisión de la caducidad de la sesión, C-03, detectada al planificar; v0.4: ventana del límite de intentos, IP desconocida e intentos simultáneos, C-04 a C-06, al preparar T-F01-06; v0.5: el identificador de sesión tampoco va en el cuerpo de las respuestas, C-07, antes de T-F01-08; v0.6: navegación, estados de la sesión en la web y envío de formularios, C-08 a C-15, al preparar T-F01-10; v0.7: perfil, administración y cuentas de demo en la web, C-16 a C-21, al preparar T-F01-11; v0.8: cuándo se reinicia el límite de registros, C-22, al validar la feature en T-F01-16)
 > Rama: `feature/001-cuentas-y-roles` · Feature: F01 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3) y §6 (no-objetivos), D-01, ADR-0003, `docs/glossary.md`
 
@@ -48,6 +48,8 @@ Reglas:
 - El **nombre** no puede estar vacío (ni tener solo espacios) y tiene como máximo 100 caracteres.
 - La **contraseña** tiene entre 15 y 128 caracteres, sin reglas de composición: se admiten
   espacios y cualquier carácter, y cada carácter Unicode cuenta como uno.
+- Desde una misma dirección IP se admiten **10 intentos** de registro, válidos o no. El contador vuelve a cero cuando
+  pasa **una hora sin intentos admitidos**; los rechazados por este límite no alargan la espera (C-22).
 
 - **CA-F01-01.1** (registro correcto)
   Given no existe ninguna cuenta con el email `ana@ejemplo.es`
@@ -88,6 +90,12 @@ Reglas:
   When se hace un undécimo intento desde esa dirección IP
   Then se rechaza con el mensaje "Demasiados intentos. Vuelve a intentarlo más tarde"
   And el décimo intento se habría procesado con normalidad
+- **CA-F01-01.9** (reinicio del límite de registros, C-22)
+  Given se han admitido 10 intentos de registro desde la misma dirección IP, con menos de una hora entre cada uno y el
+  siguiente
+  When se hace otro intento antes de que pase una hora desde el décimo
+  Then se rechaza con el mismo mensaje que en CA-F01-01.8, aunque el primero fuera hace más de una hora
+  And cuando ha pasado una hora desde el décimo, el siguiente intento se procesa
 
 ### RF-F01-02 · Inicio de sesión
 Un usuario inicia sesión con su email y su contraseña. Los intentos fallidos se cuentan para cada combinación
@@ -317,12 +325,14 @@ Criterios de los RNF verificables por test:
 - **Dos registros simultáneos con el mismo email:** solo se crea una cuenta; el otro recibe el mensaje de
   CA-F01-01.4. Debe garantizarlo la base de datos, no una comprobación previa (CLAUDE.md, concurrencia).
 - **Límite de intentos en el borde:** quinto intento correcto frente a sexto (CA-F01-02.3, CA-F01-02.4); borde
-  de la ventana de 15 minutos (CA-F01-02.6, C-04); décimo registro frente a undécimo (CA-F01-01.8).
+  de la ventana de 15 minutos (CA-F01-02.6, C-04); décimo registro frente a undécimo (CA-F01-01.8); borde de
+  la hora sin registros (CA-F01-01.9).
 - **Dirección IP desconocida:** los intentos de inicio de sesión se cuentan solo por email (C-05).
 - **Intentos simultáneos de inicio de sesión:** nunca se comprueban más de 5 contraseñas por ventana (C-06).
 - **Muchos usuarios detrás de la misma dirección IP** (red de una universidad): el bloqueo del inicio de sesión
   solo afecta a la combinación de email e IP que falla, no al resto (CA-F01-02.5). El límite de registros sí es
-  por IP: con 10 por hora, el impacto en una red compartida se considera aceptable.
+  por IP: en una red compartida con registros seguidos, el undécimo puede tener que esperar hasta una hora, aunque los
+  anteriores estén repartidos en varias (C-22). Se considera aceptable: no afecta a quien ya tiene cuenta.
 - **Cuentas de demo con credenciales públicas:** un visitante que falle con ellas solo se bloquea a sí mismo
   (CA-F01-02.5).
 - **Sesión que caduca mientras se usa la aplicación:** la siguiente acción pide iniciar sesión, sin errores
@@ -426,3 +436,9 @@ Ninguna. Todas resueltas en §9.
 | C-19 | ¿Y la administración mientras carga, si falla o si la sesión o el rol han cambiado? | Aviso de carga; a los 6 segundos o si falla, mensaje y "Reintentar"; si el servidor rechaza la petición, se vuelve a comprobar la sesión una sola vez | Nuevos CA-F01-06.4 y CA-F01-06.5 |
 | C-20 | ¿Y si las cuentas de demo no se pueden cargar en el inicio de sesión? | No se muestra nada | CA-F01-07.4 |
 | C-21 | Si se pide iniciar sesión al guardar en el perfil, ¿se conserva lo escrito? | No. Las contraseñas no se guardan en ningún sitio | Ninguno |
+
+### Sesión 2026-12-24 (al validar la feature, T-F01-16)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-22 | El límite es de "10 intentos por hora", pero ¿desde cuándo se cuenta la hora? La librería la empieza de nuevo con cada intento admitido: diez registros, uno cada 50 minutos, bloquean el undécimo aunque en la última hora solo haya habido uno. (Detectado al validar, T-F01-16) | Se acepta y se documenta: el contador vuelve a cero tras una hora sin intentos admitidos. El bloqueo nunca dura más de una hora. Un contador propio, como el del inicio de sesión, se valora en M10 | RF-F01-01, nuevo CA-F01-01.9, §6 |

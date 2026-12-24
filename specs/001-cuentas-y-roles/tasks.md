@@ -1,6 +1,6 @@
 # F01 · Cuentas y roles — Tareas
 
-> Estado: **v0.1** · Fecha: 2026-12-20 · Deriva de: `spec.md` v0.3 y `plan.md` v0.2
+> Estado: **v0.1** · Fecha: 2026-12-20 · Deriva de: `spec.md` v0.8 y `plan.md` v0.24
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint y tests)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (paneles web, decisiones, verificación).
@@ -24,8 +24,9 @@
 | T-F01-17 | Tests E2E de foco, avisos y accesibilidad | 🤖 | 12 | RF-F01-01 a RF-F01-07, RNF-F01-06, RNF-F01-07 | ✅ |
 | T-F01-13 | `pnpm dev`, README y CI | 🤖 + 🧑 | 17 | RNF-F00-01, RNF-F00-02, CA-F01-07.3 | ✅ |
 | T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ✅ |
-| T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ⬜ |
-| T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15 | Todos | ⬜ |
+| T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ✅ |
+| T-F01-18 | Tests que faltaban según la matriz | 🤖 | 15 | RF-F01-01, RF-F01-03, RF-F01-05, RNF-F01-01 | ✅ |
+| T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15, 18 | Todos | ✅ |
 
 ```mermaid
 graph LR
@@ -34,7 +35,7 @@ graph LR
   T05 --> T06 & T07 & T08
   T07 & T08 --> T09
   T06 --> T10
-  T09 & T10 --> T11 --> T12 --> T17 --> T13 --> T14 --> T15 --> T16
+  T09 & T10 --> T11 --> T12 --> T17 --> T13 --> T14 --> T15 --> T18 --> T16
 ```
 
 ---
@@ -292,6 +293,30 @@ graph LR
   que despliega sola; y comprobar, en la demo:
   registro, inicio de sesión, cuentas de demo, administración y cierre de sesión.
 - **Hecho cuando:** la demo muestra la versión del merge commit y los flujos funcionan.
+- **Resultado (2026-12-24):** pull request #3 fusionado con merge commit (`6715ac7`); CI #64 de `main` en verde; Render
+  vuelve a `main` y `/api/salud` responde `ok` con la versión `6715ac7`. Recorrido del propietario en la demo, sin
+  fallos: registro, cambio de nombre, `/administracion` como estudiante ("No tienes permiso") y sin sesión (pide
+  iniciar sesión), y las dos cuentas de demo.
+
+### T-F01-18 · Tests que faltaban según la matriz · 🤖 · test
+Va después de T-F01-15 y antes de validar T-F01-16: cierra los parciales de su borrador que se resuelven con un test.
+- **Requisitos:** CA-F01-01.8, CA-F01-01.9, CA-F01-03.5, CA-F01-05.6, CA-RNF-F01-01.1, spec §6 · **Plan:** D-F01-06, §8
+- **Alcance (solo tests):**
+  - **CA-F01-01.9**, integración (`registro.test.ts`): tras 10 intentos admitidos y con `last_request` a una hora menos un
+    margen, el siguiente se rechaza; con una hora cumplida, se procesa. El intento rechazado no cambia `last_request`. El
+    margen debe evitar que el test dependa de lo que tarde la petición.
+  - **CA-RNF-F01-01.1**, integración: la contraseña tampoco aparece en las respuestas correctas del inicio de sesión y del
+    cambio de nombre, ni en el log del cierre de sesión, del cambio de nombre y de las dos rutas de administración. Con
+    un control que demuestre que la búsqueda la encontraría.
+  - **CA-F01-03.5**, E2E: cerrar la sesión desde la administración, desde "No tienes permiso" y desde la página no
+    encontrada.
+  - **CA-F01-05.6**, E2E: la página no encontrada con sesión de estudiante y de administrador.
+  - **RF-F01-01 (spec §6)**, E2E: desde el registro, el enlace "Inicia sesión" conserva la página pedida.
+- **Fuera:** cambiar código de la aplicación. Si un test descubre un fallo, se para y se decide. La secuencia completa del
+  cambio de contraseña que termina después de los 15 s se acepta sin test: cada parte ya está probada.
+- **Hecho cuando:** todos en verde, y cada uno visto en rojo con una mutación del código que protege (entre ellas, una
+  ventana de registros de un minuto).
+- **Commit:** `test: cubrir los criterios que la matriz de F01 daba por parciales`
 
 ### T-F01-16 · Matriz de trazabilidad y cierre · 🧑 + 🤖 · validación
 - **Requisitos:** todos · **Plan:** todo
@@ -301,4 +326,19 @@ graph LR
 - **Notas de T-F01-11:** anotar como limitación conocida de CA-F01-04.3 la carrera del cambio de contraseña (plan §10,
   casos A y B; C-17), que se revisa en M10. Anotar también el resultado de la prueba manual con un gestor de
   contraseñas.
-- **Commit:** `docs: añadir la matriz de trazabilidad de F01`
+- **Revisiones manuales ya hechas**, para el registro de la matriz (hechas por el propietario, salvo que se diga otra cosa):
+  - Clon limpio desde GitHub siguiendo solo el README, el 2026-12-23, con `387a6d1`: sin dudas; "Sistema operativo" y
+    "Versión local"; entran las dos cuentas de demo y el administrador ve Central y Norte.
+  - Render, IP del cliente, página congelada y gestor de contraseñas: resultado de T-F01-14.
+  - Despliegue de `main` y recorrido en la demo: resultado de T-F01-15.
+- **Parciales y limitaciones que deben aparecer:** CA-F01-04.2 y CA-F01-07.4, parciales en E2E (T-F01-12); la carrera
+  del cambio de contraseña (C-17); el registro no atómico (plan §10); el límite de 3 cambios de contraseña por 10 s;
+  el navegador con las cookies bloqueadas se queda en "Enviando…"; la pantalla de error inesperado es la de React
+  Router, en inglés; axe solo detecta la parte automatizable de WCAG 2.2 AA; no se anotó si el perfil llega a verse un
+  instante al volver con Atrás.
+- **Desviaciones que deben aparecer:** las corregidas antes de T-F01-12 (datos personales en la consola y en el log,
+  `422` en lugar de `500` al fallar un registro, y el cierre de sesión que no borraba la sesión con la BD fallando);
+  el token de sesión en el cuerpo de las respuestas (C-07); y el build de Render (`EROFS`, D-F00-25).
+- **Estado (2026-12-24):** borrador de la matriz en `a98599e`, sobre `spec.md` v0.7. Falta actualizarlo con C-22 (nuevo
+  CA-F01-01.9), con los tests de T-F01-18 y con la revisión manual con lector de pantalla y teclado, y validarlo.
+- **Commit:** `docs: validar la matriz de trazabilidad de F01`
