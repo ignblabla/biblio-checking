@@ -11,15 +11,23 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { crearConexionBd, type ConexionBd } from '../bd/conexion.ts';
-import { account, user } from '../bd/esquema.ts';
+import { account, rateLimit, user } from '../bd/esquema.ts';
+import { RUTA_ADMINISTRACION } from '../modulos/administracion/ruta.ts';
 import {
+  asignarBiblioteca,
   buscarSetCookieSesion,
   crearRecursosDePrueba,
+  enviarConSesion,
+  HORA_MS,
+  iniciarSesion,
+  MINUTO_MS,
   NOMBRE_COOKIE_SESION,
   obtenerCookieSesion,
   obtenerSesion,
   obtenerToken,
   registrar,
+  RUTA_ACTUALIZAR_USUARIO,
+  RUTA_CIERRE_SESION,
   RUTA_SESION,
 } from '../pruebas/auth-de-prueba.ts';
 import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
@@ -383,6 +391,69 @@ describe('CA-F01-01.8 · límite de registros por IP', () => {
   });
 });
 
+describe('CA-F01-01.9 · reinicio del límite de registros', () => {
+  /**
+   * Mayor que el tiempo máximo de un test de Vitest (5 s): si una petición tardara tanto como para cumplir la hora, el
+   * test ya habría fallado por tiempo.
+   */
+  const MARGEN_MS = 10 * 1000;
+
+  /** Fila del contador de registros de una IP: la clave es la de Better Auth. */
+  const esContadorDe = (ip: string) => eq(rateLimit.key, `${ip}|/sign-up/email`);
+
+  /** Mueve a hace `haceMs` el último intento admitido desde la IP (plan de F01, §8). Devuelve la hora guardada. */
+  async function moverUltimoIntento(ip: string, haceMs: number): Promise<number> {
+    // El mismo reloj que usa la librería, no el de la BD.
+    const lastRequest = Date.now() - haceMs;
+    const filas = await conexion.bd
+      .update(rateLimit)
+      .set({ lastRequest })
+      .where(esContadorDe(ip))
+      .returning();
+    expect(filas).toHaveLength(1);
+    return lastRequest;
+  }
+
+  test('CA-F01-01.9: con menos de una hora entre intentos, el 11.º se rechaza hasta que pasa una hora desde el 10.º', async () => {
+    const { app } = crearAppDePrueba();
+    const ip = nuevaIp();
+    // Un intento cada 50 minutos: del primero al décimo pasan más de 7 horas.
+    for (let intento = 1; intento <= 10; intento += 1) {
+      if (intento > 1) await moverUltimoIntento(ip, 50 * MINUTO_MS);
+      const admitido = await registrar(app, { email: 'mal', name: 'Ana', password: 'corta' }, ip);
+      expect(admitido.statusCode, `intento ${intento}`).toBe(400);
+    }
+    const datos = { email: nuevoEmail(), name: 'Ana', password: CLAVE_VALIDA };
+
+    const ultimoAdmitido = await moverUltimoIntento(ip, HORA_MS - MARGEN_MS);
+    const rechazado = await registrar(app, datos, ip);
+
+    expect(rechazado.statusCode).toBe(429);
+    expect(rechazado.json()).toEqual({
+      error: {
+        codigo: 'DEMASIADOS_INTENTOS',
+        mensaje: 'Demasiados intentos. Vuelve a intentarlo más tarde',
+        idPeticion: rechazado.headers['x-request-id'],
+      },
+    });
+    expect(await cuentasConEmail(datos.email)).toHaveLength(0);
+    // El rechazado no alarga la espera (C-22).
+    expect(
+      await conexion.bd
+        .select({ lastRequest: rateLimit.lastRequest })
+        .from(rateLimit)
+        .where(esContadorDe(ip)),
+    ).toEqual([{ lastRequest: ultimoAdmitido }]);
+
+    // Una hora exacta, sin margen: lo que tarde la petición solo puede sumar.
+    await moverUltimoIntento(ip, HORA_MS);
+    const procesado = await registrar(app, datos, ip);
+
+    expect(procesado.statusCode).toBe(200);
+    expect(await cuentasConEmail(datos.email)).toHaveLength(1);
+  });
+});
+
 describe('spec §6 · registro simultáneo', () => {
   test('spec §6 · registro simultáneo: varios registros a la vez con el mismo email crean una cuenta; los demás reciben 409, sin el email en el log', async () => {
     const { app, lineas, registros } = crearAppDePrueba();
@@ -443,6 +514,107 @@ describe('RNF-F01-01 y RNF-F01-05 · contraseña e identificador de sesión prot
     }
     await vi.waitFor(() => expect(lineas.length).toBeGreaterThanOrEqual(2));
     expect(lineas.join('')).not.toContain(clave);
+  });
+
+  describe('CA-RNF-F01-01.1 · las demás rutas', () => {
+    const CLAVE = 'una contraseña larga';
+    const RUTA_ECO = '/api/prueba-eco';
+
+    /** La búsqueda de los dos tests, también en su control. */
+    const contieneClave = (texto: string) => texto.includes(CLAVE);
+
+    /** App con una cuenta registrada con `CLAVE` y una ruta que la filtra a propósito, en la respuesta y en el log. */
+    async function crearAppConCuenta() {
+      const { app, lineas, registros } = crearAppDePrueba();
+      app.post(RUTA_ECO, async (request) => {
+        request.log.info({ cuerpo: request.body }, 'eco de prueba');
+        return request.body;
+      });
+      const email = nuevoEmail();
+      const ip = nuevaIp();
+      const registro = await registrar(app, { email, name: 'Ana', password: CLAVE }, ip);
+      expect(registro.statusCode).toBe(200);
+      return { app, lineas, registros, email, ip, cookie: obtenerCookieSesion(registro) };
+    }
+
+    function pedirEco(app: FastifyInstance) {
+      return app.inject({ method: 'POST', url: RUTA_ECO, payload: { password: CLAVE } });
+    }
+
+    test('CA-RNF-F01-01.1: la contraseña no aparece en las respuestas correctas del inicio de sesión y del cambio de nombre', async () => {
+      const { app, email, ip, cookie } = await crearAppConCuenta();
+
+      const inicio = await iniciarSesion(app, email, CLAVE, ip);
+      const cambio = await enviarConSesion(
+        app,
+        RUTA_ACTUALIZAR_USUARIO,
+        cookie,
+        { name: 'Ana María' },
+        ip,
+      );
+
+      expect(inicio.statusCode).toBe(200);
+      expect(contieneClave(inicio.body), 'inicio de sesión').toBe(false);
+      expect(cambio.statusCode).toBe(200);
+      expect(contieneClave(cambio.body), 'cambio de nombre').toBe(false);
+
+      // Control: la misma búsqueda la encuentra en una respuesta que sí la lleva.
+      expect(contieneClave((await pedirEco(app)).body)).toBe(true);
+    });
+
+    test('CA-RNF-F01-01.1: la contraseña no aparece en el log del cierre de sesión, del cambio de nombre ni de la administración', async () => {
+      const { app, lineas, registros, email, ip, cookie } = await crearAppConCuenta();
+      const [cuenta] = await conexion.bd
+        .update(user)
+        .set({ rol: 'administrador' })
+        .where(eq(user.email, email))
+        .returning();
+      if (cuenta === undefined) throw new Error('no se ha creado la cuenta');
+      const central = await recursos.crearBiblioteca(conexion, 'Central');
+      await asignarBiblioteca(conexion, cuenta.id, central.id);
+      const consultar = (url: string) => app.inject({ method: 'GET', url, headers: { cookie } });
+
+      const rutaLista = `${RUTA_ADMINISTRACION}/bibliotecas`;
+      const rutaDetalle = `${rutaLista}/${central.id}`;
+      const respuestas = [
+        {
+          ruta: RUTA_ACTUALIZAR_USUARIO,
+          respuesta: await enviarConSesion(
+            app,
+            RUTA_ACTUALIZAR_USUARIO,
+            cookie,
+            { name: 'Ana María' },
+            ip,
+          ),
+        },
+        { ruta: rutaLista, respuesta: await consultar(rutaLista) },
+        { ruta: rutaDetalle, respuesta: await consultar(rutaDetalle) },
+        // La última: después, la cookie ya no vale.
+        {
+          ruta: RUTA_CIERRE_SESION,
+          respuesta: await enviarConSesion(app, RUTA_CIERRE_SESION, cookie, {}, ip),
+        },
+      ];
+
+      for (const { ruta, respuesta } of respuestas) {
+        expect(respuesta.statusCode, ruta).toBe(200);
+        // El log de esta petición ya se ha escrito: la búsqueda de después lo incluye.
+        await vi.waitFor(() =>
+          expect(registros()).toContainEqual(
+            expect.objectContaining({
+              msg: 'peticion atendida',
+              ruta,
+              idPeticion: respuesta.headers['x-request-id'],
+            }),
+          ),
+        );
+      }
+      expect(contieneClave(lineas.join(''))).toBe(false);
+
+      // Control: la misma búsqueda, en el mismo log, la encuentra cuando una ruta sí la escribe.
+      await pedirEco(app);
+      expect(contieneClave(lineas.join(''))).toBe(true);
+    });
   });
 
   test('CA-RNF-F01-05.1 (registro): el log del registro no contiene la contraseña ni el identificador de sesión', async () => {

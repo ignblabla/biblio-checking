@@ -24,6 +24,7 @@ const botonCierre = (page: Page) => page.getByRole('button', { name: 'Cerrar ses
 
 async function iniciarSesion(page: Page): Promise<void> {
   await expect(page).toHaveURL('/iniciar-sesion');
+  await expect(encabezado(page)).toHaveText('Iniciar sesión');
   await page.getByLabel('Email').fill(USUARIO.email);
   await page.getByLabel('Contraseña').fill('una clave de prueba');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
@@ -96,6 +97,59 @@ test.describe('RF-F01-05 · Acceso según la sesión', () => {
     await expect(page).toHaveURL('/');
     await expect(encabezado(page)).toHaveText('SitioLibre');
   });
+
+  for (const rol of ['estudiante', 'administrador'] as const) {
+    test(`CA-F01-05.6: con sesión de ${rol}, una dirección que no existe muestra "Página no encontrada" y un enlace a la de inicio`, async ({
+      page,
+      api,
+    }) => {
+      api.tieneSesion = true;
+      api.usuario = { ...USUARIO, rol };
+      await page.goto('/no-existe');
+
+      // La sesión ya está confirmada: lo que se comprueba después es lo que ve ese usuario.
+      await expect(page.getByText(USUARIO.name, { exact: true })).toBeVisible();
+      await expect(botonCierre(page)).toBeVisible();
+      await expect(encabezado(page)).toHaveText('Página no encontrada');
+      await expect(page).toHaveURL('/no-existe');
+
+      await page.getByRole('link', { name: 'Ir a la página de inicio' }).click();
+      await expect(page).toHaveURL('/');
+      await expect(encabezado(page)).toHaveText('SitioLibre');
+      await expect(botonCierre(page)).toBeVisible();
+    });
+  }
+});
+
+test.describe('RF-F01-01 · Registro de estudiantes', () => {
+  test('RF-F01-01 (spec §6): con un email ya registrado, el enlace "Inicia sesión" del registro conserva la página pedida', async ({
+    page,
+    api,
+  }) => {
+    api.fallar('POST /api/auth/sign-up/email', {
+      estado: 409,
+      codigo: 'EMAIL_YA_REGISTRADO',
+      mensaje: 'Ya existe una cuenta con ese email',
+    });
+    await page.goto('/perfil');
+    await expect(page).toHaveURL('/iniciar-sesion');
+    await page.getByRole('link', { name: 'Regístrate' }).click();
+    await expect(encabezado(page)).toHaveText('Registro');
+
+    await page.getByLabel('Email').fill(USUARIO.email);
+    await page.getByLabel('Nombre').fill(USUARIO.name);
+    await page.getByLabel('Contraseña').fill('una clave de prueba');
+    await page.getByRole('button', { name: 'Registrarse' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Ya existe una cuenta con ese email');
+
+    const enlace = page.getByRole('main').getByRole('link', { name: 'Inicia sesión' });
+    await expect(enlace).toBeVisible();
+    await enlace.click();
+    await iniciarSesion(page);
+
+    await expect(page).toHaveURL('/perfil');
+    await expect(encabezado(page)).toHaveText('Perfil');
+  });
 });
 
 test.describe('RF-F01-03 · Cierre de sesión', () => {
@@ -133,6 +187,54 @@ test.describe('RF-F01-03 · Cierre de sesión', () => {
 
     await comprobarAtrasTrasCierre(page);
   });
+
+  const paginas = [
+    {
+      nombre: 'la administración',
+      ruta: '/administracion',
+      rol: 'administrador',
+      titulo: 'Administración',
+    },
+    {
+      nombre: '"No tienes permiso"',
+      ruta: '/administracion',
+      rol: 'estudiante',
+      titulo: 'No tienes permiso',
+    },
+    {
+      nombre: 'la página no encontrada',
+      ruta: '/no-existe',
+      rol: 'estudiante',
+      titulo: 'Página no encontrada',
+    },
+  ] as const;
+
+  for (const { nombre, ruta, rol, titulo } of paginas) {
+    test(`CA-F01-03.5: cerrar la sesión desde ${nombre} lleva a la de inicio, y quien entra después no vuelve a la página anterior`, async ({
+      page,
+      api,
+    }) => {
+      api.tieneSesion = true;
+      api.usuario = { ...USUARIO, rol };
+      // Primero el perfil: tras el cierre, Atrás vuelve a una página privada.
+      await page.goto('/perfil');
+      await expect(encabezado(page)).toHaveText('Perfil');
+      await page.goto(ruta);
+      await expect(botonCierre(page)).toBeVisible();
+      await expect(encabezado(page)).toHaveText(titulo);
+      const rutas = anotarRutas(page);
+
+      await botonCierre(page).click();
+
+      await expect(encabezado(page)).toHaveText('SitioLibre');
+      await expect(page.getByRole('link', { name: 'Iniciar sesión' })).toBeVisible();
+      await expect(page).toHaveURL('/');
+      expect(rutas).toContain('/');
+      expect(rutas).not.toContain('/iniciar-sesion');
+
+      await comprobarAtrasTrasCierre(page);
+    });
+  }
 
   test('CA-F01-03.5: también si la página detecta que no hay sesión antes de que responda el cierre', async ({
     page,
