@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.6 (F01) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.7 (F10) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -34,6 +34,7 @@
 | Sala | Espacio dentro de una biblioteca que agrupa puestos. | `sala` | No es una reserva de sala completa: solo se reservan puestos (no-objetivo). |
 | Puesto | Lugar individual de estudio, dentro de una sala, que se reserva por franjas. | `puesto` | Evitar "asiento", "sitio", "plaza". No es una sala. |
 | Código de puesto | Identificador visible y único dentro de una sala que permite reconocer un puesto (p. ej. P-12). | `codigo_puesto` | No confundir con el identificador interno del sistema. |
+| Tejuelo | Forma en que la interfaz muestra un código o un nombre corto: rectángulo blanco, borde fino y texto en negrita, como la etiqueta con la signatura en el lomo de un libro. Se usa para el logotipo, los nombres de biblioteca y, desde F02, los códigos de puesto. | `tejuelo` | Es solo presentación: no es el *código de puesto*, sino cómo se ve. Evitar "etiqueta" (choca con la etiqueta de un campo), "chip", "badge". |
 | Puesto habilitado | Puesto que puede reservarse porque no está fuera de servicio. | `habilitado` | **No confundir con *disponible***: un puesto habilitado puede no estar disponible en una franja porque ya está reservado. |
 | Vista de sala | Representación de una sala que muestra sus puestos y su disponibilidad en una franja. | `vista_sala` | Evitar "mapa" en specs, para no sugerir un mapa geográfico. |
 

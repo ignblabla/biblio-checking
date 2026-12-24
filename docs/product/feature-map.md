@@ -1,6 +1,6 @@
 # Mapa de features
 
-> Estado: v0.2 · Deriva de: `docs/product/vision.md`
+> Estado: v0.3 · Deriva de: `docs/product/vision.md`
 > Cada feature es vertical (UI + API + datos + tests) y termina desplegada.
 
 ## 1. Story map
@@ -13,7 +13,8 @@
 | **R4 · Pagos** | | | Pago simulado (F09) | | Reembolso (F09) | |
 
 F00 (esqueleto andante) no aparece en el mapa porque no aporta valor directo al usuario:
-es la base técnica sobre la que se entrega todo lo demás.
+es la base técnica sobre la que se entrega todo lo demás. F10 (diseño visual) tampoco: da su aspecto a todas las
+actividades. Su número no indica el orden: se añadió el 2026-12-24 y va entre F01 y F02.
 
 ## 2. Features
 
@@ -21,7 +22,8 @@ es la base técnica sobre la que se entrega todo lo demás.
 |---|---|---|---|---|---|---|
 | F00 | Esqueleto andante | Equipo: poder desplegar desde el día 1 | — | Must | R1 | Configuración de entornos gratuitos |
 | F01 | Cuentas y roles | P1/P2: identificarse y acceder solo a lo suyo | F00 | Must | R1 | Seguridad (autenticación, autorización por rol y por biblioteca asignada) |
-| F02 | Catálogo de espacios | P2: ofrecer los puestos de sus bibliotecas asignadas | F01 | Must | R1 | Autorización sobre recursos: un admin no puede tocar bibliotecas que no tiene asignadas |
+| F10 | Diseño visual | P1/P2/P3: orientarse de un vistazo y confiar en la herramienta | F01 | Should | R1 | Romper la accesibilidad o los flujos de F01 al cambiar el aspecto |
+| F02 | Catálogo de espacios | P2: ofrecer los puestos de sus bibliotecas asignadas | F01, F10 | Must | R1 | Autorización sobre recursos: un admin no puede tocar bibliotecas que no tiene asignadas |
 | F03 | Disponibilidad | P1: saber si hay sitio y dónde | F02 | Must | R1 | Zonas horarias, rendimiento de la consulta |
 | F04 | Reservar y cancelar | P1: asegurarse un puesto | F03 | Must | R1 | **Concurrencia** (doble reserva) |
 | F05 | Normas de uso y cierres | P2: aplicar sus reglas sin vigilar | F04 | Should | R2 | Cambia reglas de F04 en funcionamiento |
@@ -30,14 +32,14 @@ es la base técnica sobre la que se entrega todo lo demás.
 | F08 | Lista de espera | P1: conseguir sitio cuando se libera | F07 | Could | R3 | Concurrencia al asignar |
 | F09 | Pagos simulados | P2: (motivo pendiente, D-03) | F04 | Could | R4 | Estados del pago, diseño sustituible |
 
-**MVP = R1 (F00–F04):** un estudiante puede reservar un puesto real sin conflictos
+**MVP = R1 (F00–F04 y F10):** un estudiante puede reservar un puesto real sin conflictos
 y una biblioteca puede ofrecer sus puestos.
 
 ## 3. Dependencias
 
 ```mermaid
 graph LR
-  F00 --> F01 --> F02 --> F03 --> F04
+  F00 --> F01 --> F10 --> F02 --> F03 --> F04
   F04 --> F05 --> F06
   F04 --> F06
   F04 --> F07 --> F08
