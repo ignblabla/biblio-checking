@@ -44,8 +44,10 @@
   overflow-wrap: normal;
 }
 
-.enlace:hover {
-  color: inherit;
+@media (hover: hover) {
+  .enlace:hover {
+    color: inherit;
+  }
 }
 
 /* Los demás enlaces no llevan un borde transparente: el alto contraste lo haría visible y no se distinguiría este. */

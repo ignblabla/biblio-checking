@@ -484,6 +484,466 @@ test.describe('RF-F10-01 · Tejuelo', () => {
   });
 });
 
+// --- Formularios ------------------------------------------------------------------------------------------------------
+
+type CasoFormulario = {
+  nombre: string;
+  vista: Vista;
+  /** Botón del formulario que se envía con errores. */
+  boton: string;
+  /** El único campo que se rellena antes de enviarlo: los demás quedan vacíos y son erróneos. */
+  correcto: { etiqueta: string; valor: string };
+  /** Todos los de la página, en orden. */
+  campos: readonly string[];
+  botones: readonly string[];
+};
+
+const CLAVE = 'una clave de prueba';
+const PERFIL: Vista = { ruta: '/perfil', titulo: 'Perfil', tieneSesion: true };
+const REGISTRO: Vista = { ruta: '/registro', titulo: 'Registro', tieneSesion: false };
+
+const FORMULARIOS: readonly CasoFormulario[] = [
+  {
+    nombre: 'registro',
+    vista: REGISTRO,
+    boton: 'Registrarse',
+    correcto: { etiqueta: 'Email', valor: USUARIO.email },
+    campos: ['Email', 'Nombre', 'Contraseña'],
+    botones: ['Registrarse'],
+  },
+  {
+    nombre: 'inicio de sesión',
+    vista: { ruta: '/iniciar-sesion', titulo: 'Iniciar sesión', tieneSesion: false },
+    boton: 'Iniciar sesión',
+    correcto: { etiqueta: 'Email', valor: USUARIO.email },
+    campos: ['Email', 'Contraseña'],
+    botones: ['Iniciar sesión'],
+  },
+  {
+    nombre: 'perfil',
+    vista: PERFIL,
+    boton: 'Cambiar contraseña',
+    correcto: { etiqueta: 'Contraseña actual', valor: CLAVE },
+    campos: ['Nombre', 'Contraseña actual', 'Contraseña nueva'],
+    botones: ['Guardar nombre', 'Cambiar contraseña'],
+  },
+];
+
+/** Los dos formularios del perfil, que se quedan en la página y muestran una confirmación. */
+const CONFIRMACIONES = [
+  {
+    nombre: 'nombre',
+    operacion: 'POST /api/auth/update-user',
+    boton: 'Guardar nombre',
+    confirmacion: 'Nombre guardado',
+    valores: { Nombre: 'Ana María' },
+  },
+  {
+    nombre: 'contraseña',
+    operacion: 'POST /api/auth/change-password',
+    boton: 'Cambiar contraseña',
+    confirmacion: 'Contraseña cambiada. Se ha cerrado la sesión en tus otros dispositivos',
+    valores: { 'Contraseña actual': CLAVE, 'Contraseña nueva': `${CLAVE} nueva` },
+  },
+] as const;
+
+const contenido = (page: Page) => page.getByRole('main');
+const campo = (page: Page, etiqueta: string) =>
+  contenido(page).getByLabel(etiqueta, { exact: true });
+const boton = (page: Page, name: string) =>
+  contenido(page).getByRole('button', { name, exact: true });
+
+/** Abre la página con ese ancho y espera a la letra: si llegara entre dos medidas, movería el texto. */
+async function abrirFormulario(
+  page: Page,
+  api: ApiSimulada,
+  { vista, ancho }: { vista: Vista; ancho: number },
+): Promise<void> {
+  await page.setViewportSize({ width: ancho, height: 720 });
+  await abrir(page, api, vista);
+  await expect(contenido(page).locator('form').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+/** Envía el formulario con un solo campo correcto y espera a los errores de los demás. */
+async function enviarConErrores(page: Page, caso: CasoFormulario): Promise<void> {
+  await campo(page, caso.correcto.etiqueta).fill(caso.correcto.valor);
+  await boton(page, caso.boton).click();
+  await expect(contenido(page).locator('input[aria-invalid="true"]')).not.toHaveCount(0);
+  await expect(campo(page, caso.correcto.etiqueta)).not.toHaveAttribute('aria-invalid');
+}
+
+/**
+ * Lo que se ve de cada formulario. Las posiciones son respecto al documento, no a la ventana: enviar un formulario puede
+ * desplazar la página. El error y la ayuda se buscan por `aria-describedby`, como hace el lector de pantalla.
+ */
+const medirFormularios = (page: Page) =>
+  contenido(page)
+    .locator('form')
+    .evaluateAll((formularios) => {
+      const redondear = (valor: number) => Math.round(valor * 100) / 100;
+      const medir = (elemento: Element | null | undefined) => {
+        if (!elemento) throw new Error('falta un elemento del formulario');
+        const { left, top, right, bottom } = elemento.getBoundingClientRect();
+        return {
+          x: redondear(left + scrollX),
+          y: redondear(top + scrollY),
+          derecha: redondear(right + scrollX),
+          abajo: redondear(bottom + scrollY),
+          ancho: redondear(right - left),
+          alto: redondear(bottom - top),
+        };
+      };
+      return formularios.map((formulario) => ({
+        caja: medir(formulario),
+        resumen: medir(formulario.querySelector('[role="alert"]')),
+        campos: [...formulario.querySelectorAll<HTMLInputElement>('input:not([hidden])')].map(
+          (entrada) => {
+            const esErroneo = entrada.getAttribute('aria-invalid') === 'true';
+            const descripciones = (entrada.getAttribute('aria-describedby') ?? '')
+              .split(' ')
+              .filter((id) => id !== '')
+              .map((id) => document.getElementById(id));
+            const mensaje = esErroneo ? descripciones.shift() : undefined;
+            if (esErroneo && !mensaje) throw new Error('un campo erróneo no tiene mensaje');
+            const estilo = getComputedStyle(entrada);
+            return {
+              nombre: entrada.labels?.[0]?.textContent,
+              etiqueta: medir(entrada.labels?.[0]),
+              caja: medir(entrada),
+              borde: parseFloat(estilo.borderTopWidth),
+              tipoBorde: estilo.borderTopStyle,
+              tieneAyuda: descripciones.length > 0,
+              error: mensaje
+                ? { caja: medir(mensaje), peso: Number(getComputedStyle(mensaje).fontWeight) }
+                : undefined,
+            };
+          },
+        ),
+        boton: medir(formulario.querySelector('button')),
+        linea: medir(formulario.querySelector('[role="status"]')?.parentElement),
+      }));
+    });
+
+type FormularioMedido = Awaited<ReturnType<typeof medirFormularios>>[number];
+
+/** Lo que no se debe mover: etiquetas, campos y botones. */
+const listarPosiciones = (formularios: readonly FormularioMedido[]) =>
+  formularios.map((formulario) => ({
+    etiquetas: formulario.campos.map(({ etiqueta }) => etiqueta),
+    campos: formulario.campos.map(({ caja }) => caja),
+    boton: formulario.boton,
+  }));
+
+/** Campos de todos los formularios de la página. Comprueba que son los previstos: si no, no se habría medido nada. */
+function listarCampos(formularios: readonly FormularioMedido[], caso: CasoFormulario) {
+  const campos = formularios.flatMap((formulario) => formulario.campos);
+  expect(campos.map(({ nombre }) => nombre)).toEqual(caso.campos);
+  return campos;
+}
+
+const leerAnchoDocumento = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth);
+
+test.describe('RF-F10-03 · Formularios y avisos', () => {
+  for (const caso of FORMULARIOS) {
+    for (const ancho of [320, 1280]) {
+      test(`CA-F10-03.1: ${caso.nombre} a ${ancho} px: el resumen va antes de los campos, y cada campo erróneo tiene el borde más grueso y su mensaje antes`, async ({
+        page,
+        api,
+      }) => {
+        await abrirFormulario(page, api, { vista: caso.vista, ancho });
+        await enviarConErrores(page, caso);
+
+        // Con colores forzados (alto contraste de Windows) también: el color del borde se pierde.
+        for (const forcedColors of ['none', 'active'] as const) {
+          await page.emulateMedia({ forcedColors });
+          const formularios = await medirFormularios(page);
+          const enviado = formularios.find(({ campos }) => campos.some(({ error }) => error));
+          const [primero] = enviado?.campos ?? [];
+          if (!enviado || !primero) throw new Error('ningún formulario tiene errores');
+
+          expect(enviado.resumen.alto).toBeGreaterThan(0);
+          expect(enviado.resumen.abajo).toBeLessThanOrEqual(primero.etiqueta.y);
+          expect(enviado.resumen.x).toBe(primero.caja.x);
+
+          const correctos = enviado.campos.filter(({ error }) => error === undefined);
+          expect(correctos.map(({ nombre }) => nombre)).toEqual([caso.correcto.etiqueta]);
+          const bordeCorrecto = Math.max(...correctos.map(({ borde }) => borde));
+          for (const { error, etiqueta, caja, borde } of enviado.campos) {
+            if (error === undefined) continue;
+            expect(borde).toBeGreaterThan(bordeCorrecto);
+            expect(error.peso).toBe(700);
+            expect(error.caja.abajo).toBeLessThanOrEqual(caja.y);
+            // En dos columnas está al lado de la etiqueta: empiezan a la vez, con 1 px de margen por la negrita.
+            expect(error.caja.y).toBeGreaterThanOrEqual(
+              ancho === 320 ? etiqueta.abajo : etiqueta.y - 1,
+            );
+          }
+        }
+      });
+    }
+
+    for (const ancho of [320, 767]) {
+      test(`CA-F10-03.2: ${caso.nombre} a ${ancho} px: cada etiqueta está encima de su campo, que ocupa todo el ancho`, async ({
+        page,
+        api,
+      }) => {
+        await abrirFormulario(page, api, { vista: caso.vista, ancho });
+        const formularios = await medirFormularios(page);
+        listarCampos(formularios, caso);
+
+        for (const { caja: formulario, campos } of formularios) {
+          for (const { etiqueta, caja } of campos) {
+            expect(etiqueta.abajo).toBeLessThanOrEqual(caja.y);
+            expect(etiqueta.x).toBe(caja.x);
+            expect(caja.x).toBe(formulario.x);
+            expect(caja.ancho).toBe(formulario.ancho);
+          }
+        }
+        // El formulario ocupa a su vez todo el ancho de la página, menos sus márgenes de 1rem.
+        expect(formularios.map(({ caja }) => caja.ancho)).toEqual(
+          formularios.map(() => ancho - 32),
+        );
+      });
+    }
+
+    for (const ancho of [768, 1280]) {
+      test(`CA-F10-03.3: ${caso.nombre} a ${ancho} px: las etiquetas forman una columna y los campos otra, a su derecha`, async ({
+        page,
+        api,
+      }) => {
+        await abrirFormulario(page, api, { vista: caso.vista, ancho });
+        const formularios = await medirFormularios(page);
+        const campos = listarCampos(formularios, caso);
+
+        // Alineados también entre los dos formularios del perfil.
+        expect(new Set(campos.map(({ etiqueta }) => etiqueta.x)).size).toBe(1);
+        expect(new Set(campos.map(({ caja }) => caja.x)).size).toBe(1);
+        expect(new Set(campos.map(({ caja }) => caja.derecha)).size).toBe(1);
+        for (const { etiqueta, caja, tieneAyuda } of campos) {
+          expect(etiqueta.derecha).toBeLessThanOrEqual(caja.x);
+          expect(etiqueta.y).toBeLessThan(caja.abajo);
+          if (tieneAyuda) continue;
+          // Sin ayuda entre los dos, la etiqueta está en la misma línea que el campo.
+          expect(etiqueta.y).toBeGreaterThanOrEqual(caja.y);
+          expect(etiqueta.abajo).toBeLessThanOrEqual(caja.abajo);
+        }
+        // El botón, en la columna de los campos (D-F10-08).
+        expect(formularios.map((formulario) => formulario.boton.x)).toEqual(
+          formularios.map(() => campos[0]?.caja.x),
+        );
+        expect(await leerAnchoDocumento(page)).toBeLessThanOrEqual(ancho);
+      });
+    }
+
+    test(`D-F10-08, alto: ${caso.nombre}: un campo erróneo mide lo mismo que antes del error`, async ({
+      page,
+      api,
+    }) => {
+      await abrirFormulario(page, api, { vista: caso.vista, ancho: 320 });
+      const antes = listarCampos(await medirFormularios(page), caso);
+      await enviarConErrores(page, caso);
+      const despues = listarCampos(await medirFormularios(page), caso);
+
+      expect(despues.map(({ caja }) => caja.alto)).toEqual(antes.map(({ caja }) => caja.alto));
+    });
+
+    test(`CA-RNF-F10-05.1 (formularios): ${caso.nombre}: a 320 px, los campos y los botones miden al menos 44 px de alto`, async ({
+      page,
+      api,
+    }) => {
+      await abrirFormulario(page, api, { vista: caso.vista, ancho: 320 });
+      const formularios = await medirFormularios(page);
+      const campos = listarCampos(formularios, caso);
+      await expect(contenido(page).getByRole('button')).toHaveText([...caso.botones]);
+      expect(formularios).toHaveLength(caso.botones.length);
+
+      const altos = [
+        ...campos.map(({ nombre, caja }) => ({ nombre, alto: caja.alto })),
+        ...formularios.map((formulario, posicion) => ({
+          nombre: caso.botones[posicion],
+          alto: formulario.boton.alto,
+        })),
+      ];
+      expect(altos.filter(({ alto }) => alto < 44)).toEqual([]);
+    });
+  }
+
+  for (const { nombre, operacion, boton: textoBoton, confirmacion, valores } of CONFIRMACIONES) {
+    const rellenar = async (page: Page) => {
+      for (const [etiqueta, valor] of Object.entries(valores)) {
+        await campo(page, etiqueta).fill(valor);
+      }
+    };
+    const formularioEnviado = (page: Page) =>
+      contenido(page)
+        .locator('form')
+        .filter({ has: page.getByLabel(Object.keys(valores)[0] ?? '', { exact: true }) });
+    /** Por su atributo y no con `getByRole`, que no encuentra lo que está oculto. */
+    const estado = (page: Page) => formularioEnviado(page).locator('[role="status"]');
+
+    for (const ancho of [320, 1280]) {
+      test(`CA-F10-03.4: ${nombre} a ${ancho} px: la confirmación se ve junto al botón, y no se mueve ningún campo de los dos formularios`, async ({
+        page,
+        api,
+      }) => {
+        await abrirFormulario(page, api, { vista: PERFIL, ancho });
+        await rellenar(page);
+        const antes = await medirFormularios(page);
+        expect(antes).toHaveLength(2);
+
+        await boton(page, textoBoton).click();
+        await expect(estado(page)).toHaveText(confirmacion);
+        await expect(estado(page)).toHaveCSS('clip-path', 'none');
+
+        expect(listarPosiciones(await medirFormularios(page))).toEqual(listarPosiciones(antes));
+
+        const pulsado = await medirCaja(boton(page, textoBoton));
+        const texto = await medirCaja(estado(page));
+        expect(texto.x).toBe(pulsado.x);
+        expect(texto.y).toBeGreaterThanOrEqual(pulsado.abajo);
+        expect(texto.y - pulsado.abajo).toBeLessThanOrEqual(16);
+        expect(texto.derecha).toBeLessThanOrEqual(ancho);
+        expect(await leerAnchoDocumento(page)).toBeLessThanOrEqual(ancho);
+      });
+
+      test(`D-F10-08, envío: ${nombre} a ${ancho} px: "Enviando…" no mueve los campos ni la confirmación, y el botón mide lo mismo`, async ({
+        page,
+        api,
+      }) => {
+        await abrirFormulario(page, api, { vista: PERFIL, ancho });
+        await rellenar(page);
+        const antes = await medirFormularios(page);
+        const entregar = api.retener(operacion);
+
+        await boton(page, textoBoton).click();
+        await expect(boton(page, 'Enviando…')).toBeVisible();
+        await expect(estado(page)).toHaveText('Enviando…');
+        const durante = await medirFormularios(page);
+
+        expect(listarPosiciones(durante)).toEqual(listarPosiciones(antes));
+        expect(durante.map(({ linea }) => linea)).toEqual(antes.map(({ linea }) => linea));
+
+        entregar();
+        await expect(estado(page)).toHaveText(confirmacion);
+      });
+    }
+  }
+
+  for (const ancho of [320, 1280]) {
+    test(`D-F10-08, sitio: a ${ancho} px, el resumen vacío y el campo oculto no ocupan sitio; la línea de la confirmación, sí`, async ({
+      page,
+      api,
+    }) => {
+      await abrirFormulario(page, api, { vista: PERFIL, ancho });
+      const formulario = contenido(page).locator('form').filter({ hasText: 'Contraseña nueva' });
+      const resumen = formulario.locator('[role="alert"]');
+      const estado = formulario.locator('[role="status"]');
+      for (const region of [resumen, estado]) {
+        await expect(region).toHaveCount(1);
+        await expect(region).toHaveText('');
+        await expect(region).not.toHaveCSS('display', 'none');
+      }
+
+      const altos = await formulario.evaluate((elemento) => {
+        /** Alto del formulario sin ese elemento. */
+        const medirSin = (retirado: Element | null | undefined) => {
+          if (!(retirado instanceof HTMLElement)) throw new Error('falta un elemento');
+          retirado.style.setProperty('display', 'none', 'important');
+          const { height } = elemento.getBoundingClientRect();
+          retirado.style.removeProperty('display');
+          return height;
+        };
+        return {
+          normal: elemento.getBoundingClientRect().height,
+          sinResumen: medirSin(elemento.querySelector('[role="alert"]')),
+          sinCampoOculto: medirSin(elemento.querySelector('input[autocomplete="username"]')),
+          sinLinea: medirSin(elemento.querySelector('[role="status"]')?.parentElement),
+        };
+      });
+      expect(altos.sinResumen).toBe(altos.normal);
+      expect(altos.sinCampoOculto).toBe(altos.normal);
+      // Control: la misma medida sí nota lo que ocupa sitio.
+      expect(altos.sinLinea).toBeLessThan(altos.normal);
+    });
+  }
+
+  test('Spec §7, alto contraste (formularios): con colores forzados, los campos y el botón tienen borde', async ({
+    page,
+    api,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await abrirFormulario(page, api, { vista: REGISTRO, ancho: 320 });
+
+    const bordes = await contenido(page)
+      .locator('input, button')
+      .evaluateAll((elementos) =>
+        elementos.map((elemento) => {
+          const { borderTopStyle, borderTopWidth } = getComputedStyle(elemento);
+          return { tipo: borderTopStyle, grosor: parseFloat(borderTopWidth) };
+        }),
+      );
+    expect(bordes).toHaveLength(4);
+    expect(bordes.filter(({ tipo, grosor }) => tipo !== 'solid' || grosor < 1)).toEqual([]);
+  });
+});
+
+test.describe('D-F10-09 · Cambios con el ratón encima', () => {
+  const cumple = (page: Page, consulta: string) =>
+    page.evaluate((texto) => matchMedia(texto).matches, consulta);
+
+  test('D-F10-09, ratón: el botón de envío cambia de fondo con el ratón encima', async ({
+    page,
+    api,
+  }) => {
+    // Sin transición: si no, se podría leer el color de antes del cambio.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await abrirFormulario(page, api, { vista: REGISTRO, ancho: 1280 });
+    // Control: si este navegador no tuviera ratón, el fallo se vería aquí.
+    expect(await cumple(page, '(hover: hover)')).toBe(true);
+
+    const enviar = boton(page, 'Registrarse');
+    await expect(enviar).toHaveCSS('background-color', 'rgb(28, 90, 69)');
+    await enviar.hover();
+    await expect(enviar).toHaveCSS('background-color', 'rgb(20, 63, 49)');
+    await expect(enviar).toHaveCSS('color', BLANCO);
+  });
+
+  test.describe('en una pantalla táctil', () => {
+    test.use({ viewport: MOVIL, isMobile: true, hasTouch: true });
+
+    test('D-F10-09, táctil: ni los enlaces ni los botones se quedan con el color de tener el ratón encima', async ({
+      page,
+      api,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+
+      /** El elemento queda en `:hover`, como después de tocarlo, y sus colores no cambian. */
+      async function comprobarSinCambio(elemento: Locator): Promise<void> {
+        const leerColores = () =>
+          elemento.evaluate((e) => {
+            const { color, backgroundColor } = getComputedStyle(e);
+            return { color, backgroundColor };
+          });
+        const antes = await leerColores();
+        await elemento.hover();
+        expect(await elemento.evaluate((e) => e.matches(':hover'))).toBe(true);
+        expect(await leerColores()).toEqual(antes);
+      }
+
+      await abrir(page, api, REGISTRO);
+      expect(await cumple(page, '(hover: none)')).toBe(true);
+      await comprobarSinCambio(contenido(page).getByRole('link', { name: 'Inicia sesión' }));
+      await comprobarSinCambio(navegacion(page).getByRole('link', { name: 'Inicio' }));
+      await comprobarSinCambio(boton(page, 'Registrarse'));
+
+      await abrir(page, api, ADMINISTRACION);
+      await comprobarSinCambio(botonCierre(page));
+    });
+  });
+});
+
 test.describe('RNF-F10-08 · Letra propia', () => {
   for (const ruta of [
     '/',

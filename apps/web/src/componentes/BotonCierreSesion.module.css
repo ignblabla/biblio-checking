@@ -9,9 +9,14 @@
   overflow-wrap: normal;
 }
 
-.boton:hover,
 .boton:active {
   background: var(--color-accion-activa);
+}
+
+@media (hover: hover) {
+  .boton:hover {
+    background: var(--color-accion-activa);
+  }
 }
 
 /* Vacío, fuera del reparto en líneas: en una línea propia sumaría su separación. No se oculta con `display: none`, para

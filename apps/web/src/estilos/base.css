@@ -45,8 +45,11 @@ a {
   color: var(--color-accion);
 }
 
-a:hover {
-  color: var(--color-accion-activa);
+/* En una pantalla táctil, el cambio se quedaría fijo después de tocar (D-F10-09). */
+@media (hover: hover) {
+  a:hover {
+    color: var(--color-accion-activa);
+  }
 }
 
 :focus-visible {

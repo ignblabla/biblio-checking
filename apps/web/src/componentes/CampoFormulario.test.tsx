@@ -18,7 +18,7 @@ function leerAtributo(html: string, elemento: string, atributo: string): string 
 /** Textos de los elementos a los que apunta `aria-describedby`, en orden. */
 function leerDescripciones(html: string): (string | undefined)[] {
   const ids = leerAtributo(html, 'input', 'aria-describedby')?.split(' ') ?? [];
-  return ids.map((id) => html.split(`<p id="${id}">`)[1]?.split('</p>')[0]);
+  return ids.map((id) => new RegExp(`<p id="${id}"[^>]*>([^<]*)</p>`).exec(html)?.[1]);
 }
 
 describe('CampoFormulario', () => {
@@ -45,5 +45,16 @@ describe('CampoFormulario', () => {
     );
     expect(leerAtributo(html, 'input', 'aria-invalid')).toBe('true');
     expect(leerDescripciones(html)).toEqual(['Es demasiado corta', 'Puedes usar espacios']);
+  });
+
+  it('CA-F10-03.1 (marcado): el orden es etiqueta, error, ayuda y campo', () => {
+    const html = renderToStaticMarkup(
+      <CampoFormulario {...CAMPO} ayuda="Puedes usar espacios" error="Es demasiado corta" />,
+    );
+    const posiciones = ['</label>', 'Es demasiado corta', 'Puedes usar espacios', '<input '].map(
+      (texto) => html.indexOf(texto),
+    );
+    expect(posiciones).not.toContain(-1);
+    expect(posiciones).toEqual(posiciones.toSorted((a, b) => a - b));
   });
 });
