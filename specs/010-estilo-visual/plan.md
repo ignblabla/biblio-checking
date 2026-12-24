@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Plan técnico
 
-> Estado: **v0.5** · Fecha: 2026-12-24 (v0.1; v0.2: precisiones de T-F10-02 en D-F10-02, D-F10-03, D-F10-05 y D-F10-07; v0.3: página actual, alineación y aviso de la cabecera en D-F10-07; v0.4: campo erróneo en D-F10-08 y ratón en D-F10-09; v0.5: alineación, medidas y resumen en D-F10-08) · Deriva de: `spec.md` v0.3
+> Estado: **v0.6** · Fecha: 2026-12-24 (v0.1; v0.2: precisiones de T-F10-02 en D-F10-02, D-F10-03, D-F10-05 y D-F10-07; v0.3: página actual, alineación y aviso de la cabecera en D-F10-07; v0.4: campo erróneo en D-F10-08 y ratón en D-F10-09; v0.5: alineación, medidas y resumen en D-F10-08; v0.6: filas, botón común y apartados en D-F10-12) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), plan de F00 (web compilada, E2E), plan de F01 (D-F01-12, D-F01-13, D-F01-16)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -36,6 +36,7 @@ apps/web/
     │   └── colores.test.ts          # ningún color fuera de variables.css
     └── componentes/
         ├── Tejuelo.tsx + .module.css        # nuevo
+        ├── Boton.module.css                # nuevo: el botón principal, común a los formularios y a "Reintentar"
         ├── Datos.tsx + .module.css          # nuevo: filas de nombre y valor
         ├── Pagina.tsx + .module.css         # nuevo: la zona blanca y sus márgenes
         ├── <los de F01>.module.css
@@ -59,6 +60,7 @@ e2e/
 | D-F10-09 | **Foco, movimiento y alto contraste**, en `base.css`: `:focus-visible` con un contorno de 3 px separado 2 px, oscuro sobre blanco y blanco sobre los colores de marca y de error. Las transiciones (color y fondo, 120 ms) solo existen dentro de `@media (prefers-reduced-motion: no-preference)`. Los cambios con el ratón encima, solo dentro de `@media (hover: hover)`: en una pantalla táctil se quedarían fijos después de tocar. Los botones llevan un borde transparente, que el alto contraste vuelve visible. | RNF-F10-03 y 06, §7 de la spec, C-08. Partir de "sin movimiento" y añadirlo es más seguro que quitarlo después. |
 | D-F10-10 | **Icono:** `favicon.svg` en `public/`, con las letras "SL" como trazos. Es la única excepción a D-F10-02: una imagen no puede leer las variables de la página. | CA-F10-01.3. Un SVG no puede usar la letra de la web. |
 | D-F10-11 | **Las skills de diseño son un apoyo.** `emil-design-eng` y `review-animations`, para los estados y el movimiento; `impeccable`, para auditar al final (`audit` y su detector). No se ejecutan `init`, `document` ni `hooks`, ni se crean `PRODUCT.md` o `DESIGN.md`. | La spec y este plan ya cumplen esa función, y dos fuentes de verdad acaban contradiciéndose. Una propuesta de una skill que cambie la spec se decide antes aquí. |
+| D-F10-12 | Filas, botón y apartados. `Datos` pinta cada nombre y su valor en una fila del `<dl>`, dentro de un `<div>`. Las filas, también las de bibliotecas, se separan con una línea de 1 px de `--color-linea`, solo entre una y otra. El nombre va en `--color-texto-secundario`. Las dos columnas son las de los formularios: sus medidas pasan a `--ancho-etiquetas` y `--ancho-campos`, en `variables.css`. El botón de los formularios pasa a `Boton.module.css`, que también usa "Reintentar". Cada apartado (`section`) se separa 2,5 rem de lo anterior, y su título, 1 rem de su contenido. La lista de bibliotecas lleva `role="list"`. | RF-F10-04. Con una sola definición de las medidas y del botón, no pueden acabar siendo distintos. `role="list"`: sin viñetas, Safari deja de anunciarla como lista. |
 
 ## 4. Modelo de datos y contratos
 
@@ -94,7 +96,7 @@ así fallan cuando se rompe la composición, y no con cada ajuste.
 | RF-F10-01 | D-F10-07, D-F10-10, `Tejuelo` |
 | RF-F10-02 | D-F10-06, D-F10-07 |
 | RF-F10-03 | D-F10-06, D-F10-08 |
-| RF-F10-04 | D-F10-06, `Datos`, `Tejuelo` |
+| RF-F10-04 | D-F10-06, D-F10-12, `Datos`, `Tejuelo` |
 | RNF-F10-01 | §1, §5 |
 | RNF-F10-02 | D-F10-02, D-F10-03 |
 | RNF-F10-03 | D-F10-09 |
