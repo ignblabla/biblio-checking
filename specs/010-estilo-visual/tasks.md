@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Tareas
 
-> Estado: **v0.1** · Fecha: 2026-12-24 · Deriva de: `spec.md` v0.2 y `plan.md` v0.1
+> Estado: **v0.2** · Fecha: 2026-12-24 (v0.2: T-F10-03 con `useMatch`) · Deriva de: `spec.md` v0.3 y `plan.md` v0.3
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (decisiones, revisión visual, verificación).
@@ -57,11 +57,11 @@ Van en fila: casi todas tocan los mismos componentes.
 - **Requisitos:** CA-F10-01.1, CA-F10-02.1, CA-F10-02.2, CA-F10-02.3; CA-RNF-F10-03.1 y CA-RNF-F10-05.1 (cabecera); spec §7 (nombre
   largo, aviso de cierre fallido, poco contenido, alto contraste)
 - **Plan:** D-F10-06, D-F10-07, D-F10-09
-- **Alcance:** `Tejuelo`, `Pagina` y `NavegacionPrincipal` con sus módulos CSS; `NavLink` con `aria-current`; "Cerrar sesión" y su
-  aviso, sobre el color de marca; fondo de página y zona blanca hasta el final de la ventana.
+- **Alcance:** `Tejuelo`, `Pagina` y `NavegacionPrincipal` con sus módulos CSS; página actual con `useMatch` y
+  `aria-current`; "Cerrar sesión", sobre el color de marca, y su error, en una banda; fondo de página y zona blanca hasta el final de la ventana.
 - **Fuera:** el interior de los formularios y los datos.
 - **Hecho cuando:** tests unitarios y E2E de los cuatro criterios en verde, también en "Página no encontrada" y con un
-  nombre de 100 caracteres a 320 px. Mutaciones: sin `end` en "Inicio", página actual solo con color, y cabecera sin
+  nombre de 100 caracteres a 320 px. Mutaciones: comparar solo el principio de la ruta, página actual solo con color, y cabecera sin
   `flex-wrap`.
 - **Commit:** `feat: dar estilo a la cabecera y marcar la página actual`
 

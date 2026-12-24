@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Especificación
 
-> Estado: **v0.2 · clarificada** · Fecha: 2026-12-24 (v0.1 borrador; v0.2: P-01 a P-03 resueltas y C-07 a C-10)
+> Estado: **v0.3 · clarificada** · Fecha: 2026-12-24 (v0.1 borrador; v0.2: P-01 a P-03 resueltas y C-07 a C-10; v0.3: C-11)
 > Rama: `feature/010-estilo-visual` · Feature: F10 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3), §5 y §7, spec de F01, `docs/glossary.md`
 
@@ -173,7 +173,7 @@ Criterios de los RNF verificables por test:
 - **Nombre de biblioteca largo:** el tejuelo crece y parte el texto; no se recorta.
 - **Alto contraste de Windows** (colores forzados): los campos, los botones, el tejuelo y la página actual se siguen
   distinguiendo, porque tienen borde y no solo color de fondo.
-- **Mensaje de cierre fallido en la cabecera** (CA-F01-03.6): se lee sobre el color de marca.
+- **Mensaje de cierre fallido en la cabecera** (CA-F01-03.6): se lee en una banda del color de error, a todo el ancho (C-11).
 - **Estados de espera y de error de F01** ("Comprobando la sesión…", "Cargando las bibliotecas…", "Reintentar"): usan el
   mismo estilo.
 - **Página con poco contenido:** la zona blanca llega hasta el final de la ventana.
@@ -212,3 +212,9 @@ Ninguna. Todas resueltas en §10.
 | C-08 | Al navegar, el encabezado recibe el foco (F01). ¿Muestra el indicador? | Sí, si se navega con el teclado: ayuda a saber dónde se está. Con el ratón, no | RNF-F10-03 |
 | C-09 | ¿El mínimo de 44 píxeles vale para un enlace dentro de una frase, como "Regístrate"? | No: separaría las líneas. WCAG también los exceptúa | RNF-F10-05 |
 | C-10 | ¿Los 60 kB cuentan los caracteres de otros idiomas? | No: ese archivo solo se descarga si un nombre los usa, como "Łukasz" | RNF-F10-09 |
+
+### Sesión 2026-12-24 (al planificar T-F10-03)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-11 | El mensaje de cierre fallido, ¿va sobre el color de marca o como en la composición elegida? | Como en la composición: en una banda del color de error. Sobre el verde se confundiría con el resto de la cabecera | §7 |
