@@ -2,7 +2,9 @@ import type { ListaBibliotecas } from 'compartido/administracion';
 import { useEffect, useState } from 'react';
 import { listarBibliotecas } from '../servicios/administracion.ts';
 import { MENSAJE_SIN_CONEXION } from '../servicios/peticion.ts';
+import estilos from './BibliotecasAsignadas.module.css';
 import { BotonReintentar } from './BotonReintentar.tsx';
+import { Tejuelo } from './Tejuelo.tsx';
 
 /** `undefined`: cargando; `null`: no se han podido obtener; si no, las bibliotecas asignadas. */
 type BibliotecasPagina = ListaBibliotecas | null | undefined;
@@ -27,14 +29,17 @@ export function VistaBibliotecas({
   const tieneBoton = bibliotecas === null || (estaCargando && esReintento);
 
   return (
-    <section>
+    <section className={estilos.apartado}>
       <h2>Bibliotecas asignadas</h2>
       <p role="status">{textoEstado(bibliotecas)}</p>
       {tieneBoton ? <BotonReintentar alPulsar={estaCargando ? undefined : reintentar} /> : null}
       {bibliotecas && bibliotecas.length > 0 ? (
-        <ul>
+        // Sin viñetas, Safari dejaría de anunciarla como lista: por eso el `role`.
+        <ul role="list" className={estilos.lista}>
           {bibliotecas.map(({ id, nombre }) => (
-            <li key={id}>{nombre}</li>
+            <li key={id}>
+              <Tejuelo>{nombre}</Tejuelo>
+            </li>
           ))}
         </ul>
       ) : null}

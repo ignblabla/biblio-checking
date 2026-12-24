@@ -5,6 +5,7 @@ import {
   LONGITUD_MINIMA_CLAVE,
 } from 'compartido/cuentas';
 import type { DefinicionCampo } from '../componentes/CampoFormulario.tsx';
+import { Datos } from '../componentes/Datos.tsx';
 import { Formulario } from '../componentes/Formulario.tsx';
 import { RutaProtegida } from '../componentes/RutaProtegida.tsx';
 import { cambiarClave, cambiarNombre, NOMBRE_ROL, useSesion } from '../servicios/sesion.ts';
@@ -41,14 +42,13 @@ function ContenidoPerfil() {
 
   return (
     <>
-      <dl>
-        <dt>Email</dt>
-        <dd>{email}</dd>
-        <dt>Nombre</dt>
-        <dd>{nombre}</dd>
-        <dt>Rol</dt>
-        <dd>{NOMBRE_ROL[rol]}</dd>
-      </dl>
+      <Datos
+        datos={[
+          { nombre: 'Email', valor: email },
+          { nombre: 'Nombre', valor: nombre },
+          { nombre: 'Rol', valor: NOMBRE_ROL[rol] },
+        ]}
+      />
       {/* Antes de los formularios, también para el lector de pantalla (CA-F01-07.4). Quien rechaza el cambio es la API. */}
       {esDemo ? <p>Las cuentas de demo no se pueden modificar</p> : null}
       <section>

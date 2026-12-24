@@ -1,0 +1,5 @@
+/* Enlace suelto: al menos 24 px de alto (D-F01-13, RNF-F10-05). Sin esto mide 22. */
+.enlace {
+  display: inline-block;
+  padding-block: 0.25rem;
+}

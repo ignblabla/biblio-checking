@@ -5,6 +5,7 @@ import { type Locator, type Page, expect } from '@playwright/test';
 import { type ApiSimulada, test, USUARIO } from './api-simulada.ts';
 import { comprobarAxe } from './axe.ts';
 import {
+  biblioteca,
   botonCierre,
   encabezado,
   enlaceAdministracion,
@@ -414,6 +415,18 @@ test.describe('Spec §7 · Casos límite de la cabecera y de la página', () => 
   });
 });
 
+/** Lo que hace que un elemento se vea como un tejuelo. */
+const medirAspecto = (elemento: Locator) =>
+  elemento.evaluate((e) => {
+    const { backgroundColor, borderTopStyle, borderTopWidth, fontWeight } = getComputedStyle(e);
+    return {
+      fondo: backgroundColor,
+      tipoBorde: borderTopStyle,
+      borde: parseFloat(borderTopWidth),
+      peso: Number(fontWeight),
+    };
+  });
+
 test.describe('RF-F10-01 · Tejuelo', () => {
   for (const vista of [...CON_ENLACE, NO_EXISTE]) {
     test(`CA-F10-01.1: ${vista.ruta} muestra "SitioLibre" en un tejuelo, que no es un enlace ni un encabezado`, async ({
@@ -423,16 +436,7 @@ test.describe('RF-F10-01 · Tejuelo', () => {
       await abrir(page, api, vista);
 
       await expect(logotipo(page)).toBeVisible();
-      const estilo = await logotipo(page).evaluate((elemento) => {
-        const { backgroundColor, borderTopStyle, borderTopWidth, fontWeight } =
-          getComputedStyle(elemento);
-        return {
-          fondo: backgroundColor,
-          tipoBorde: borderTopStyle,
-          borde: parseFloat(borderTopWidth),
-          peso: Number(fontWeight),
-        };
-      });
+      const estilo = await medirAspecto(logotipo(page));
       expect(estilo).toMatchObject({ fondo: BLANCO, tipoBorde: 'solid', peso: 700 });
       expect(estilo.borde).toBeGreaterThanOrEqual(1);
 
@@ -942,6 +946,405 @@ test.describe('D-F10-09 · Cambios con el ratón encima', () => {
       await comprobarSinCambio(botonCierre(page));
     });
   });
+});
+
+// --- Datos en filas y estados ------------------------------------------------------------------------------------------
+
+const INICIO_SESION: Vista = {
+  ruta: '/iniciar-sesion',
+  titulo: 'Iniciar sesión',
+  tieneSesion: false,
+};
+
+const CUENTAS_DEMO = [
+  { rol: 'estudiante' as const, email: 'estudiante@sitiolibre.example', clave: CLAVE },
+  { rol: 'administrador' as const, email: 'administrador@sitiolibre.example', clave: CLAVE },
+];
+
+const BIBLIOTECAS = [
+  { id: '5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01', nombre: 'Central' },
+  { id: '5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a02', nombre: 'Norte' },
+];
+
+/** Sin ningún punto en el que el navegador lo parta por su cuenta. */
+const EMAIL_LARGO = `${'e'.repeat(60)}@sitiolibre.example`;
+
+type CasoDatos = {
+  nombre: string;
+  vista: Vista;
+  /** Nombres de los datos de la página, en orden. */
+  datos: readonly string[];
+};
+
+/** Las dos páginas con datos en filas. Las dos tienen también un formulario. */
+const CON_DATOS: readonly CasoDatos[] = [
+  { nombre: 'perfil', vista: PERFIL, datos: ['Email', 'Nombre', 'Rol'] },
+  {
+    nombre: 'cuentas de demo',
+    vista: INICIO_SESION,
+    datos: ['Email', 'Contraseña', 'Email', 'Contraseña'],
+  },
+];
+
+async function abrirDatos(
+  page: Page,
+  api: ApiSimulada,
+  { vista, datos }: CasoDatos,
+  ancho: number,
+): Promise<void> {
+  api.cuentasDemo = CUENTAS_DEMO;
+  await abrirFormulario(page, api, { vista, ancho });
+  await expect(contenido(page).getByRole('term')).toHaveText([...datos]);
+}
+
+/** Cada fila de datos: su caja, la de su nombre y la de su valor. Con el mismo redondeo que `medirFormularios`. */
+const medirDatos = (page: Page) =>
+  contenido(page)
+    .locator('dl > *')
+    .evaluateAll((filas) => {
+      const redondear = (valor: number) => Math.round(valor * 100) / 100;
+      const medir = (elemento: Element | null) => {
+        if (!elemento) throw new Error('falta un elemento de la fila');
+        const { left, top, right, bottom } = elemento.getBoundingClientRect();
+        return {
+          x: redondear(left + scrollX),
+          y: redondear(top + scrollY),
+          derecha: redondear(right + scrollX),
+          abajo: redondear(bottom + scrollY),
+        };
+      };
+      return filas.map((fila) => ({
+        caja: medir(fila),
+        nombre: medir(fila.querySelector('dt')),
+        valor: medir(fila.querySelector('dd')),
+      }));
+    });
+
+/** Si el texto se lee entero: cada una de sus líneas está dentro de su caja. */
+const medirTexto = (elemento: Locator) =>
+  elemento.evaluate((e) => {
+    const rango = document.createRange();
+    rango.selectNodeContents(e);
+    const caja = e.getBoundingClientRect();
+    const lineas = [...rango.getClientRects()];
+    // Medio píxel de margen por el redondeo del navegador.
+    const fuera = lineas.filter(
+      ({ left, top, right, bottom }) =>
+        left < caja.left - 0.5 ||
+        right > caja.right + 0.5 ||
+        top < caja.top - 0.5 ||
+        bottom > caja.bottom + 0.5,
+    );
+    return {
+      texto: e.textContent,
+      lineas: new Set(lineas.map(({ top }) => Math.round(top))).size,
+      lineasFuera: fuera.length,
+      izquierda: caja.left,
+      derecha: caja.right,
+    };
+  });
+
+/** El texto ocupa varias líneas, todas dentro de su caja, y la caja está dentro de la pantalla de 320 px. */
+async function comprobarTextoEntero(elemento: Locator, texto: string): Promise<void> {
+  const medida = await medirTexto(elemento);
+  expect(medida).toMatchObject({ texto, lineasFuera: 0 });
+  expect(medida.lineas).toBeGreaterThan(1);
+  expect(medida.izquierda).toBeGreaterThanOrEqual(0);
+  expect(medida.derecha).toBeLessThanOrEqual(MOVIL.width);
+}
+
+test.describe('RF-F10-04 · Datos en filas', () => {
+  for (const caso of CON_DATOS) {
+    for (const ancho of [768, 1280]) {
+      test(`CA-F10-04.1: ${caso.nombre} a ${ancho} px: los nombres forman una columna y los valores otra, las mismas que las etiquetas y los campos`, async ({
+        page,
+        api,
+      }) => {
+        await abrirDatos(page, api, caso, ancho);
+        const filas = await medirDatos(page);
+        expect(filas).toHaveLength(caso.datos.length);
+
+        expect(new Set(filas.map(({ nombre }) => nombre.x)).size).toBe(1);
+        expect(new Set(filas.map(({ valor }) => valor.x)).size).toBe(1);
+        for (const { nombre, valor } of filas) {
+          expect(nombre.derecha).toBeLessThanOrEqual(valor.x);
+          expect(nombre.y).toBe(valor.y);
+        }
+
+        const campos = (await medirFormularios(page)).flatMap((formulario) => formulario.campos);
+        expect(campos).not.toEqual([]);
+        for (const { etiqueta, caja } of campos) {
+          expect(filas.map(({ nombre }) => nombre.x)).toEqual(filas.map(() => etiqueta.x));
+          expect(filas.map(({ valor }) => valor.x)).toEqual(filas.map(() => caja.x));
+          expect(filas.map((fila) => fila.caja.derecha)).toEqual(filas.map(() => caja.derecha));
+        }
+      });
+    }
+
+    for (const ancho of [320, 767]) {
+      test(`D-F10-06, datos: ${caso.nombre} a ${ancho} px: cada nombre está encima de su valor, y la fila ocupa todo el ancho`, async ({
+        page,
+        api,
+      }) => {
+        await abrirDatos(page, api, caso, ancho);
+        const filas = await medirDatos(page);
+        expect(filas).toHaveLength(caso.datos.length);
+
+        for (const { caja, nombre, valor } of filas) {
+          expect(nombre.abajo).toBeLessThanOrEqual(valor.y);
+          expect(nombre.x).toBe(valor.x);
+          // La página, menos sus márgenes de 1rem.
+          expect(caja).toMatchObject({ x: 16, derecha: ancho - 16 });
+        }
+      });
+    }
+  }
+
+  const LISTAS = [
+    ...CON_DATOS.map((caso) => ({
+      nombre: caso.nombre,
+      selector: 'dl',
+      filas: caso.vista === PERFIL ? [3] : [2, 2],
+      abrirLista: (page: Page, api: ApiSimulada) => abrirDatos(page, api, caso, 320),
+    })),
+    {
+      nombre: 'bibliotecas',
+      selector: 'ul',
+      filas: [2],
+      abrirLista: async (page: Page, api: ApiSimulada) => {
+        api.bibliotecas = BIBLIOTECAS;
+        await page.setViewportSize(MOVIL);
+        await abrir(page, api, ADMINISTRACION);
+        await expect(contenido(page).getByRole('listitem')).toHaveCount(2);
+      },
+    },
+  ];
+
+  for (const { nombre, selector, filas, abrirLista } of LISTAS) {
+    test(`RF-F10-04, líneas: ${nombre}: una línea fina separa cada fila de la anterior`, async ({
+      page,
+      api,
+    }) => {
+      await abrirLista(page, api);
+      const listas = await contenido(page)
+        .locator(selector)
+        .evaluateAll((elementos) =>
+          elementos.map((lista) =>
+            [...lista.children].map((fila) => {
+              const { borderTopWidth, borderTopStyle, borderTopColor } = getComputedStyle(fila);
+              return borderTopWidth === '0px'
+                ? 'sin línea'
+                : `${borderTopWidth} ${borderTopStyle} ${borderTopColor}`;
+            }),
+          ),
+        );
+      expect(listas).toEqual(
+        filas.map((total) => [
+          'sin línea',
+          ...Array<string>(total - 1).fill('1px solid rgb(201, 209, 206)'),
+        ]),
+      );
+    });
+  }
+
+  test('CA-F10-04.2: a 320 px, un nombre de 100 caracteres sin espacios y un email largo se leen enteros en el perfil', async ({
+    page,
+    api,
+  }) => {
+    const nombre = 'N'.repeat(100);
+    api.usuario = { ...api.usuario, name: nombre, email: EMAIL_LARGO };
+    await abrirFormulario(page, api, { vista: PERFIL, ancho: MOVIL.width });
+
+    const valores = contenido(page).getByRole('definition');
+    await comprobarTextoEntero(valores.nth(0), EMAIL_LARGO);
+    await comprobarTextoEntero(valores.nth(1), nombre);
+    expect(await leerAnchoDocumento(page)).toBeLessThanOrEqual(MOVIL.width);
+  });
+
+  test('CA-F01-07.1 (seleccionar): a 320 px, el email y la contraseña de una cuenta de demo se seleccionan enteros, sin caracteres añadidos', async ({
+    page,
+    api,
+  }) => {
+    api.cuentasDemo = [{ rol: 'estudiante', email: EMAIL_LARGO, clave: CLAVE }];
+    await abrirFormulario(page, api, { vista: INICIO_SESION, ancho: MOVIL.width });
+    const valores = contenido(page).getByRole('definition');
+    await expect(valores).toHaveCount(2);
+    // Control: el email está partido en varias líneas. Si no, no se vería que partirlo añade algo.
+    expect((await medirTexto(valores.nth(0))).lineas).toBeGreaterThan(1);
+
+    for (const [posicion, texto] of [EMAIL_LARGO, CLAVE].entries()) {
+      await valores.nth(posicion).click({ clickCount: 3 });
+      const seleccion = await page.evaluate(() => getSelection()?.toString());
+      // El navegador puede añadir un salto al final, porque el triple clic selecciona el bloque entero.
+      expect(seleccion?.replace(/\n$/, '')).toBe(texto);
+    }
+  });
+});
+
+test.describe('CA-F10-01.2 y spec §7 · Bibliotecas y estados', () => {
+  for (const ancho of [320, 1280]) {
+    test(`CA-F10-01.2: a ${ancho} px, cada biblioteca está en su fila y en su propio tejuelo`, async ({
+      page,
+      api,
+    }) => {
+      api.bibliotecas = BIBLIOTECAS;
+      await page.setViewportSize({ width: ancho, height: 720 });
+      await abrir(page, api, ADMINISTRACION);
+      const central = biblioteca(page, 'Central');
+      const norte = biblioteca(page, 'Norte');
+      await expect(norte).toBeVisible();
+
+      const aspecto = await medirAspecto(logotipo(page));
+      expect(aspecto).toMatchObject({ fondo: BLANCO, tipoBorde: 'solid', peso: 700 });
+      expect(await medirAspecto(central)).toEqual(aspecto);
+      expect(await medirAspecto(norte)).toEqual(aspecto);
+      expect((await medirCaja(norte)).y).toBeGreaterThanOrEqual((await medirCaja(central)).abajo);
+    });
+  }
+
+  test('Spec §7, biblioteca con nombre largo: a 320 px, el tejuelo crece y el nombre se lee entero', async ({
+    page,
+    api,
+  }) => {
+    const nombre = 'B'.repeat(100);
+    api.bibliotecas = [{ id: '5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01', nombre }];
+    await page.setViewportSize(MOVIL);
+    await abrir(page, api, ADMINISTRACION);
+    await expect(biblioteca(page, nombre)).toBeVisible();
+
+    await comprobarTextoEntero(biblioteca(page, nombre), nombre);
+    expect(await leerAnchoDocumento(page)).toBeLessThanOrEqual(MOVIL.width);
+  });
+
+  test('Spec §7, región vacía: con las bibliotecas a la vista, la región de estado sigue en la página y no ocupa sitio', async ({
+    page,
+    api,
+  }) => {
+    api.bibliotecas = BIBLIOTECAS;
+    const entregar = api.retener('GET /api/administracion/bibliotecas');
+    await abrir(page, api, ADMINISTRACION);
+    const region = contenido(page).getByRole('status');
+    /** Alto del apartado, con la región y sin ella. */
+    const medirAltos = () =>
+      region.evaluate((elemento) => {
+        const apartado = elemento.closest('section');
+        if (!apartado || !(elemento instanceof HTMLElement)) throw new Error('falta el apartado');
+        const conRegion = apartado.getBoundingClientRect().height;
+        elemento.style.display = 'none';
+        const sinRegion = apartado.getBoundingClientRect().height;
+        elemento.style.display = '';
+        return { conRegion, sinRegion };
+      });
+
+    await expect(region).toHaveText('Cargando las bibliotecas…');
+    const inicial = await region.elementHandle();
+    // Control: con texto, la misma medida sí nota lo que ocupa.
+    const cargando = await medirAltos();
+    expect(cargando.conRegion).toBeGreaterThan(cargando.sinRegion);
+
+    entregar();
+    await expect(biblioteca(page, 'Norte')).toBeVisible();
+    await expect(region).toHaveText('');
+    await expect(region).not.toHaveCSS('display', 'none');
+    // El mismo elemento: el lector de pantalla ya lo conoce cuando llega otro texto.
+    expect(await region.evaluate((elemento, anterior) => elemento === anterior, inicial)).toBe(
+      true,
+    );
+    const vacia = await medirAltos();
+    expect(vacia.conRegion).toBe(vacia.sinRegion);
+  });
+});
+
+test.describe('D-F10-12 · Botón común y apartados', () => {
+  /** Aspecto y tamaño de un botón. */
+  const medirBoton = (elemento: Locator) =>
+    elemento.evaluate((e) => {
+      const estilo = getComputedStyle(e);
+      const { width, height } = e.getBoundingClientRect();
+      return {
+        fondo: estilo.backgroundColor,
+        color: estilo.color,
+        letra: `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`,
+        borde: `${estilo.borderTopWidth} ${estilo.borderTopStyle} ${estilo.borderTopColor}`,
+        radio: estilo.borderTopLeftRadius,
+        relleno: estilo.padding,
+        ancho: width,
+        alto: height,
+      };
+    });
+
+  const SIN_CONEXION: readonly {
+    nombre: string;
+    ruta: string;
+    operacion: 'GET /api/auth/get-session' | 'GET /api/administracion/bibliotecas';
+  }[] = [
+    { nombre: 'perfil', ruta: '/perfil', operacion: 'GET /api/auth/get-session' },
+    {
+      nombre: 'administración',
+      ruta: '/administracion',
+      operacion: 'GET /api/administracion/bibliotecas',
+    },
+  ];
+
+  for (const { nombre, ruta, operacion } of SIN_CONEXION) {
+    test(`D-F10-12, Reintentar: ${nombre} sin conexión, a 320 px: el botón es como el de los formularios y mide al menos 44 px de alto`, async ({
+      page,
+      api,
+    }) => {
+      await abrirFormulario(page, api, { vista: REGISTRO, ancho: MOVIL.width });
+      const referencia = await medirBoton(boton(page, 'Registrarse'));
+
+      api.tieneSesion = true;
+      api.fallar(operacion, 'sin_conexion');
+      await page.goto(ruta);
+      await expect(boton(page, 'Reintentar')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+      const medido = await medirBoton(boton(page, 'Reintentar'));
+      expect(medido).toEqual(referencia);
+      expect(medido.alto).toBeGreaterThanOrEqual(44);
+    });
+  }
+
+  for (const ancho of [320, 1280]) {
+    test(`D-F10-12, apartados: a ${ancho} px, cada título del perfil tiene encima al menos el doble de espacio que debajo, también tras una confirmación`, async ({
+      page,
+      api,
+    }) => {
+      await abrirFormulario(page, api, { vista: PERFIL, ancho });
+      await boton(page, 'Guardar nombre').click();
+      await expect(contenido(page).getByText('Nombre guardado', { exact: true })).toBeVisible();
+
+      const espacios = await contenido(page)
+        .locator('section')
+        .evaluateAll((apartados) =>
+          apartados.map((apartado, posicion) => {
+            // Lo último que se ve antes: los datos o, después del primer formulario, su confirmación.
+            const anterior =
+              posicion === 0
+                ? apartado.previousElementSibling
+                : apartados[posicion - 1]?.querySelector('[role="status"]');
+            const titulo = apartado.querySelector('h2');
+            const siguiente = titulo?.nextElementSibling;
+            if (!anterior || !titulo || !siguiente) throw new Error('falta un elemento');
+            const caja = titulo.getBoundingClientRect();
+            return {
+              titulo: titulo.textContent,
+              encima: caja.top - anterior.getBoundingClientRect().bottom,
+              debajo: siguiente.getBoundingClientRect().top - caja.bottom,
+            };
+          }),
+        );
+      expect(espacios.map(({ titulo }) => titulo)).toEqual([
+        'Cambiar el nombre',
+        'Cambiar la contraseña',
+      ]);
+      for (const { encima, debajo } of espacios) {
+        expect(debajo).toBeGreaterThan(0);
+        expect(encima).toBeGreaterThanOrEqual(debajo * 2);
+      }
+    });
+  }
 });
 
 test.describe('RNF-F10-08 · Letra propia', () => {

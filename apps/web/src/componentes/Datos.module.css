@@ -1,0 +1,40 @@
+/* Primero el móvil: el nombre encima del valor (D-F10-06). */
+.datos {
+  margin: 0;
+}
+
+.fila {
+  padding-block: 0.75rem;
+}
+
+.fila + .fila {
+  border-block-start: 1px solid var(--color-linea);
+}
+
+.fila dt {
+  color: var(--color-texto-secundario);
+}
+
+/* Un texto largo se parte sin guiones: al copiarlo no lleva caracteres añadidos. */
+.fila dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Las mismas columnas que Formulario: en el perfil, datos y campos comparten eje (D-F10-12). */
+@media (min-width: 48rem) {
+  .datos {
+    display: grid;
+    grid-template-columns: var(--ancho-etiquetas) minmax(0, var(--ancho-campos));
+  }
+
+  .fila {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .fila dt {
+    padding-inline-end: 1rem;
+  }
+}

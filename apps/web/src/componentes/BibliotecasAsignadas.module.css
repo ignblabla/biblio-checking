@@ -1,0 +1,20 @@
+/* Vacía sigue en la página, para que el lector de pantalla anuncie el texto cuando llegue, pero no ocupa sitio. */
+.apartado > [role='status']:empty {
+  margin-block: 0;
+}
+
+/* Una fila por biblioteca, con las líneas y el ancho de Datos. */
+.lista {
+  max-width: calc(var(--ancho-etiquetas) + var(--ancho-campos));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  padding-block: 0.75rem;
+}
+
+.lista li + li {
+  border-block-start: 1px solid var(--color-linea);
+}

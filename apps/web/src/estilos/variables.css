@@ -22,6 +22,9 @@
   --texto-subtitulo: 1.25rem;
   --ancho-contenido: 70rem;
   --margen-contenido: 1rem;
+  /* Columnas de los formularios y de los datos: comparten eje (D-F10-08, D-F10-12). */
+  --ancho-etiquetas: 16.25rem;
+  --ancho-campos: 27.5rem;
   /* 44 px con la letra normal (RNF-F10-05). */
   --alto-control: 2.75rem;
 

@@ -12,3 +12,12 @@
 .pagina > h1 {
   margin-block: 0 1rem;
 }
+
+/* Apartados: más cerca de su contenido que de lo anterior (D-F10-12). */
+.pagina > section {
+  margin-block-start: 2.5rem;
+}
+
+.pagina > section > h2 {
+  margin-block: 0 1rem;
+}

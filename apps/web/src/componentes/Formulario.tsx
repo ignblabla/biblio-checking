@@ -2,6 +2,7 @@ import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { crearEnvioUnico } from '../servicios/envio-unico.ts';
 import type { ResultadoEnvio } from '../servicios/sesion.ts';
 import type { ResultadoValidacion } from '../servicios/validacion.ts';
+import estilosBoton from './Boton.module.css';
 import { CampoFormulario, type DefinicionCampo } from './CampoFormulario.tsx';
 import estilos from './Formulario.module.css';
 
@@ -129,7 +130,7 @@ export function Formulario<Datos>({
       ))}
       <div className={estilos.acciones}>
         {/* No se deshabilita durante el envío: perdería el foco (C-15). */}
-        <button type="submit" className={estilos.boton}>
+        <button type="submit" className={estilosBoton.boton}>
           {estaEnviando ? 'Enviando…' : textoBoton}
         </button>
         <div className={estilos.linea}>

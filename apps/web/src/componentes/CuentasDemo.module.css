@@ -1,0 +1,8 @@
+.cuenta + .cuenta {
+  margin-block-start: 1.5rem;
+}
+
+/* El título de cada cuenta queda junto a sus datos. */
+.cuenta h3 {
+  margin: 0;
+}
