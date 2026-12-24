@@ -26,7 +26,7 @@
 | T-F01-14 | Render: variables, datos iniciales y cabecera de la IP | 🧑 | 13 | RF-F01-07, RNF-F01-02, Q-F01-01 | ✅ |
 | T-F01-15 | Fusionar y verificar el despliegue | 🧑 | 14 | RF-F01-01 a RF-F01-07 | ✅ |
 | T-F01-18 | Tests que faltaban según la matriz | 🤖 | 15 | RF-F01-01, RF-F01-03, RF-F01-05, RNF-F01-01 | ✅ |
-| T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15, 18 | Todos | ⬜ |
+| T-F01-16 | Matriz de trazabilidad y cierre | 🧑 + 🤖 | 15, 18 | Todos | ✅ |
 
 ```mermaid
 graph LR
