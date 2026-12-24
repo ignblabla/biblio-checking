@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Tareas
 
-> Estado: **v0.2** · Fecha: 2026-12-24 (v0.2: T-F10-03 con `useMatch`) · Deriva de: `spec.md` v0.3 y `plan.md` v0.3
+> Estado: **v0.3** · Fecha: 2026-12-24 (v0.2: T-F10-03 con `useMatch`; v0.3: archivos de T-F10-06) · Deriva de: `spec.md` v0.3 y `plan.md` v0.7
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (decisiones, revisión visual, verificación).
@@ -90,7 +90,8 @@ Van en fila: casi todas tocan los mismos componentes.
 ### T-F10-06 · Tests E2E de toda la web · 🤖 · test
 - **Requisitos:** CA-RNF-F10-01.1, CA-RNF-F10-02.1, CA-RNF-F10-03.1, CA-RNF-F10-04.1, CA-RNF-F10-05.1, CA-RNF-F10-06.1
 - **Plan:** §5
-- **Alcance (solo tests):** en `e2e/estilo.spec.ts`, recorrer todas las páginas y los estados de `accesibilidad.spec.ts`:
+- **Alcance (solo tests):** en un archivo nuevo, `e2e/estilo-paginas.spec.ts`, recorrer todas las páginas y los estados que
+  define `accesibilidad.spec.ts`. Esos estados pasan, sin cambiarlos, a `e2e/estados.ts`, para compartirlos:
   - a 320, 768 y 1280 px, sin desplazamiento horizontal;
   - a 320 px, 44 px de alto en botones, campos y enlaces de la navegación;
   - con el tabulador, contorno de 2 px o más en cada parada, y también en el `h1` al navegar con el teclado;

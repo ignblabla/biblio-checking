@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Plan técnico
 
-> Estado: **v0.6** · Fecha: 2026-12-24 (v0.1; v0.2: precisiones de T-F10-02 en D-F10-02, D-F10-03, D-F10-05 y D-F10-07; v0.3: página actual, alineación y aviso de la cabecera en D-F10-07; v0.4: campo erróneo en D-F10-08 y ratón en D-F10-09; v0.5: alineación, medidas y resumen en D-F10-08; v0.6: filas, botón común y apartados en D-F10-12) · Deriva de: `spec.md` v0.3
+> Estado: **v0.7** · Fecha: 2026-12-24 (v0.1; v0.2: precisiones de T-F10-02 en D-F10-02, D-F10-03, D-F10-05 y D-F10-07; v0.3: página actual, alineación y aviso de la cabecera en D-F10-07; v0.4: campo erróneo en D-F10-08 y ratón en D-F10-09; v0.5: alineación, medidas y resumen en D-F10-08; v0.6: filas, botón común y apartados en D-F10-12; v0.7: archivos de los E2E en §2) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), plan de F00 (web compilada, E2E), plan de F01 (D-F01-12, D-F01-13, D-F01-16)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
 
@@ -42,7 +42,9 @@ apps/web/
         ├── <los de F01>.module.css
         └── estilos.ts                       # se elimina: sus medidas pasan a CSS
 e2e/
-└── estilo.spec.ts                   # anchos, tamaños, foco, movimiento, letra y peso
+├── estilo.spec.ts                   # cada criterio en su componente; letra, icono y peso
+├── estilo-paginas.spec.ts           # recorridos de toda la web: anchos, tamaños, foco y movimiento
+└── estados.ts                       # páginas y estados de los recorridos, sacados de accesibilidad.spec.ts
 ```
 
 ## 3. Decisiones técnicas de detalle
