@@ -1,0 +1,236 @@
+# F02 · Catálogo de espacios — Plan técnico
+
+> Estado: **v0.1** · Fecha: 2026-12-25 · Deriva de: `spec.md` v0.2
+> Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
+> F01 (sesión, formularios, API simulada) y F10 (diseño)
+> Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
+
+## 1. Visión general
+
+```
+Navegador                                API (Fastify)                              PostgreSQL
+┌──────────────────────────────┐        ┌───────────────────────────────────┐      ┌──────────────────────┐
+│ /administracion              │        │ /api/administracion/*             │      │ biblioteca (ampliada)│
+│  └ bibliotecas/:id           │  JSON  │  1 origen (solo si cambia datos)  │      │  ├ sala              │
+│     ├ horario                │ ─────► │  2 sesión → 3 rol                 │ ───► │  │  └ puesto         │
+│     └ salas/:idSala          │        │  4 recurso (biblioteca asignada)  │      │  └ horario_dia       │
+└──────────────────────────────┘        │  5 datos → 6 operación            │      │ restablecimiento_demo│
+                                        └───────────────────────────────────┘      └──────────────────────┘
+```
+
+No hay dependencias nuevas ni variables de entorno nuevas.
+
+## 2. Estructura del repositorio (cambios)
+
+```
+packages/compartido/src/
+├── administracion.ts              # DetalleBiblioteca, DetalleSala
+├── catalogo.ts                    # reglas de sala, puestos y horario (D-F02-11)
+└── errores.ts                     # tres códigos nuevos (§5)
+apps/api/
+├── drizzle/0002_catalogo.sql      # migración, retocada a mano (D-F02-02)
+└── src/
+    ├── auth/origen.ts             # preHandler que comprueba el origen (D-F02-04)
+    ├── bd/esquema.ts              # tablas nuevas
+    ├── bd/catalogo-inicial.ts     # datos iniciales de las bibliotecas
+    ├── bd/datos-iniciales.ts      # los carga una sola vez (D-F02-07)
+    └── modulos/administracion/
+        ├── ruta.ts                # rutas (ampliado)
+        ├── servicio.ts            # consultas (ampliado)
+        ├── cambios.ts             # la transacción común de los cambios (D-F02-03)
+        ├── salas.ts, puestos.ts, horario.ts
+        └── restablecimiento.ts    # catálogo de demo (D-F02-06)
+apps/web/src/
+├── paginas/                       # PaginaBiblioteca, PaginaHorario, PaginaSala
+├── componentes/                   # Migas, CuadroConfirmacion, PuestosSala, FormularioHorario
+└── servicios/catalogo.ts          # peticiones del catálogo
+e2e/                               # catalogo.spec.ts; api-simulada, estados y recorridos ampliados
+```
+
+## 3. Decisiones técnicas de detalle
+
+| ID | Decisión | Por qué | Requisitos |
+|---|---|---|---|
+| **D-F02-01** | **Horario en su tabla, una fila por día abierto.** Un día sin fila está cerrado. Las horas son `time`, que admite `24:00` | La base de datos rechaza un cierre no posterior a la apertura, y F03 puede consultar un día concreto. `time` no lleva zona horaria: es una hora del día, que se interpreta con la zona de la biblioteca | RF-F02-06 |
+| **D-F02-02** | **La migración se genera con `bd:generar` y se retoca a mano:** `direccion` y `zona_horaria` se añaden admitiendo nulos, se rellenan en las filas que ya existen y después pasan a `NOT NULL` | En local y en Neon ya hay tres bibliotecas: añadir la columna obligatoria de golpe fallaría. Los valores de relleno los sustituye `bd:datos-iniciales`, que se ejecuta justo después | RF-F02-01 |
+| **D-F02-03** | **Todos los cambios pasan por una función común**, que abre una transacción y bloquea la fila de la biblioteca (`FOR NO KEY UPDATE`) en la misma consulta que comprueba la asignación. Sin fila → `404`. Las consultas no bloquean | Los cambios de una misma biblioteca se hacen de uno en uno, y los de bibliotecas distintas no se esperan. Así se cumplen a la vez el máximo de 50 salas, el horario entero y no añadir puestos a una sala que se está eliminando. Además, nadie puede olvidar la comprobación de la asignación | RNF-F02-01, RNF-F02-03 |
+| **D-F02-04** | **Comprobación de origen propia:** toda petición a la administración que no sea `GET` o `HEAD` debe llevar la cabecera `Origin` igual a `URL_PUBLICA`. Si falta o es otra → `403 PETICION_NO_VALIDA`, antes de mirar la sesión | Hasta ahora solo cambiaban datos las rutas de Better Auth, que ya lo comprueban. Las de F02 son las primeras propias, y no heredan esa protección. La cookie `SameSite=Lax` ya frena la mayoría de los casos: esta es la segunda barrera | RNF-F02-02 |
+| **D-F02-05** | **Cada recurso se busca con toda su ruta:** una sala, por su id **y** su biblioteca; un puesto, por su id, su sala **y** su biblioteca. Un identificador que no es un UUID → el mismo `404` | Es lo que impide tocar una sala de "Sur" a través de la dirección de "Central" (CA-RNF-F02-01.2) | RNF-F02-01 |
+| **D-F02-06** | **La demo se restablece al recibir una petición.** La tabla `restablecimiento_demo` tiene una sola fila, con la hora del primer cambio. Con `MODO_DEMO=true`, cada petición a la administración, después del rol, mira esa hora; si ha pasado una hora o más, restablece antes de seguir. Un cambio bloquea esa fila dentro de su transacción, vuelve a mirar la hora y, si la fila no tenía hora, anota la suya. El restablecimiento usa el mismo bloqueo | Render suspende el servidor sin visitas: un temporizador no saltaría. Con el bloqueo, dos peticiones simultáneas no restablecen dos veces, y un cambio cae entero antes o después. Un cambio rechazado deshace su transacción, así que no anota nada | RF-F02-07 |
+| **D-F02-07** | **El catálogo inicial se carga una sola vez por biblioteca,** cuando `tiene_catalogo_inicial` es falso. Dirección y zona horaria se ponen al día en cada carga. El restablecimiento usa los mismos datos y solo actúa sobre las bibliotecas asignadas al administrador de demo | Mirar si la biblioteca "está vacía" no sirve: si Javier borrara todas sus salas, reaparecerían en el siguiente despliegue (CA-F02-07.5) | RF-F02-07, CA-F02-01.1 |
+| **D-F02-08** | **La hora sale de `ahora`,** la opción que ya tiene la API para los tests, y nunca de `now()` de PostgreSQL | Los bordes de 59 y 60 minutos se prueban sin esperar, como en D-F01-05 | CA-F02-07.3 |
+| **D-F02-09** | **El nombre único de sala es un índice** sobre `(biblioteca_id, lower(nombre COLLATE "es-x-icu"))` | Sin fijar las reglas del idioma, que "ÁMBAR" y "Ámbar" sean iguales dependería de cómo se creó cada base de datos | CA-F02-02.2 |
+| **D-F02-10** | **Puestos: se insertan con `ON CONFLICT DO NOTHING RETURNING`.** Si vuelven menos de los pedidos, se deshace la transacción y se responde con los que ya existían | "Todos o ninguno" lo decide la base de datos, no una comprobación previa | CA-F02-03.3, CA-RNF-F02-03.2 |
+| **D-F02-11** | **Las reglas de los datos van en `compartido/catalogo.ts`,** y las usan la web y la API. Las longitudes se cuentan en caracteres Unicode, como en D-F01-15. El código `A-05` se forma con la fila y el número en una sola función: no se guarda | Una regla escrita una vez no puede contradecirse | RNF-F02-02 |
+| **D-F02-12** | **Tres páginas nuevas,** con el nombre de la biblioteca o de la sala como título. Encima, la ruta "Administración › Central › Sala Azul", con enlaces, en un `nav` con su propio nombre. Mientras carga, el título es "Biblioteca" o "Sala". "Administración" no se marca como página actual en ellas | Cada una tiene su dirección, y el botón Atrás funciona. `aria-current="page"` es solo para la página exacta (D-F10-07) | RF-F02-01, RNF-F02-04 |
+| **D-F02-13** | **Los puestos se ven como tejuelos, agrupados por fila.** Cada uno es un botón: al pulsarlo se abre un cuadro con su estado y dos acciones, deshabilitar (o habilitar) y eliminar. El deshabilitado lleva la palabra "Deshabilitado" y el borde discontinuo | Con dos botones por puesto, una sala de 120 tendría 240 paradas de tabulador. Así tiene la mitad y cabe en 320 px | RF-F02-04, RNF-F02-04, RNF-F02-05 |
+| **D-F02-14** | **Un solo cuadro, con `<dialog>` y `showModal()`.** El foco empieza en "Cancelar". Escape cancela. El botón de confirmar dice lo que hace: "Eliminar sala". Mientras se envía no se puede cerrar. Al cancelar, el foco vuelve al botón que lo abrió | El navegador ya impide salir del cuadro con el tabulador y lo presenta como diálogo. Empezar en "Cancelar" evita eliminar pulsando Intro sin querer | RF-F02-05, CA-RNF-F02-04.2 |
+| **D-F02-15** | **Tras eliminar:** una sala → se vuelve a su biblioteca, con el foco en el título y el aviso "Sala eliminada"; un puesto → el foco va al título "Puestos", con el aviso "Puesto A-05 eliminado". Los avisos van en una región de estado que siempre está en la página | El botón que tenía el foco ya no existe, y sin esto el foco se perdería | CA-RNF-F02-04.2 |
+| **D-F02-16** | **El envío de `Formulario` se separa en `useEnvioFormulario`,** sin cambiar lo que hace. Lo usan `Formulario` y `FormularioHorario`, que tiene siete días con una casilla "Abre" y dos listas desplegables de horas. `CampoFormulario` admite además campos de número, como texto con teclado numérico | El horario no cabe en una lista plana de campos, pero necesita el mismo bloqueo, los mismos 15 segundos y los mismos avisos. Los tests de F01 se quedan como están y demuestran que nada cambia | RNF-F02-06, RF-F02-06 |
+| **D-F02-17** | **Después de cada cambio, la página vuelve a pedir sus datos.** No se calcula el resultado en el navegador. Si el cambio responde `404`, se avisa con "Ya no existe" y un enlace a la biblioteca | Lo que se ve es lo que hay en el servidor, también si otro administrador ha cambiado algo | CA-F02-04.2, CA-F02-05.4 |
+
+## 4. Modelo de datos
+
+```mermaid
+erDiagram
+  biblioteca ||--o{ sala : contiene
+  sala ||--o{ puesto : agrupa
+  biblioteca ||--o{ horario_dia : abre
+  biblioteca ||--o{ asignacion : "la gestiona"
+```
+
+**`biblioteca`** (ya existe; se añade):
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `direccion` | `text` | Obligatoria |
+| `zona_horaria` | `text` | Obligatoria. Nombre IANA; lo valida `bd:datos-iniciales` |
+| `tiene_catalogo_inicial` | `boolean` | `false` por defecto (D-F02-07) |
+
+**`sala`**
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `id` | `uuid` | Clave primaria |
+| `biblioteca_id` | `uuid` | Clave ajena; se elimina con la biblioteca |
+| `nombre` | `text` | De 1 a 60 caracteres, sin espacios alrededor; único por biblioteca sin distinguir mayúsculas (D-F02-09) |
+
+**`puesto`**
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `id` | `uuid` | Clave primaria |
+| `sala_id` | `uuid` | Clave ajena; se elimina con la sala |
+| `fila` | `text` | Una letra de la A a la Z |
+| `numero` | `smallint` | De 1 a 30 |
+| `habilitado` | `boolean` | `true` por defecto |
+| | | Único: `(sala_id, fila, numero)` |
+
+**`horario_dia`**
+
+| Columna | Tipo | Reglas |
+|---|---|---|
+| `biblioteca_id` | `uuid` | Clave ajena; se elimina con la biblioteca |
+| `dia` | `smallint` | De 1 (lunes) a 7 (domingo), como en ISO 8601 |
+| `hora_apertura`, `hora_cierre` | `time` | Cierre posterior a la apertura; las dos, múltiplos de 30 minutos |
+| | | Clave primaria: `(biblioteca_id, dia)` |
+
+**`restablecimiento_demo`**: una sola fila, con `primer_cambio` (`timestamptz`, vacío si no hay cambios pendientes).
+
+El máximo de 50 salas no se puede expresar como restricción de una tabla: lo garantiza el bloqueo de D-F02-03.
+
+**Comprobado antes de escribir el plan (2026-12-25):** estas tablas, en un PostgreSQL 16 temporal creado con `--locale=C`,
+aceptan `24:00`, rechazan cada caso no válido de esta sección y consideran iguales "Sala Ámbar" y "SALA ÁMBAR". En el
+proyecto se usa PostgreSQL 18: los tests lo volverán a comprobar allí.
+
+**Para F04:** la reserva tendrá una clave ajena a `puesto` sin eliminación en cascada. Eso impedirá eliminar lo reservado
+(RF-F02-05).
+
+## 5. Contrato de la API
+
+Todas bajo `/api/administracion`, con sesión, rol administrador y biblioteca asignada. `B` es `/bibliotecas/:id`.
+
+| Ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `GET B` | — | `200` DetalleBiblioteca |
+| `PUT B/horario` | `[{ "dia": 1, "apertura": "08:00", "cierre": "21:00" }]`, solo los días que abre | `204` |
+| `POST B/salas` | `{ "nombre": "Sala Azul" }` | `201` `{ "id": "…" }` |
+| `GET B/salas/:idSala` | — | `200` DetalleSala |
+| `PATCH B/salas/:idSala` | `{ "nombre": "Sala Norte" }` | `204` |
+| `DELETE B/salas/:idSala` | — | `204` |
+| `POST B/salas/:idSala/puestos` | `{ "fila": "A", "primero": 1, "ultimo": 12 }` | `201` `{ "creados": 12 }` |
+| `PATCH B/salas/:idSala/puestos/:idPuesto` | `{ "habilitado": false }` | `204`, también si ya lo estaba |
+| `DELETE B/salas/:idSala/puestos/:idPuesto` | — | `204` |
+
+`GET /bibliotecas` no cambia. `GET /bibliotecas/:id` devolvía solo `id` y `nombre`, y la web no la usaba.
+Los tests de F01 que comprueban su cuerpo se amplían con los datos nuevos: no pueden comprobar menos que antes.
+
+```json
+{ "id": "…", "nombre": "Central", "direccion": "…", "zonaHoraria": "Europe/Madrid", "esDemo": false,
+  "horario": [{ "dia": 1, "apertura": "08:00", "cierre": "21:00" }],
+  "salas": [{ "id": "…", "nombre": "Sala Azul", "puestos": 12, "habilitados": 10 }] }
+```
+
+```json
+{ "id": "…", "nombre": "Sala Azul", "biblioteca": { "id": "…", "nombre": "Central" }, "esDemo": false,
+  "puestos": [{ "id": "…", "fila": "A", "numero": 1, "habilitado": true }] }
+```
+
+`esDemo` indica a la web si debe mostrar el aviso de CA-F02-07.4. Las salas van ordenadas con las reglas del español, como las
+bibliotecas en F01.
+
+**Orden de las comprobaciones:** origen → sesión → rol → recurso → datos. Con datos no válidos sobre una biblioteca ajena se
+responde `404`, no `400`.
+
+### Errores nuevos (formato uniforme de F00)
+
+| Caso | HTTP | `codigo` | Mensaje |
+|---|---|---|---|
+| Nombre de sala repetido | `409` | `SALA_REPETIDA` | "Ya existe una sala con ese nombre en esta biblioteca" |
+| Ya hay 50 salas | `409` | `LIMITE_SALAS` | "Una biblioteca admite 50 salas como máximo" |
+| Algún puesto ya existe | `409` | `PUESTO_REPETIDO` | "Ya existen estos puestos: A-12". Si son más de cinco, los cinco primeros "y N más" |
+| Origen ausente o distinto | `403` | `PETICION_NO_VALIDA` | "Petición no válida" |
+
+Los datos no válidos siguen siendo `400 DATOS_NO_VALIDOS`, con `campos`. En el horario, el campo es `dia-1` a `dia-7`.
+
+## 6. Datos iniciales
+
+| Biblioteca | Zona horaria | Catálogo |
+|---|---|---|
+| Central | `Europe/Madrid` | De lunes a viernes de 08:00 a 21:00, sábado de 09:00 a 14:00. "Sala de lectura" (filas A y B, del 1 al 12, y C, del 1 al 8) y "Sala silenciosa" (filas A y B, del 1 al 6). Dos puestos deshabilitados |
+| Norte | `Europe/Madrid` | De lunes a domingo de 09:00 a 24:00. "Sala de estudio" (filas A a D, del 1 al 10) y "Altillo" (fila A, del 1 al 10, sin el 5 ni el 6: hay un pasillo). Un puesto deshabilitado |
+| Sur | `Atlantic/Canary` | De lunes a viernes de 10:00 a 20:00. "Sala única" (fila A, del 1 al 10). Sin asignar |
+
+Las direcciones son inventadas. "Sur" está en Canarias para que F03 tenga dos zonas horarias desde el principio.
+
+## 7. Despliegue
+
+Sin cambios en Render: el build ya ejecuta `bd:migrar` y después `bd:datos-iniciales`. Durante unos minutos, la versión
+anterior de la API funciona con las tablas nuevas; no se ve afectada, porque solo lee `id` y `nombre`.
+
+## 8. Estrategia de pruebas
+
+| Nivel | Qué se prueba |
+|---|---|
+| **Unitarias (`compartido`)** | Bordes de cada regla: 60 y 61 caracteres, 0, 1, 30 y 31, primero mayor que último, fila `Ñ`, horas 08:15, 24:00 y 24:30 |
+| **Integración (API, PostgreSQL real)** | Cada RF; la matriz de CA-RNF-F02-01.1 recorre **una lista con todas las operaciones**, y falla si existe una ruta que no está en ella; simultaneidad con peticiones a la vez; el restablecimiento, con el reloj inyectado, a los 59 minutos, a los 60 y con dos peticiones simultáneas |
+| **Migración** | Con las tres bibliotecas de F01 ya cargadas |
+| **Unitarias (web)** | Estados de carga, vacío y fallo; textos del cuadro; formulario del horario |
+| **E2E con API real** | Crear una sala, añadirle puestos, deshabilitar uno, cambiar el horario y eliminar la sala |
+| **E2E con API simulada** | Foco, avisos, envíos repetidos, 15 segundos, axe, 320 px y una sala con filas de 30 puestos |
+| **Revisión manual** | Teclado y Narrador en el cuadro de confirmación |
+
+- Los tests de integración crean sus propias bibliotecas, con administradores propios. Los del restablecimiento usan una base de
+  datos temporal, porque actúan sobre las cuentas de demo.
+- La biblioteca ajena de los tests está asignada a **otro** administrador (lección de T-F01-08).
+- "No cambia ningún dato" se comprueba leyendo la base de datos antes y después, no solo por el código de la respuesta.
+- La API simulada se amplía con las operaciones nuevas, y el test de contrato D-F01-16, también.
+
+## 9. Trazabilidad requisito → diseño
+
+| Requisito | Diseño |
+|---|---|
+| RF-F02-01 | D-F02-02, D-F02-07, D-F02-12, §5 `GET B` |
+| RF-F02-02 | D-F02-03, D-F02-09, §5 `POST` y `PATCH` de salas |
+| RF-F02-03 | D-F02-10, D-F02-11, §5 `POST` de puestos |
+| RF-F02-04 | D-F02-13, D-F02-17, §5 `GET` de sala y `PATCH` de puesto |
+| RF-F02-05 | D-F02-14, D-F02-15, D-F02-17, §4 (para F04), §5 `DELETE` |
+| RF-F02-06 | D-F02-01, D-F02-03, D-F02-16, §5 `PUT` del horario |
+| RF-F02-07 | D-F02-06, D-F02-07, D-F02-08, §6 |
+| RNF-F02-01 | D-F02-03, D-F02-05, §5 (orden de las comprobaciones) |
+| RNF-F02-02 | D-F02-04, D-F02-11, restricciones de §4 |
+| RNF-F02-03 | D-F02-03, D-F02-09, D-F02-10, restricciones de §4 |
+| RNF-F02-04 | D-F02-12 a D-F02-15 |
+| RNF-F02-05 | D-F02-13 |
+| RNF-F02-06 | D-F02-16 |
+
+## 10. Riesgos
+
+| Riesgo | Cómo se trata |
+|---|---|
+| Añadir una ruta y olvidar la autorización | Las tres primeras comprobaciones están en el módulo; la cuarta, en la función común de los cambios; y el test de la matriz falla si aparece una ruta que no conoce |
+| Contenido ofensivo escrito por un visitante en la demo | Dura una hora como máximo, y solo lo ve quien entra con la cuenta de administrador. Desde F03 lo vería cualquiera: se revisa allí |
+| Restablecer la demo borrará las reservas de sus puestos desde F04 | Se decide en la spec de F04 |
+| F03 leerá el catálogo desde rutas que no son de la administración | El restablecimiento tendrá que ejecutarse también en ellas (D-F02-06) |
+| El archivo de JavaScript crece (hallazgo 3 de la auditoría de F10) | Se mide al terminar F02. Si estas páginas lo aumentan mucho, se cargan aparte |
+| Separar `useEnvioFormulario` rompe los formularios de F01 | Va en una tarea propia, sin cambiar ningún test |
