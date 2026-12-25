@@ -1,0 +1,75 @@
+/* Estilo del documento (D-F10-05, D-F10-09). Lo propio de cada componente va en su módulo. */
+
+/* Al enfocar, el navegador desplaza la página lo justo para ver el elemento, sin contar los 5 px de su contorno: el borde de
+   la ventana lo cortaría. */
+html {
+  scroll-padding-block: 0.5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-size: var(--texto-normal);
+  line-height: 1.5;
+}
+
+/* La zona blanca llega hasta el final de la ventana aunque haya poco contenido (spec §7). */
+#raiz {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* El navegador no les pasa la letra de la página. */
+button,
+input {
+  font: inherit;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.25;
+  /* Una palabra que no cabe se parte: con guion si el navegador sabe hacerlo en español (D-F10-05). */
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+h1 {
+  font-size: var(--texto-titulo);
+}
+
+h2 {
+  font-size: var(--texto-subtitulo);
+}
+
+h3 {
+  font-size: var(--texto-normal);
+}
+
+/* Conservan el subrayado del navegador: no se distinguen solo por el color. */
+a {
+  color: var(--color-accion);
+}
+
+/* En una pantalla táctil, el cambio se quedaría fijo después de tocar (D-F10-09). */
+@media (hover: hover) {
+  a:hover {
+    color: var(--color-accion-activa);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 2px;
+}
+
+/* Se parte de "sin movimiento" y se añade (RNF-F10-06). */
+@media (prefers-reduced-motion: no-preference) {
+  a {
+    transition: color var(--duracion-cambio);
+  }
+}

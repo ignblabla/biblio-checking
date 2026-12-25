@@ -1,21 +1,12 @@
-import { type CSSProperties, type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { crearEnvioUnico } from '../servicios/envio-unico.ts';
 import type { ResultadoEnvio } from '../servicios/sesion.ts';
 import type { ResultadoValidacion } from '../servicios/validacion.ts';
+import estilosBoton from './Boton.module.css';
 import { CampoFormulario, type DefinicionCampo } from './CampoFormulario.tsx';
-import { CONTROL } from './estilos.ts';
+import estilos from './Formulario.module.css';
 
 const MENSAJE_DATOS_NO_VALIDOS = 'Revisa los datos marcados';
-
-/** Fuera de la vista, pero no para los lectores de pantalla: el botón ya muestra el mismo texto. */
-const SOLO_LECTOR: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  overflow: 'hidden',
-  clipPath: 'inset(50%)',
-  whiteSpace: 'nowrap',
-};
 
 type Fallo = Extract<ResultadoEnvio, { esCorrecto: false }>;
 
@@ -107,8 +98,13 @@ export function Formulario<Datos>({
   );
 
   return (
-    <form ref={formulario} noValidate onSubmit={(evento) => void alPulsar(evento)}>
-      <div role="alert">
+    <form
+      ref={formulario}
+      noValidate
+      className={estilos.formulario}
+      onSubmit={(evento) => void alPulsar(evento)}
+    >
+      <div role="alert" className={estilos.resumen}>
         {fallo === null ? null : <p>{fallo.mensaje}</p>}
         {erroresDelResumen.length === 0 ? null : (
           <ul>
@@ -132,15 +128,19 @@ export function Formulario<Datos>({
           error={buscarError(fallo, campo.nombre)}
         />
       ))}
-      {/* No se deshabilita durante el envío: perdería el foco (C-15). */}
-      <button type="submit" style={CONTROL}>
-        {estaEnviando ? 'Enviando…' : textoBoton}
-      </button>
-      {/* La misma región siempre. La confirmación sí se ve, y es un elemento nuevo cada vez: así se anuncia aunque se repita. */}
-      <p role="status" style={esExitoVisible ? undefined : SOLO_LECTOR}>
-        {estaEnviando ? 'Enviando…' : null}
-        {esExitoVisible ? <span key={guardados}>{mensajeExito}</span> : null}
-      </p>
+      <div className={estilos.acciones}>
+        {/* No se deshabilita durante el envío: perdería el foco (C-15). */}
+        <button type="submit" className={estilosBoton.boton}>
+          {estaEnviando ? 'Enviando…' : textoBoton}
+        </button>
+        <div className={estilos.linea}>
+          {/* La misma región siempre. La confirmación sí se ve, y es un elemento nuevo cada vez: así se anuncia aunque se repita. */}
+          <p role="status" className={esExitoVisible ? estilos.confirmacion : estilos.soloLector}>
+            {estaEnviando ? 'Enviando…' : null}
+            {esExitoVisible ? <span key={guardados}>{mensajeExito}</span> : null}
+          </p>
+        </div>
+      </div>
     </form>
   );
 }

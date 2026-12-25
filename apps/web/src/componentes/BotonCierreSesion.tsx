@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { crearEnvioUnico } from '../servicios/envio-unico.ts';
 import { RUTA_INICIO } from '../servicios/navegacion.ts';
 import { cerrarSesion } from '../servicios/sesion.ts';
-import { CONTROL } from './estilos.ts';
+import estilos from './BotonCierreSesion.module.css';
 
 /**
  * Botón "Cerrar sesión" (CA-F01-03.1, 03.5 y 03.6). Es un componente propio, que solo existe mientras hay sesión, porque
@@ -12,11 +12,11 @@ import { CONTROL } from './estilos.ts';
 export function BotonCierreSesion() {
   const navegar = useNavigate();
   const [enviarUnaVez] = useState(crearEnvioUnico);
-  const [aviso, setAviso] = useState('');
+  const [aviso, setAviso] = useState({ texto: '', esError: false });
 
   async function cerrar(): Promise<void> {
     const resultado = await enviarUnaVez(() => {
-      setAviso('Cerrando la sesión…');
+      setAviso({ texto: 'Cerrando la sesión…', esError: false });
       return cerrarSesion();
     });
     if (resultado === null) return;
@@ -25,16 +25,22 @@ export function BotonCierreSesion() {
       await navegar(RUTA_INICIO, { replace: true });
       return;
     }
-    setAviso(resultado.mensaje);
+    setAviso({ texto: resultado.mensaje, esError: true });
   }
 
   return (
     <>
-      <button type="button" style={CONTROL} onClick={() => void cerrar()}>
+      <button type="button" className={estilos.boton} onClick={() => void cerrar()}>
         Cerrar sesión
       </button>
-      {/* `aria-live` y no `role="status"`: la página de inicio ya tiene su propia región de estado. */}
-      <span aria-live="polite">{aviso}</span>
+      {/* `aria-live` y no `role="status"`: la página de inicio ya tiene su propia región de estado. Es siempre el mismo
+          elemento, también vacío. Solo el error va en una banda (C-11). */}
+      <span
+        aria-live="polite"
+        className={aviso.esError ? `${estilos.aviso} ${estilos.error}` : estilos.aviso}
+      >
+        {aviso.texto}
+      </span>
     </>
   );
 }

@@ -1,0 +1,58 @@
+.cabecera {
+  /* Aquí el indicador de foco es blanco (D-F10-07). */
+  --color-foco: var(--color-sobre-accion);
+
+  /* Permite medir su ancho con `cqi` en el aviso de BotonCierreSesion. */
+  container-type: inline-size;
+  background: var(--color-accion);
+  color: var(--color-sobre-accion);
+}
+
+/* La separación entre líneas evita que la barra de la página actual toque lo que quede debajo, como "Cerrar sesión". */
+.navegacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding-block: 0.5rem;
+  /* El contenido empieza donde el de la zona blanca, también en ventanas más anchas que ella. */
+  padding-inline: max(
+    var(--margen-contenido),
+    calc(50% - var(--ancho-contenido) / 2 + var(--margen-contenido))
+  );
+}
+
+/* El tejuelo, cada elemento de la lista, el botón y su aviso se reparten juntos en las líneas. */
+.lista,
+.cierre {
+  display: contents;
+}
+
+/* Un nombre de usuario largo se parte. */
+.lista {
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.enlace {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--alto-control);
+  padding-block: 0.25rem;
+  color: inherit;
+  overflow-wrap: normal;
+}
+
+@media (hover: hover) {
+  .enlace:hover {
+    color: inherit;
+  }
+}
+
+/* Los demás enlaces no llevan un borde transparente: el alto contraste lo haría visible y no se distinguiría este. */
+.enlace[aria-current='page'] {
+  font-weight: 700;
+  padding-block-end: 0;
+  border-block-end: 0.25rem solid;
+}

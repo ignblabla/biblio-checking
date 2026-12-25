@@ -54,4 +54,12 @@ describe('Formulario', () => {
     expect(resto).toHaveLength(2);
     for (const campo of resto) expect(campo).toContain(' name=');
   });
+
+  it('CA-F10-03.1 (resumen): la región de errores está antes del primer campo, también del oculto', () => {
+    for (const html of [pintar(), pintar('ana@ejemplo.es')]) {
+      const resumen = html.indexOf('role="alert"');
+      expect(resumen).toBeGreaterThan(-1);
+      expect(html.indexOf('<input ')).toBeGreaterThan(resumen);
+    }
+  });
 });

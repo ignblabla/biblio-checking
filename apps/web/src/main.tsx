@@ -1,3 +1,7 @@
+// Los estilos comunes van antes que `rutas.tsx`: así los de cada componente quedan después y prevalecen (D-F10-01).
+import '@fontsource-variable/atkinson-hyperlegible-next';
+import './estilos/variables.css';
+import './estilos/base.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';

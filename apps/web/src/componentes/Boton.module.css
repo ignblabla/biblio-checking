@@ -1,0 +1,29 @@
+/* Botón principal: el de los formularios y "Reintentar" (D-F10-12). El ancho mínimo es mayor que el del texto más largo: con
+   "Enviando…" el botón mide lo mismo. El alto contraste hace visible el borde transparente. */
+.boton {
+  box-sizing: border-box;
+  min-width: min(100%, 13rem);
+  min-height: var(--alto-control);
+  padding: 0.25rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: var(--color-accion);
+  color: var(--color-sobre-accion);
+  font-weight: 700;
+}
+
+.boton:active {
+  background: var(--color-accion-activa);
+}
+
+@media (hover: hover) {
+  .boton:hover {
+    background: var(--color-accion-activa);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boton {
+    transition: background-color var(--duracion-cambio);
+  }
+}

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { CONTROL } from './estilos.ts';
+import estilos from './Boton.module.css';
 
 /**
  * Botón "Reintentar" de una consulta fallida. Sigue en la página durante el reintento, con `alPulsar` sin definir, para no
@@ -19,7 +19,7 @@ export function BotonReintentar({ alPulsar }: { alPulsar: (() => void) | undefin
   }, []);
 
   return (
-    <button ref={boton} type="button" style={CONTROL} onClick={alPulsar}>
+    <button ref={boton} type="button" className={estilos.boton} onClick={alPulsar}>
       Reintentar
     </button>
   );

@@ -2,6 +2,8 @@ import type { CuentaDemo } from 'compartido/cuentas';
 import { useEffect, useState } from 'react';
 import { listarCuentasDemo } from '../servicios/cuentas-demo.ts';
 import { NOMBRE_ROL } from '../servicios/sesion.ts';
+import estilos from './CuentasDemo.module.css';
+import { Datos } from './Datos.tsx';
 
 /** Datos de acceso, como texto que se puede seleccionar y copiar (CA-F01-07.1). Sin cuentas no muestra nada. */
 export function VistaCuentasDemo({ cuentas }: { cuentas: readonly CuentaDemo[] }) {
@@ -10,14 +12,14 @@ export function VistaCuentasDemo({ cuentas }: { cuentas: readonly CuentaDemo[] }
     <section>
       <h2>Cuentas de demo</h2>
       {cuentas.map(({ rol, email, clave }) => (
-        <div key={email}>
+        <div key={email} className={estilos.cuenta}>
           <h3>{NOMBRE_ROL[rol]}</h3>
-          <dl>
-            <dt>Email</dt>
-            <dd>{email}</dd>
-            <dt>Contraseña</dt>
-            <dd>{clave}</dd>
-          </dl>
+          <Datos
+            datos={[
+              { nombre: 'Email', valor: email },
+              { nombre: 'Contraseña', valor: clave },
+            ]}
+          />
         </div>
       ))}
     </section>

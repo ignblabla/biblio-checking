@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { CONTROL } from './estilos.ts';
+import estilos from './CampoFormulario.module.css';
 
 export type DefinicionCampo = {
   /** Nombre del campo en el esquema compartido y en los errores de la API. */
@@ -33,21 +33,31 @@ export function CampoFormulario({
   ];
 
   return (
-    <div>
-      <label htmlFor={id}>{etiqueta}</label>
+    <div className={estilos.campo}>
+      <label htmlFor={id} className={estilos.etiqueta}>
+        {etiqueta}
+      </label>
+      {error === undefined ? null : (
+        <p id={idError} className={estilos.error}>
+          {error}
+        </p>
+      )}
+      {ayuda === undefined ? null : (
+        <p id={idAyuda} className={estilos.ayuda}>
+          {ayuda}
+        </p>
+      )}
       <input
         id={id}
         name={nombre}
         type={tipo}
         autoComplete={autocompletar}
         defaultValue={valorInicial}
-        style={CONTROL}
+        className={estilos.entrada}
         required
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={descripciones.length === 0 ? undefined : descripciones.join(' ')}
       />
-      {ayuda === undefined ? null : <p id={idAyuda}>{ayuda}</p>}
-      {error === undefined ? null : <p id={idError}>{error}</p>}
     </div>
   );
 }

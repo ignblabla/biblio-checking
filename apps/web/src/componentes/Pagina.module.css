@@ -1,0 +1,23 @@
+/* Zona blanca: ocupa lo que queda de ventana. El margen interior deja sitio al indicador de foco del h1 (5 px). */
+.pagina {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--ancho-contenido);
+  margin-inline: auto;
+  padding: 1.5rem var(--margen-contenido) 2rem;
+  background: var(--color-superficie);
+}
+
+.pagina > h1 {
+  margin-block: 0 1rem;
+}
+
+/* Apartados: más cerca de su contenido que de lo anterior (D-F10-12). */
+.pagina > section {
+  margin-block-start: 2.5rem;
+}
+
+.pagina > section > h2 {
+  margin-block: 0 1rem;
+}

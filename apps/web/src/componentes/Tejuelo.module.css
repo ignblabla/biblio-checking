@@ -1,0 +1,12 @@
+/* Rectángulo blanco, borde fino y negrita (spec §4). El borde lo mantiene visible en alto contraste. */
+.tejuelo {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--color-texto);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

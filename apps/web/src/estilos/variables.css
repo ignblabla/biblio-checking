@@ -1,0 +1,38 @@
+/* Único archivo de la web con valores de color (RNF-F10-07, D-F10-02). Los nombres dicen el uso, no el color. */
+:root {
+  color-scheme: light;
+
+  --color-texto: #17211e;
+  --color-texto-secundario: #4f5b57;
+  --color-accion: #1c5a45;
+  --color-accion-activa: #143f31;
+  --color-sobre-accion: #ffffff;
+  --color-borde: #76827d;
+  /* Solo adorna: no llega a 3:1 (D-F10-03). Los campos usan --color-borde. */
+  --color-linea: #c9d1ce;
+  --color-error: #a3262a;
+  --color-superficie: #ffffff;
+  /* No lleva texto (spec §4). */
+  --color-fondo: #f1f4f3;
+  --color-foco: var(--color-texto);
+
+  /* En rem: crecen con la letra del navegador (D-F10-05). */
+  --texto-normal: 1.0625rem;
+  --texto-titulo: 1.75rem;
+  --texto-subtitulo: 1.25rem;
+  --ancho-contenido: 70rem;
+  --margen-contenido: 1rem;
+  /* Columnas de los formularios y de los datos: comparten eje (D-F10-08, D-F10-12). */
+  --ancho-etiquetas: 16.25rem;
+  --ancho-campos: 27.5rem;
+  /* 44 px con la letra normal (RNF-F10-05). */
+  --alto-control: 2.75rem;
+
+  --duracion-cambio: 120ms;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --margen-contenido: 2rem;
+  }
+}

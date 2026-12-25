@@ -1,0 +1,64 @@
+/* Primero el móvil: todo en una columna (D-F10-06). */
+.campo {
+  margin-block-end: 1.5rem;
+}
+
+.etiqueta {
+  display: block;
+  margin-block-end: 0.25rem;
+}
+
+.error,
+.ayuda {
+  margin-block: 0 0.25rem;
+}
+
+.error {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.ayuda {
+  color: var(--color-texto-secundario);
+}
+
+/* El alto mínimo es mayor que el texto con su relleno y el borde más grueso: el campo erróneo mide lo mismo. */
+.entrada {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: var(--alto-control);
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0;
+  background: var(--color-superficie);
+  color: inherit;
+}
+
+/* El relleno compensa los 2 px de más del borde: el texto escrito no se desplaza. */
+.entrada[aria-invalid='true'] {
+  padding-inline: calc(0.75rem - 2px);
+  border-width: 3px;
+  border-color: var(--color-error);
+}
+
+/* Las dos columnas son las de Formulario. La etiqueta se alinea con la primera línea que tenga al lado: el error, la ayuda
+   o el propio campo. */
+@media (min-width: 48rem) {
+  .campo {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+  }
+
+  .campo > * {
+    grid-column: 2;
+  }
+
+  .etiqueta {
+    grid-column: 1;
+    margin: 0;
+    padding-inline-end: 1rem;
+  }
+}

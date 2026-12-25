@@ -7,6 +7,7 @@
 //   MUTACIONES  [{ nombre, cambios: [{ archivo, original, mutado }], esperados }]
 //               archivo: relativo al paquete · original: debe aparecer una sola vez; se aplican en orden
 //               esperados: cada texto debe estar en el título de algún test que falle
+//               Si falla un test que no corresponde a ninguno, sale como NO ESPERADO: solo informa
 //
 // Con 'e2e' se muta el código de la aplicación (archivo: '../apps/web/src/…' o '../apps/api/src/…'). En cada ejecución
 // se compila la web y Playwright arranca la API de la copia.
@@ -26,7 +27,8 @@ import {
 import { connect } from 'node:net';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 function abortar(mensaje) {
   console.error(`ABORTADO: ${mensaje}`);
@@ -110,9 +112,55 @@ function contarFilas() {
   return filas;
 }
 
+/** `archivo:línea` relativo a la copia, o undefined si está fuera de ella o en una dependencia. */
+function ubicar(ruta, linea) {
+  const partes = relative(COPIA, ruta).split(sep);
+  if (!linea || !estaDentro(COPIA, ruta) || partes.includes('node_modules')) return undefined;
+  return `${partes.join('/')}:${linea}`;
+}
+
+/** Primer archivo de la copia en una pila de Vitest, que ya trae las líneas del archivo original. */
+function ubicarEnPila(pila) {
+  for (const marco of pila.split('\n')) {
+    const [, ruta, linea] = /^ {4}at (?:.*\(|async )?(.+):(\d+):\d+\)?$/.exec(marco) ?? [];
+    const lugar = ruta && ubicar(ruta.startsWith('file:') ? fileURLToPath(ruta) : ruta, linea);
+    if (lugar) return lugar;
+  }
+  return undefined;
+}
+
+/** Test que falla, con el primer error que tenga línea. Si ninguno la tiene, se dice: nunca se supone. */
+function crearFallido(titulo, errores) {
+  const error = errores.find(({ lugar }) => lugar) ?? errores[0];
+  const lineas = stripVTControlCharacters(error?.mensaje ?? '').split('\n');
+  return {
+    titulo,
+    mensaje: lineas.find((linea) => linea.trim() !== '')?.trim() ?? 'sin mensaje en el informe',
+    lugar: error?.lugar ?? 'línea desconocida',
+  };
+}
+
+/** Sin `esperados` (en el control) no se marca ninguno. */
+function describirFallido({ titulo, mensaje, lugar }, esperados) {
+  const esEsperado = esperados === undefined || esperados.some((e) => titulo.includes(e));
+  const marca = esEsperado ? '' : 'NO ESPERADO: ';
+  return `              - ${marca}${titulo}\n                ${mensaje}\n                ${lugar}`;
+}
+
 /** Todos los casos de un grupo del informe de Playwright, también los de sus subgrupos. */
 function listarCasosE2e({ specs = [], suites = [] }) {
   return [...specs, ...suites.flatMap(listarCasosE2e)];
+}
+
+function crearFallidoE2e({ title, tests }) {
+  const errores = tests.flatMap((test) => test.results).flatMap((resultado) => resultado.errors);
+  return crearFallido(
+    title,
+    errores.map(({ message, location }) => ({
+      mensaje: message,
+      lugar: location && ubicar(location.file, location.line),
+    })),
+  );
 }
 
 /** Compila la web en la copia y ejecuta Playwright allí. Devuelve lo mismo que `ejecutarTests`. */
@@ -161,7 +209,7 @@ function ejecutarTestsE2e() {
       // 'skipped' también es el estado de un test que no ha llegado a ejecutarse.
       estados.every((estado) => estado === 'expected' || estado === 'unexpected'),
     total: casos.length,
-    fallidos: casos.filter((caso) => !caso.ok).map((caso) => caso.title),
+    fallidos: casos.filter((caso) => !caso.ok).map(crearFallidoE2e),
     salida: informe.errors.map((error) => error.message).join('\n') + proceso.stderr,
   };
 }
@@ -191,7 +239,14 @@ function ejecutarTests() {
       informe.testResults.length === TESTS.length &&
       informe.testResults.every((archivo) => archivo.assertionResults.length > 0),
     total: casos.length,
-    fallidos: casos.filter((caso) => caso.status === 'failed').map((caso) => caso.title),
+    fallidos: casos
+      .filter((caso) => caso.status === 'failed')
+      .map(({ title, failureMessages }) =>
+        crearFallido(
+          title,
+          failureMessages.map((pila) => ({ mensaje: pila, lugar: ubicarEnPila(pila ?? '') })),
+        ),
+      ),
     salida: proceso.stderr,
   };
 }
@@ -252,20 +307,22 @@ function probarMutacion(mutacion, totalControl) {
   } finally {
     for (const [ruta, contenido] of contenidos) writeFileSync(ruta, contenido);
   }
+  const descripciones = resultado.fallidos.map((fallido) => describirFallido(fallido, esperados));
   if (!resultado.cargado || resultado.total !== totalControl) {
     // Un error de carga no demuestra que un test detecte la mutación.
-    console.log(`ERROR       ${nombre}: no se han ejecutado todos los tests\n${resultado.salida}`);
+    console.log(`ERROR       ${nombre}: no se han ejecutado todos los tests`);
+    console.log([...descripciones, resultado.salida].join('\n'));
     return false;
   }
   if (resultado.fallidos.length === 0) {
     console.log(`SOBREVIVE   ${nombre}`);
     return false;
   }
-  const ausentes = esperados.filter((e) => !resultado.fallidos.some((t) => t.includes(e)));
+  const ausentes = esperados.filter((e) => !resultado.fallidos.some((f) => f.titulo.includes(e)));
   console.log(
     `${ausentes.length === 0 ? 'DETECTADA  ' : 'OTRO TEST  '} ${nombre} (${resultado.fallidos.length})`,
   );
-  for (const titulo of resultado.fallidos) console.log(`              - ${titulo}`);
+  for (const descripcion of descripciones) console.log(descripcion);
   for (const ausente of ausentes) console.log(`              FALTA: ${ausente}`);
   return ausentes.length === 0;
 }
@@ -290,7 +347,8 @@ try {
 
   const control = ejecutarTests();
   if (!control.cargado || control.fallidos.length > 0) {
-    console.error('CONTROL FALLIDO', control.fallidos, control.salida);
+    const descripciones = control.fallidos.map((fallido) => describirFallido(fallido));
+    console.error(['CONTROL FALLIDO', ...descripciones, control.salida].join('\n'));
     esCorrecto = false;
   } else {
     console.log(`Control: ${control.total} tests en verde\n`);

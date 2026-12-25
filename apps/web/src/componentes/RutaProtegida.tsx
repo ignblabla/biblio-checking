@@ -15,6 +15,7 @@ import {
 import { useSesion } from '../servicios/sesion.ts';
 import { AvisoSesion } from './AvisoSesion.tsx';
 import { EncabezadoPagina } from './EncabezadoPagina.tsx';
+import { Pagina } from './Pagina.tsx';
 
 /**
  * Lleva a iniciar sesión y guarda la página pedida (CA-F01-05.1, CA-F01-05.4). El destino se calcula una sola vez: si se
@@ -59,7 +60,7 @@ export function RutaProtegida({
 
   const tienePermiso = acceso !== 'sin_permiso';
   return (
-    <main>
+    <Pagina>
       <EncabezadoPagina titulo={tienePermiso ? titulo : 'No tienes permiso'} />
       {sesion.estado === 'comprobando' || sesion.estado === 'error' ? (
         <AvisoSesion sesion={sesion} reintentar={reintentar} />
@@ -69,6 +70,6 @@ export function RutaProtegida({
       {acceso === 'permitido' && sesion.estado === 'con_sesion' ? (
         <Fragment key={sesion.usuario.email}>{children}</Fragment>
       ) : null}
-    </main>
+    </Pagina>
   );
 }
