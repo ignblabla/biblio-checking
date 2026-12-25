@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.7 (F10) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.8 (F02) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -30,12 +30,14 @@
 
 | Término | Definición | Identificador | Evitar / no confundir con |
 |---|---|---|---|
+| Catálogo | Conjunto de salas, puestos y horario de una biblioteca, que gestiona su administrador. | `catalogo` | No es el catálogo de libros (no-objetivo). |
 | Biblioteca | Edificio o centro con dirección, horario y zona horaria propios, que contiene una o varias salas. | `biblioteca` | Evitar "centro", "sede". |
 | Sala | Espacio dentro de una biblioteca que agrupa puestos. | `sala` | No es una reserva de sala completa: solo se reservan puestos (no-objetivo). |
+| Fila | Grupo de puestos de una sala que comparten letra, de la A a la Z sin Ñ. Los puestos de una fila están uno al lado de otro. | `fila` | No confundir con las filas de una tabla ni con la *lista de espera*. |
 | Puesto | Lugar individual de estudio, dentro de una sala, que se reserva por franjas. | `puesto` | Evitar "asiento", "sitio", "plaza". No es una sala. |
-| Código de puesto | Identificador visible y único dentro de una sala que permite reconocer un puesto (p. ej. P-12). | `codigo_puesto` | No confundir con el identificador interno del sistema. |
+| Código de puesto | Identificador visible y único dentro de una sala que permite reconocer un puesto: la letra de su fila, un guion y un número de dos cifras (p. ej. A-12). | `codigo_puesto` | No confundir con el identificador interno del sistema. |
 | Tejuelo | Forma en que la interfaz muestra un código o un nombre corto: rectángulo blanco, borde fino y texto en negrita, como la etiqueta con la signatura en el lomo de un libro. Se usa para el logotipo, los nombres de biblioteca y, desde F02, los códigos de puesto. | `tejuelo` | Es solo presentación: no es el *código de puesto*, sino cómo se ve. Evitar "etiqueta" (choca con la etiqueta de un campo), "chip", "badge". |
-| Puesto habilitado | Puesto que puede reservarse porque no está fuera de servicio. | `habilitado` | **No confundir con *disponible***: un puesto habilitado puede no estar disponible en una franja porque ya está reservado. |
+| Puesto habilitado | Puesto que puede reservarse porque no está fuera de servicio. El administrador puede deshabilitarlo y volver a habilitarlo. | `habilitado` | Lo contrario es *deshabilitado*, no "eliminado": sigue existiendo. **No confundir con *disponible***: un puesto habilitado puede no estar disponible en una franja porque ya está reservado. |
 | Vista de sala | Representación de una sala que muestra sus puestos y su disponibilidad en una franja. | `vista_sala` | Evitar "mapa" en specs, para no sugerir un mapa geográfico. |
 
 ## 3. Tiempo
@@ -44,11 +46,11 @@
 |---|---|---|---|
 | Zona horaria de la biblioteca | Zona horaria en la que se interpretan todas las horas de una biblioteca: horario, franjas, ventanas y plazos. | `zona_horaria` | Nunca la del dispositivo del usuario. |
 | Franja | Intervalo de tiempo semiabierto [inicio, fin) en la zona horaria de la biblioteca. | `franja` | Evitar "slot", "tramo", "turno". |
-| Horario | Conjunto de horas de apertura y de cierre habituales de una biblioteca o sala para cada día de la semana. | `horario` | No confundir con *franja* (un intervalo concreto) ni con *cierre excepcional*. |
-| Hora de apertura | Momento del día a partir del cual una biblioteca o sala está abierta según su horario. | `hora_apertura` | — |
-| Hora de cierre | Momento del día a partir del cual una biblioteca o sala deja de estar abierta según su horario. Es el extremo excluido del periodo de apertura. | `hora_cierre` | **No confundir con *cierre excepcional***. |
+| Horario | Conjunto de horas de apertura y de cierre habituales de una biblioteca para cada día de la semana. Vale para todas sus salas; un día tiene un solo periodo o está cerrado. | `horario` | No confundir con *franja* (un intervalo concreto) ni con *cierre excepcional*. |
+| Hora de apertura | Momento del día a partir del cual una biblioteca está abierta según su horario. | `hora_apertura` | — |
+| Hora de cierre | Momento del día a partir del cual una biblioteca deja de estar abierta según su horario. Es el extremo excluido del periodo de apertura. | `hora_cierre` | **No confundir con *cierre excepcional***. |
 | Cierre excepcional | Periodo en que una biblioteca o sala no abre aunque su horario habitual diga que sí (festivo, obras). | `cierre_excepcional` | No confundir con la *hora de cierre* diaria del horario. |
-| Disponible | Dicho de un puesto en una franja: está habilitado, su biblioteca y su sala están abiertas durante toda la franja y no tiene ninguna reserva activa que se solape con ella. | `disponible` | **No confundir con *habilitado***: "disponible" siempre se refiere a una franja concreta. |
+| Disponible | Dicho de un puesto en una franja: está habilitado, su biblioteca está abierta según su horario durante toda la franja, ningún cierre excepcional afecta a la biblioteca ni a la sala y no tiene ninguna reserva activa que se solape con ella. | `disponible` | **No confundir con *habilitado***: "disponible" siempre se refiere a una franja concreta. |
 | Solapamiento | Dos franjas se solapan si comparten algún instante: inicio A < fin B y inicio B < fin A. Por ser semiabiertas, 10:00–12:00 y 12:00–14:00 no se solapan. | `solapamiento` | Evitar "conflicto", "choque", "coincidencia". |
 | Ventana de check-in | Franja durante la cual el titular puede hacer check-in: [inicio de la reserva − X, inicio + Y). X e Y los fija la norma de uso (provisional, F06). | `ventana_check_in` | No confundir con la franja de la reserva. |
 
