@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Tareas
 
-> Estado: **v0.3** · Fecha: 2026-12-24 (v0.2: T-F10-03 con `useMatch`; v0.3: archivos de T-F10-06) · Deriva de: `spec.md` v0.3 y `plan.md` v0.7
+> Estado: **v0.4** · Fecha: 2026-12-25 (v0.2: T-F10-03 con `useMatch`; v0.3: archivos de T-F10-06; v0.4: decisiones de T-F10-07) · Deriva de: `spec.md` v0.3 y `plan.md` v0.9
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (decisiones, revisión visual, verificación).
@@ -107,6 +107,14 @@ Van en fila: casi todas tocan los mismos componentes.
   lista de "lo que no se usa". Tabla de hallazgos: qué, dónde, requisito y propuesta. Tú decides cada uno: se corrige, se
   descarta con motivo o pasa a la lista de pendientes. Después, 🤖 corrige los aceptados.
 - **Fuera:** `init`, `document`, `hooks`, y crear `PRODUCT.md` o `DESIGN.md`. Un hallazgo que cambie la spec se decide antes.
+- **Decisiones (2026-12-25), por número de hallazgo:**
+  - 1, un título se sale con la letra al 200 % (RNF-F10-04): **se corrige**, con test.
+  - 2, la negrita del enlace actual mueve los demás de 3 a 7 px: pendiente, para M10.
+  - 3, todo el JavaScript en un archivo de 139 kB comprimido: pendiente, para cuando F02 a F04 añadan páginas.
+  - 4, en el móvil la página baja al llegar la sesión, 52 o 104 px: pendiente, para M10.
+  - 5, los campos obligatorios no se indican a la vista: descartado. Lo son todos, y el error dice qué falta.
+  - 6, sin modo oscuro: descartado (C-02).
+  - 7, encoger los botones y dejar algo de movimiento con movimiento reducido: descartado (D-F10-09, RNF-F10-06).
 - **Hecho cuando:** ningún hallazgo queda sin decisión, y los tests siguen en verde.
 - **Commit:** `fix: corregir los hallazgos de la auditoría de diseño` (si no hay cambios de código, no hay commit propio)
 
