@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Códigos de error de la API: los de F00 (plan de F00, §4) y los de F01 (plan de F01, §5; D-F01-15). */
+/** Códigos de error de la API: los de F00 (su plan, §4), los de F01 (su plan, §5; D-F01-15) y los de F02 (su plan, §5). */
 export const CodigoError = z.enum([
   'NO_ENCONTRADO',
   'PETICION_NO_VALIDA',
@@ -13,6 +13,9 @@ export const CodigoError = z.enum([
   'PROHIBIDO',
   'DEMASIADOS_INTENTOS',
   'CUENTA_DEMO',
+  'SALA_REPETIDA',
+  'LIMITE_SALAS',
+  'PUESTO_REPETIDO',
 ]);
 
 export type CodigoError = z.infer<typeof CodigoError>;

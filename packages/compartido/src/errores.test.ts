@@ -35,6 +35,9 @@ test('D-F01-15 · contrato: acepta todos los códigos de F01 del plan §5', () =
     'PROHIBIDO',
     'DEMASIADOS_INTENTOS',
     'CUENTA_DEMO',
+    'SALA_REPETIDA',
+    'LIMITE_SALAS',
+    'PUESTO_REPETIDO',
   ]);
   for (const codigo of CodigoError.options.filter((c) => c !== 'DATOS_NO_VALIDOS')) {
     expect(esValida({ error: { codigo, mensaje: 'Mensaje', idPeticion } })).toBe(true);

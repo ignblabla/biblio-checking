@@ -14,7 +14,7 @@ export const MENSAJE_CLAVE_ACTUAL_VACIA = 'Escribe tu contraseña actual';
 export const MENSAJE_CLAVE_VACIA = 'Escribe tu contraseña';
 
 /** Número de caracteres contando cada punto de código Unicode como uno (un emoji simple = 1). */
-function contarCaracteres(texto: string): number {
+export function contarCaracteres(texto: string): number {
   return Array.from(texto).length;
 }
 
