@@ -160,6 +160,7 @@ test.describe('RF-F10-02 · Cabecera y navegación', () => {
       api.usuario.name = nombre;
       for (const vista of [
         { ruta: '/', titulo: 'SitioLibre', tieneSesion: true },
+        PERFIL,
         ADMINISTRACION,
         { ...NO_EXISTE, tieneSesion: true },
       ]) {
@@ -771,6 +772,34 @@ test.describe('RF-F10-03 · Formularios y avisos', () => {
         })),
       ];
       expect(altos.filter(({ alto }) => alto < 44)).toEqual([]);
+    });
+  }
+
+  for (const caso of FORMULARIOS.filter(({ vista }) => vista === REGISTRO || vista === PERFIL)) {
+    test(`RNF-F10-04, C-07: ${caso.nombre} a 1280 px: con la letra del navegador al 200 %, los formularios pasan a una columna`, async ({
+      page,
+      api,
+    }) => {
+      const ancho = 1280;
+      const leerLetra = () =>
+        page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+
+      // Control: en la misma ventana, con la letra normal, la etiqueta está a la izquierda de su campo.
+      await abrirFormulario(page, api, { vista: caso.vista, ancho });
+      expect(await leerLetra()).toBe('16px');
+      for (const { etiqueta, caja } of listarCampos(await medirFormularios(page), caso)) {
+        expect(etiqueta.derecha).toBeLessThanOrEqual(caja.x);
+      }
+
+      // El ajuste del navegador, no CSS en la página: solo así el corte de 48rem sigue a la letra.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+      await abrirFormulario(page, api, { vista: caso.vista, ancho });
+      expect(await leerLetra()).toBe('32px');
+      for (const { etiqueta, caja } of listarCampos(await medirFormularios(page), caso)) {
+        expect(etiqueta.abajo).toBeLessThanOrEqual(caja.y);
+        expect(etiqueta.x).toBe(caja.x);
+      }
     });
   }
 
