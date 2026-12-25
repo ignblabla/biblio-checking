@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.1** · Fecha: 2026-12-25 · Deriva de: `spec.md` v0.2 y `plan.md` v0.1
+> Estado: **v0.2** · Fecha: 2026-12-25 (v0.2: notas de la preparación de T-F02-01) · Deriva de: `spec.md` v0.3 y `plan.md` v0.2
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -43,10 +43,10 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 
 ### T-F02-01 · Reglas compartidas del catálogo · 🤖 · RF
 - **Requisitos:** CA-F02-02.3, CA-F02-03.4, CA-F02-06.2, CA-F02-06.3, CA-F02-06.4 (la regla; la respuesta, en las tareas de la API)
-- **Plan:** D-F02-11, §5
+- **Plan:** D-F02-11, D-F02-18, §5
 - **Alcance:** `packages/compartido/src/catalogo.ts` con los esquemas del nombre de sala, de los puestos y del horario, y la
   función que forma el código; `DetalleBiblioteca` y `DetalleSala` en `administracion.ts`; los tres códigos nuevos en `errores.ts`.
-- **Fuera:** usarlos en la API o en la web.
+- **Fuera:** usarlos en la API o en la web. Excepción aprobada: `validacion-catalogo.test.ts` en la web, solo con tests.
 - **Hecho cuando:** cada borde de plan §8 tiene su test. Mutaciones: 60 → 61, 30 → 31, 24:00 rechazado y apertura igual al cierre
   aceptada.
 - **Commit:** `feat: definir las reglas de salas, puestos y horario`
@@ -71,6 +71,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Fuera:** cambiar datos.
 - **Hecho cuando:** los criterios en verde, y visto en rojo el test de la matriz al añadir una ruta sin declarar. Mutaciones:
   buscar la sala sin su biblioteca, y contar como habilitados todos los puestos.
+- **Nota de T-F02-01:** PostgreSQL devuelve las horas como `08:00:00`, y el contrato es `08:00`.
 - **Commit:** `feat: consultar una biblioteca y sus salas desde la API`
 
 ### T-F02-04 · API: salas, y base de todos los cambios · 🤖 · RF
@@ -100,6 +101,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Fuera:** cierres excepcionales (F05).
 - **Hecho cuando:** los criterios en verde; un día repetido en la petición se rechaza; un horario con un día no válido deja el
   anterior intacto. Mutaciones: no borrar los días anteriores, y quitar el bloqueo.
+- **Nota de T-F02-01:** sin ningún error con campo, la respuesta es `400 PETICION_NO_VALIDA` (D-F02-18).
 - **Commit:** `feat: guardar el horario de una biblioteca desde la API`
 
 ### T-F02-07 · Restablecimiento de la demo · 🤖 · RF

@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Plan técnico
 
-> Estado: **v0.1** · Fecha: 2026-12-25 · Deriva de: `spec.md` v0.2
+> Estado: **v0.2** · Fecha: 2026-12-25 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
 > F01 (sesión, formularios, API simulada) y F10 (diseño)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
@@ -68,6 +68,7 @@ e2e/                               # catalogo.spec.ts; api-simulada, estados y r
 | **D-F02-15** | **Tras eliminar:** una sala → se vuelve a su biblioteca, con el foco en el título y el aviso "Sala eliminada"; un puesto → el foco va al título "Puestos", con el aviso "Puesto A-05 eliminado". Los avisos van en una región de estado que siempre está en la página | El botón que tenía el foco ya no existe, y sin esto el foco se perdería | CA-RNF-F02-04.2 |
 | **D-F02-16** | **El envío de `Formulario` se separa en `useEnvioFormulario`,** sin cambiar lo que hace. Lo usan `Formulario` y `FormularioHorario`, que tiene siete días con una casilla "Abre" y dos listas desplegables de horas. `CampoFormulario` admite además campos de número, como texto con teclado numérico | El horario no cabe en una lista plana de campos, pero necesita el mismo bloqueo, los mismos 15 segundos y los mismos avisos. Los tests de F01 se quedan como están y demuestran que nada cambia | RNF-F02-06, RF-F02-06 |
 | **D-F02-17** | **Después de cada cambio, la página vuelve a pedir sus datos.** No se calcula el resultado en el navegador. Si el cambio responde `404`, se avisa con "Ya no existe" y un enlace a la biblioteca | Lo que se ve es lo que hay en el servidor, también si otro administrador ha cambiado algo | CA-F02-04.2, CA-F02-05.4 |
+| **D-F02-18** | **Detalles de las reglas compartidas.** Si el primer número es mayor que el último, el error va en el campo `ultimo`. En el horario, cada error va en el campo de su día, `dia-1` a `dia-7`; un día repetido se rechaza en ese mismo campo. Un error que no pertenece a ningún día (el cuerpo no es una lista, o `dia` falta o no va de 1 a 7) no lleva campo: si no hay ningún error con campo, la API responde `400 PETICION_NO_VALIDA`. Un test de la web comprueba que `validarFormulario` conserva el campo de cada día | `DATOS_NO_VALIDOS` exige al menos un campo, y la web nunca envía un día que no existe. PostgreSQL no puede guardar U+0000 en un `text`: sin la regla de C-03, la respuesta sería un 500 | CA-F02-02.3, CA-F02-03.4, CA-F02-06.2, RNF-F02-02 |
 
 ## 4. Modelo de datos
 
@@ -211,14 +212,14 @@ anterior de la API funciona con las tablas nuevas; no se ve afectada, porque sol
 | Requisito | Diseño |
 |---|---|
 | RF-F02-01 | D-F02-02, D-F02-07, D-F02-12, §5 `GET B` |
-| RF-F02-02 | D-F02-03, D-F02-09, §5 `POST` y `PATCH` de salas |
-| RF-F02-03 | D-F02-10, D-F02-11, §5 `POST` de puestos |
+| RF-F02-02 | D-F02-03, D-F02-09, D-F02-18, §5 `POST` y `PATCH` de salas |
+| RF-F02-03 | D-F02-10, D-F02-11, D-F02-18, §5 `POST` de puestos |
 | RF-F02-04 | D-F02-13, D-F02-17, §5 `GET` de sala y `PATCH` de puesto |
 | RF-F02-05 | D-F02-14, D-F02-15, D-F02-17, §4 (para F04), §5 `DELETE` |
-| RF-F02-06 | D-F02-01, D-F02-03, D-F02-16, §5 `PUT` del horario |
+| RF-F02-06 | D-F02-01, D-F02-03, D-F02-16, D-F02-18, §5 `PUT` del horario |
 | RF-F02-07 | D-F02-06, D-F02-07, D-F02-08, §6 |
 | RNF-F02-01 | D-F02-03, D-F02-05, §5 (orden de las comprobaciones) |
-| RNF-F02-02 | D-F02-04, D-F02-11, restricciones de §4 |
+| RNF-F02-02 | D-F02-04, D-F02-11, D-F02-18, restricciones de §4 |
 | RNF-F02-03 | D-F02-03, D-F02-09, D-F02-10, restricciones de §4 |
 | RNF-F02-04 | D-F02-12 a D-F02-15 |
 | RNF-F02-05 | D-F02-13 |

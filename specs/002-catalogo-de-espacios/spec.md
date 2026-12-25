@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Especificación
 
-> Estado: **v0.2 · clarificada** · Fecha: 2026-12-25 (v0.1 borrador; v0.2: P-01 a P-06, C-01 y C-02 resueltas)
+> Estado: **v0.3 · clarificada** · Fecha: 2026-12-25 (v0.1 borrador; v0.2: P-01 a P-06, C-01 y C-02 resueltas; v0.3: carácter nulo, C-03, al preparar T-F02-01)
 > Rama: `feature/002-catalogo-de-espacios` · Feature: F02 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P2, P3), §4 (flujo 4) y §6 (no-objetivos), D-01, ADR-0003, spec de F01,
 > `docs/glossary.md`
@@ -76,6 +76,7 @@ Un administrador crea salas en sus bibliotecas y les cambia el nombre. (HU-F02-0
 
 Reglas:
 - El nombre se guarda sin espacios al principio ni al final, no puede estar vacío y tiene como máximo 60 caracteres.
+- El nombre no admite el carácter nulo (U+0000), que la base de datos no puede guardar (C-03).
 - No puede haber dos salas con el mismo nombre en una biblioteca, sin distinguir mayúsculas de minúsculas: "Sala Azul" y
   "sala azul" son el mismo nombre. En bibliotecas distintas sí puede repetirse.
 - Una biblioteca tiene como máximo 50 salas (C-01).
@@ -91,7 +92,7 @@ Reglas:
   And en "Norte", que no la tiene, sí puede crearla
 - **CA-F02-02.3** (nombre no válido)
   Given Javier crea o renombra una sala
-  When el nombre está vacío, tiene solo espacios o tiene 61 caracteres
+  When el nombre está vacío, tiene solo espacios, tiene 61 caracteres o contiene el carácter nulo
   Then se rechaza indicando el motivo
   And con 60 caracteres se acepta
 - **CA-F02-02.4** (renombrar)
@@ -350,3 +351,9 @@ Ninguna. Todas resueltas en §9.
 | P-06 | Si dos administradores cambian lo mismo, ¿qué cambio queda? | El último que se guarda, sin aviso | §6 |
 | C-01 | ¿Cuántas salas admite una biblioteca? El borrador no ponía límite, y la demo es pública | 50, en toda la aplicación | RF-F02-02, nuevos CA-F02-02.6 y CA-RNF-F02-03.4 |
 | C-02 | ¿Se pueden deshabilitar varios puestos a la vez? | No: de uno en uno | RF-F02-04, §7 |
+
+### Sesión 2026-12-25 (al preparar T-F02-01)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-03 | La base de datos no puede guardar el carácter nulo (U+0000). No se escribe con el teclado, pero puede llegar en una petición hecha a mano y acabaría en un error del servidor. ¿Se rechaza? | Sí, como un dato no válido más. Los demás caracteres se admiten | RF-F02-02, CA-F02-02.3 |
