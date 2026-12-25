@@ -16,6 +16,12 @@
   padding-inline-start: 1.25rem;
 }
 
+/* Parte las palabras que no caben, como los títulos (D-F10-08). */
+.resumen li {
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
 /* Reserva el sitio de la confirmación también mientras la región está oculta a la vista (CA-F10-03.4). */
 .linea {
   min-height: 1lh;

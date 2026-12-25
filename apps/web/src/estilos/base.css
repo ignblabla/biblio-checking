@@ -33,6 +33,9 @@ h2,
 h3 {
   font-weight: 700;
   line-height: 1.25;
+  /* Una palabra que no cabe se parte: con guion si el navegador sabe hacerlo en español (D-F10-05). */
+  hyphens: auto;
+  overflow-wrap: break-word;
 }
 
 h1 {

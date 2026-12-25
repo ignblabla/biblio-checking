@@ -198,6 +198,28 @@ test.describe('RNF-F10-04 · Adaptación', () => {
       });
     });
   }
+
+  /** El doble de los 16 px normales. */
+  const LETRA_AUMENTADA = 32;
+
+  for (const ancho of [320, 390]) {
+    test(`CA-RNF-F10-04.1: con la letra del navegador al 200 %, a ${ancho} px, ninguna página se desplaza en horizontal, y ningún texto ni control se sale, se corta o se superpone`, async ({
+      page,
+    }) => {
+      // El ajuste del navegador, no CSS en la página: así también cambia el corte de 48rem (C-07).
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: LETRA_AUMENTADA } });
+      await page.setViewportSize({ width: ancho, height: 720 });
+      await recorrer(page, RECORRIDO, async (estado) => {
+        await abrirEstado(page, estado);
+        const letra = await page.evaluate(
+          () => getComputedStyle(document.documentElement).fontSize,
+        );
+        expect(letra).toBe(`${LETRA_AUMENTADA}px`);
+        return revisarAnchos(page, ancho);
+      });
+    });
+  }
 });
 
 // --- Tamaños ----------------------------------------------------------------------------------------------------------
