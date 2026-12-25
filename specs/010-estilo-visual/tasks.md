@@ -18,7 +18,7 @@
 | T-F10-07 | Auditoría con las skills de diseño | 🤖 + 🧑 | 06 | RNF-F10-02 a RNF-F10-06 | ✅ |
 | T-F10-08 | Revisión manual | 🧑 | 07 | RNF-F10-02, RNF-F10-03, RNF-F10-04, RNF-F10-06, spec §7 | ✅ |
 | T-F10-09 | Matriz de trazabilidad y README | 🤖 + 🧑 | 08 | Todos | ✅ |
-| T-F10-10 | Fusionar y verificar el despliegue | 🧑 | 09 | Todos | ⬜ |
+| T-F10-10 | Fusionar y verificar el despliegue | 🧑 | 09 | Todos | ✅ |
 
 Van en fila: casi todas tocan los mismos componentes.
 

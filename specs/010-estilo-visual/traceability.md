@@ -12,7 +12,7 @@
 | CI (GitHub Actions) | `d14edf4` | CI #91 en verde, comprobada por el propietario |
 | CI (GitHub Actions) | `54a34f3` | CI #88 en verde, comprobada por el propietario |
 | CI (GitHub Actions) | `2f5e5c2` | CI #83 en verde, comprobada por el propietario |
-| Demo (Render + Neon) | — | Pendiente: es T-F10-10 |
+| Demo (Render + Neon) | `ede09ad` | Recorrido del propietario en <https://sitiolibre.onrender.com>, con el ordenador y con un móvil Android (R-11) |
 
 Entre `d14edf4`, la versión de la revisión manual, y `dc9501e` solo cambia un archivo de test (`estilo.spec.ts`): el código de
 la aplicación es el mismo.
@@ -144,7 +144,7 @@ Los otros 448 son los de F00 y F01, con los mismos títulos que en `main`: su le
 |---|---|---|
 | Guiones en los títulos (D-F10-05, D-F10-08) | Limitación | Los tests no notarían que se borrara solo `hyphens: auto`: exigen que nada se salga, no que haya guion, para que valgan también donde el navegador no sabe partir en español. Con `overflow-wrap`, la palabra se parte igualmente |
 | Detector de Impeccable (R-07) | Limitación | No encontró nada, pero es una prueba débil: solo vio las páginas recién abiertas, sin errores ni confirmaciones; solo se ha demostrado que detecta dos de sus reglas, con defectos puestos a propósito; y no vio el hallazgo 1, porque no aumenta la letra |
-| Safari, Firefox y un móvil real | Sin probar | Los tests usan Chromium, y la revisión, Chrome. El móvil real está previsto en T-F10-10 |
+| Safari y Firefox | Sin probar | Los tests usan Chromium, y la revisión, Chrome. En un móvil real solo se ha visto en Android con Chrome (R-11) |
 | Hallazgo 2: la negrita del enlace actual mueve los demás de 3 a 7 px | Pendiente | Para M10 |
 | Hallazgo 3: todo el JavaScript en un archivo de 139 kB comprimido | Pendiente | Para cuando F02 a F04 añadan páginas. RNF-F10-09 solo limita el estilo y la letra |
 | Hallazgo 4: en el móvil la página baja 52 o 104 px al llegar la sesión | Pendiente | Para M10 |
@@ -209,6 +209,7 @@ Ninguno se ha eliminado. En cuatro archivos cambian líneas que ya existían:
 | R-08 | 2026-12-25 | Lectura de los tests frente al texto de cada criterio, para esta matriz | Claude Code | Dos huecos en los tests, cerrados con `dc9501e`; el icono, con R-01 |
 | R-09 | 2026-12-25 | Contraste sobre blanco, calculado con la fórmula de WCAG y los valores de `variables.css`: texto 16,50; secundario 7,08; acción 8,08; acción activa 11,76; borde de campos 3,99; error 7,32. La línea entre filas, 1,56: solo adorna (D-F10-03) | Claude Code | Correcto: el texto pasa de 4,5 y los bordes de los campos, de 3 |
 | R-10 | 2026-12-25 | Comparación de los tests de `main` con los de la rama: títulos y diferencias de cada archivo | Claude Code | Correcto: están los 448 títulos, y los cuatro archivos modificados comprueban lo mismo o más (§6) |
+| R-11 | 2026-12-25 | Despliegue (T-F10-10): PR #5 fusionado en `main` (`ede09ad`). La demo muestra "Versión ede09ad" y "Sistema operativo" con el diseño nuevo. Salen las dos cuentas de demo, y el administrador ve Central y Norte. En un móvil Android con Chrome, captura de Administración | Propietario | Correcto |
 
 ## 8. Cómo repetir la búsqueda
 
