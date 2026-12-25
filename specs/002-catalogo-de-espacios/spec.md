@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Especificación
 
-> Estado: **v0.1 · borrador** (preguntas abiertas en §8) · Fecha: 2026-12-25
+> Estado: **v0.2 · clarificada** · Fecha: 2026-12-25 (v0.1 borrador; v0.2: P-01 a P-06, C-01 y C-02 resueltas)
 > Rama: `feature/002-catalogo-de-espacios` · Feature: F02 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P2, P3), §4 (flujo 4) y §6 (no-objetivos), D-01, ADR-0003, spec de F01,
 > `docs/glossary.md`
@@ -78,6 +78,7 @@ Reglas:
 - El nombre se guarda sin espacios al principio ni al final, no puede estar vacío y tiene como máximo 60 caracteres.
 - No puede haber dos salas con el mismo nombre en una biblioteca, sin distinguir mayúsculas de minúsculas: "Sala Azul" y
   "sala azul" son el mismo nombre. En bibliotecas distintas sí puede repetirse.
+- Una biblioteca tiene como máximo 50 salas (C-01).
 
 - **CA-F02-02.1** (crear)
   Given "Central" no tiene ninguna sala llamada "Sala Azul"
@@ -102,43 +103,53 @@ Reglas:
   Given "Central" tiene la sala "sala azul"
   When Javier la renombra a "Sala Azul"
   Then el cambio se acepta: una sala no choca consigo misma
+- **CA-F02-02.6** (máximo de salas)
+  Given "Central" tiene 49 salas
+  When Javier crea una más
+  Then se crea
+  And la siguiente se rechaza indicando que una biblioteca admite 50 salas como máximo
 
 ### RF-F02-03 · Añadir puestos por filas
-Un administrador añade puestos a una sala indicando una fila y cuántos puestos quiere. El sistema les asigna el código.
-(HU-F02-03)
+Un administrador añade puestos a una sala indicando una fila y los números que quiere, del primero al último: "fila A, del 1 al
+12". (HU-F02-03)
 
 Reglas:
 - La fila es una letra de la A a la Z, sin Ñ. Se puede escribir en minúscula: se guarda en mayúscula.
+- Los números van del 1 al 30, y el primero no es mayor que el último (P-01).
 - El código de puesto es la fila, un guion y el número con dos cifras: `A-01`, `A-12`.
-- Los números empiezan en 1. Si la fila ya tiene puestos, continúan después del más alto.
-- Se añaden todos los puestos pedidos o ninguno.
-- Una fila admite números del 1 al 30 (propuesta, P-01).
+- Se añaden todos los puestos pedidos o ninguno. Si alguno ya existe, no se añade ninguno (P-05).
+- Los números de una fila pueden tener huecos, por ejemplo para un pasillo.
 
 - **CA-F02-03.1** (fila nueva)
   Given la "Sala Azul" no tiene puestos
-  When Javier añade 12 puestos a la fila A
+  When Javier añade la fila A, del 1 al 12
   Then la sala tiene los puestos `A-01` a `A-12`, todos habilitados
 - **CA-F02-03.2** (ampliar una fila)
   Given la fila A de la "Sala Azul" llega hasta `A-12`
-  When Javier añade 3 puestos a la fila "a"
+  When Javier añade la fila "a", del 13 al 15
   Then se crean `A-13`, `A-14` y `A-15`
-- **CA-F02-03.3** (límite de la fila)
-  Given la fila A llega hasta `A-28`
-  When Javier añade 3 puestos a esa fila
-  Then se rechaza indicando que una fila admite 30 puestos como máximo, y no se crea ninguno
-  And si añade 2, se crean `A-29` y `A-30`
+- **CA-F02-03.3** (algún puesto ya existe)
+  Given la fila A tiene los puestos `A-01` a `A-12`
+  When Javier añade la fila A, del 12 al 14
+  Then se rechaza indicando que `A-12` ya existe
+  And no se crean ni `A-13` ni `A-14`
 - **CA-F02-03.4** (datos no válidos)
   Given Javier añade puestos a una sala
-  When la fila no es una sola letra de la A a la Z, o la cantidad no es un número entero entre 1 y 30
+  When la fila no es una sola letra de la A a la Z, algún número no es un entero entre 1 y 30, o el primero es mayor que el último
   Then se rechaza indicando qué campo es incorrecto y por qué
+  And del 30 al 30 se acepta, y se crea `A-30`
 - **CA-F02-03.5** (mismo código en otra sala)
   Given la "Sala Azul" tiene el puesto `A-01`
   When Javier añade una fila A a la "Sala Verde"
   Then la "Sala Verde" también tiene su propio `A-01`
+- **CA-F02-03.6** (recuperar un puesto eliminado)
+  Given Javier eliminó `A-05` por error y la fila A conserva los demás puestos
+  When añade la fila A, del 5 al 5
+  Then `A-05` vuelve a existir, habilitado y en su lugar entre `A-04` y `A-06`
 
 ### RF-F02-04 · Ver, deshabilitar y habilitar puestos
 Un administrador ve los puestos de una sala agrupados por fila y ordenados por número. Puede deshabilitar un puesto y volver a
-habilitarlo. Un puesto deshabilitado sigue existiendo, con el mismo código. (HU-F02-04)
+habilitarlo, de uno en uno (C-02). Un puesto deshabilitado sigue existiendo, con el mismo código. (HU-F02-04)
 
 - **CA-F02-04.1** (puestos de una sala)
   Given la "Sala Azul" tiene las filas A y B
@@ -190,8 +201,8 @@ Las horas se interpretan en la zona horaria de la biblioteca. Vale para todas su
 Reglas:
 - Cada día tiene un solo periodo de apertura o está cerrado.
 - La hora de cierre es posterior a la de apertura y nunca pasa de la medianoche. Se admite `24:00` como hora de cierre
-  (propuesta, P-02).
-- Las horas van en intervalos de 30 minutos: `08:00`, `08:30` (propuesta, P-03).
+  (P-02).
+- Las horas van en intervalos de 30 minutos: `08:00`, `08:30` (P-03).
 - Los siete días se guardan juntos: si uno no es válido, no se guarda ninguno.
 - Una biblioteca sin horario configurado está cerrada los siete días.
 
@@ -220,7 +231,9 @@ Reglas:
 
 ### RF-F02-07 · Catálogo de demo
 En la demo pública, el catálogo de las bibliotecas asignadas al administrador de demo tiene datos realistas y se puede modificar.
-El sistema lo restablece automáticamente a su estado inicial. (HU-F02-06, vision.md §3 P3)
+El sistema lo restablece a su estado inicial **una hora después del primer cambio** guardado desde el restablecimiento anterior,
+haya más cambios o no (P-04). Se restablece a la vez el catálogo de todas esas bibliotecas. Fuera de la
+demo pública, el catálogo nunca se restablece. (HU-F02-06, vision.md §3 P3)
 
 - **CA-F02-07.1** (datos realistas)
   Given la demo pública con el catálogo recién restablecido
@@ -231,12 +244,13 @@ El sistema lo restablece automáticamente a su estado inicial. (HU-F02-06, visio
   When crea, modifica o elimina algo del catálogo
   Then el cambio se guarda como el de cualquier administrador
 - **CA-F02-07.3** (restablecimiento)
-  Given un visitante ha eliminado las salas de "Central" en la demo
-  When pasa el tiempo fijado en P-04
-  Then "Central" vuelve a tener exactamente su catálogo inicial, sin nada de lo que se hubiera añadido
+  Given un visitante elimina las salas de "Central" en la demo a las 10:00, y otro crea una sala en "Norte" a las 10:50
+  When alguien abre esas bibliotecas a las 10:59
+  Then ve los dos cambios
+  And a partir de las 11:00, las dos tienen exactamente su catálogo inicial, sin nada de lo que se hubiera añadido
 - **CA-F02-07.4** (aviso)
   Given la evaluadora abre una biblioteca en la demo pública
-  Then lee que los cambios son temporales y que el catálogo se restablece solo
+  Then lee que el catálogo se restablece solo, como mucho una hora después de un cambio
 - **CA-F02-07.5** (fuera de la demo)
   Given la aplicación en local, con un catálogo modificado por el administrador
   When se vuelven a cargar los datos iniciales
@@ -262,8 +276,9 @@ Criterios de los RNF:
 - **CA-RNF-F02-01.2** Given Javier tiene asignada "Central" pero no "Sur", When pide una sala o un puesto de "Sur" a través de la dirección de "Central", Then recibe "no encontrado" y no cambia ningún dato.
 - **CA-RNF-F02-02.1** Given un administrador con la sesión iniciada, When otro sitio web envía en su nombre una petición para eliminar una sala, Then se rechaza y la sala sigue existiendo.
 - **CA-RNF-F02-03.1** Given dos administradores de "Central", When crean a la vez una sala con el mismo nombre, Then solo se crea una, And el otro recibe el mensaje de CA-F02-02.2.
-- **CA-RNF-F02-03.2** Given una fila A vacía, When se envían a la vez dos peticiones para añadirle 5 puestos, Then no hay códigos repetidos, And cada petición crea sus 5 puestos o ninguno.
+- **CA-RNF-F02-03.2** Given una sala sin puestos, When se envían a la vez dos peticiones para añadir la fila A, del 1 al 5, Then hay cinco puestos, sin códigos repetidos, And una de las peticiones se rechaza como en CA-F02-03.3.
 - **CA-RNF-F02-03.3** Given dos administradores de "Central" guardan a la vez horarios distintos, Then queda entero uno de los dos, nunca días de uno y días del otro.
+- **CA-RNF-F02-03.4** Given "Central" tiene 49 salas, When se crean dos a la vez con nombres distintos, Then "Central" tiene 50 salas, And la otra petición se rechaza como en CA-F02-02.6.
 - **CA-RNF-F02-04.1** Given cada página y cada estado nuevos, When se analizan con la herramienta automática de accesibilidad, Then no hay infracciones de WCAG 2.2 AA.
 - **CA-RNF-F02-04.2** Given un usuario que solo usa el teclado, When confirma o cancela una eliminación, Then el foco queda en un elemento visible y relacionado con lo que estaba haciendo, And el resultado de eliminar se anuncia a los lectores de pantalla.
 - **CA-RNF-F02-05.1** Given cada página nueva a 320 px de ancho, también una sala con filas de 30 puestos, Then no hay desplazamiento horizontal.
@@ -274,17 +289,22 @@ Criterios de los RNF:
 - **Nombre de sala en el borde de longitud:** 60 y 61 caracteres (CA-F02-02.3).
 - **Nombres que solo se diferencian en mayúsculas o en espacios alrededor:** son el mismo (CA-F02-02.2). Las tildes sí
   distinguen: "Sala Tecnica" y "Sala Técnica" son dos nombres.
-- **Fila en el borde:** `A-30` (CA-F02-03.3).
+- **Números en el borde:** 1 y 30, frente a 0 y 31 (CA-F02-03.4).
 - **Eliminar un puesto del medio:** queda un hueco. Los demás no cambian de código, porque está escrito en las mesas
-  (CA-F02-05.1). Qué pasa con ese código se decide en P-05.
-- **Eliminar todos los puestos de una fila:** la fila desaparece. Si se vuelve a añadir, empieza en 1.
+  (CA-F02-05.1). El hueco se puede volver a ocupar (CA-F02-03.6).
+- **Eliminar todos los puestos de una fila:** la fila desaparece. Se puede volver a añadir.
+- **Dos administradores cambian lo mismo, uno después de otro:** queda lo último guardado, sin aviso (P-06). Se acepta porque
+  pocas personas gestionan una misma biblioteca y el cambio se ve al volver a abrirla.
 - **Sala sin puestos:** es válida y muestra un texto que lo indica.
 - **Añadir puestos a una sala que otro elimina a la vez:** o se crean y se eliminan con ella, o se indica que ya no existe
   (RNF-F02-03).
 - **Horario de 00:00 a 24:00:** abierta todo el día (CA-F02-06.3).
 - **Días de cambio de hora:** el horario guarda horas del día, no instantes. Cómo afecta a las franjas se especifica en F03.
-- **Restablecimiento de la demo mientras alguien la usa:** sus siguientes acciones pueden responder que algo ya no existe, con
-  un mensaje comprensible (CA-F02-05.4).
+- **Restablecimiento de la demo mientras alguien la usa:** quien llegue poco antes de que se cumpla la hora verá desaparecer sus
+  cambios pronto. Sus siguientes acciones pueden responder que algo ya no existe, con un mensaje comprensible (CA-F02-05.4).
+- **Demo sin visitas cuando se cumple la hora:** la siguiente persona que abra el catálogo lo ve ya restablecido, aunque el
+  servidor haya estado suspendido (CA-F02-07.3).
+- **Cambio rechazado en la demo:** no cuenta como primer cambio.
 
 ## 7. Fuera de alcance
 
@@ -297,21 +317,13 @@ Criterios de los RNF:
 - Horario propio de cada sala, varios periodos en un día y horarios que pasan de medianoche (decisión E).
 - Características de los puestos, como enchufe o ventana (decisión C).
 - Dibujar el plano de una sala: la vista de sala de F03 se basará en las filas.
+- Deshabilitar una fila o una sala enteras de una vez (C-02). Las obras en una sala son un cierre excepcional (F05).
 - Cambiar el código de un puesto: se elimina y se crea otro.
 - Historial de quién cambió qué en el catálogo.
 
 ## 8. Preguntas abiertas
 
-Se resuelven en la clarificación (M5), antes del plan.
-
-| ID | Pregunta | Propuesta |
-|---|---|---|
-| P-01 | ¿Cuántos puestos admite una fila? | 30. Con 26 filas, hasta 780 por sala |
-| P-02 | ¿Se admite cerrar a las 24:00? | Sí. Si no, una biblioteca abierta hasta medianoche tendría que decir 23:30 |
-| P-03 | ¿Cada cuántos minutos puede abrir o cerrar? | Cada 30 |
-| P-04 | ¿Cuándo se restablece el catálogo de demo? | Pendiente de proponer |
-| P-05 | Si se elimina `A-05`, ¿se puede volver a crear? | Pendiente de proponer |
-| P-06 | Si dos administradores cambian lo mismo, ¿qué cambio queda? | El último que se guarda, sin aviso |
+Ninguna. Todas resueltas en §9.
 
 ## 9. Clarificaciones
 
@@ -320,8 +332,21 @@ Se resuelven en la clarificación (M5), antes del plan.
 | ID | Pregunta | Decisión | Impacto en la spec |
 |---|---|---|---|
 | A | ¿Qué datos de la biblioteca edita el administrador? | Ninguno: nombre, dirección y zona horaria son datos iniciales. Los datos iniciales reconocen cada biblioteca por su nombre: si se renombrara, la siguiente carga crearía otra. Como nadie escribe nombres de biblioteca en la interfaz, no hace falta que distingan mayúsculas (nota de T-F01-03) | RF-F02-01, §7 |
-| B | ¿Puede la cuenta de demo modificar el catálogo? | Sí, y se restablece solo cada cierto tiempo | RF-F02-07, P-04 |
+| B | ¿Puede la cuenta de demo modificar el catálogo? | Sí, y se restablece solo cada cierto tiempo | RF-F02-07 |
 | C | ¿Cómo se organizan los puestos? | Por filas: una letra y un número. Sin características | RF-F02-03, §7 |
 | D | ¿Qué pasa con un puesto que ya no se usa? | Se deshabilita. Solo se puede eliminar si nunca se ha reservado | RF-F02-04, RF-F02-05 |
 | E | ¿Cómo es el horario? | Uno por biblioteca, con un periodo por día, sin pasar de medianoche | RF-F02-06, §7 |
 | F | ¿Qué ve el estudiante en F02? | Nada nuevo hasta F03 | §2, §7 |
+
+### Sesión 2026-12-25 (clarificación)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| P-01 | ¿Cuántos puestos admite una fila? | 30. Con 26 filas, hasta 780 por sala | RF-F02-03, CA-F02-03.4 |
+| P-02 | ¿Se admite cerrar a las 24:00? | Sí. Si no, una biblioteca abierta hasta medianoche tendría que decir 23:30 | RF-F02-06, CA-F02-06.3 |
+| P-03 | ¿Cada cuántos minutos puede abrir o cerrar? | Cada 30 | RF-F02-06, CA-F02-06.4 |
+| P-04 | ¿Cuándo se restablece el catálogo de demo? | Una hora después del primer cambio. Contando desde el último, alguien que siguiera haciendo cambios la dejaría rota indefinidamente | RF-F02-07, CA-F02-07.3, CA-F02-07.4, §6 |
+| P-05 | Si se elimina un puesto por error, ¿se puede volver a crear? | Sí. El borrador lo impedía: los números continuaban siempre después del más alto. Ahora se indican el primero y el último | RF-F02-03, CA-F02-03.1 a 03.4, nuevo CA-F02-03.6, CA-RNF-F02-03.2 |
+| P-06 | Si dos administradores cambian lo mismo, ¿qué cambio queda? | El último que se guarda, sin aviso | §6 |
+| C-01 | ¿Cuántas salas admite una biblioteca? El borrador no ponía límite, y la demo es pública | 50, en toda la aplicación | RF-F02-02, nuevos CA-F02-02.6 y CA-RNF-F02-03.4 |
+| C-02 | ¿Se pueden deshabilitar varios puestos a la vez? | No: de uno en uno | RF-F02-04, §7 |
