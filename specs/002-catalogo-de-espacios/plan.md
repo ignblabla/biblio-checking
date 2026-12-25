@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Plan técnico
 
-> Estado: **v0.2** · Fecha: 2026-12-25 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01) · Deriva de: `spec.md` v0.3
+> Estado: **v0.3** · Fecha: 2026-12-25 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
 > F01 (sesión, formularios, API simulada) y F10 (diseño)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
@@ -84,7 +84,7 @@ erDiagram
 
 | Columna | Tipo | Reglas |
 |---|---|---|
-| `direccion` | `text` | Obligatoria |
+| `direccion` | `text` | Obligatoria y no vacía |
 | `zona_horaria` | `text` | Obligatoria. Nombre IANA; lo valida `bd:datos-iniciales` |
 | `tiene_catalogo_inicial` | `boolean` | `false` por defecto (D-F02-07) |
 
@@ -116,7 +116,8 @@ erDiagram
 | `hora_apertura`, `hora_cierre` | `time` | Cierre posterior a la apertura; las dos, múltiplos de 30 minutos |
 | | | Clave primaria: `(biblioteca_id, dia)` |
 
-**`restablecimiento_demo`**: una sola fila, con `primer_cambio` (`timestamptz`, vacío si no hay cambios pendientes).
+**`restablecimiento_demo`**: una sola fila, con `primer_cambio` (`timestamptz`, vacío si no hay cambios pendientes). La crea la
+migración, y su clave primaria, `id`, es un `boolean` que solo admite `true`: así no puede haber dos.
 
 El máximo de 50 salas no se puede expresar como restricción de una tabla: lo garantiza el bloqueo de D-F02-03.
 

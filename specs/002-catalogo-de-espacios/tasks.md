@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.2** · Fecha: 2026-12-25 (v0.2: notas de la preparación de T-F02-01) · Deriva de: `spec.md` v0.3 y `plan.md` v0.2
+> Estado: **v0.3** · Fecha: 2026-12-25 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre) · Deriva de: `spec.md` v0.3 y `plan.md` v0.3
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -92,6 +92,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Fuera:** acciones sobre varios puestos a la vez (spec §7).
 - **Hecho cuando:** los criterios en verde. Mutaciones: aceptar una parte de los puestos pedidos, buscar un puesto sin su sala, y
   dar error al deshabilitar uno ya deshabilitado.
+- **Nota de T-F02-01:** falta el esquema de `{ "habilitado": … }`: se añade a `catalogo.ts` en esta tarea.
 - **Commit:** `feat: añadir, deshabilitar y eliminar puestos desde la API`
 
 ### T-F02-06 · API: horario · 🤖 · RF
@@ -147,6 +148,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Alcance:** el formulario para añadir puestos, y el cuadro de cada puesto con sus acciones.
 - **Fuera:** disponibilidad (F03).
 - **Hecho cuando:** los criterios en verde; "Deshabilitado" se lee en el nombre accesible del botón y se ve sin color.
+- **Nota de T-F02-01:** el esquema solo acepta números, no `"5"`: la web los convierte antes de validar. También recorta los
+  espacios de la fila, porque el esquema rechaza `" A"`.
 - **Commit:** `feat: gestionar los puestos de una sala en la web`
 
 ### T-F02-12 · Web: cambiar el horario · 🤖 · RF
