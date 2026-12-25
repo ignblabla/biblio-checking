@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Especificación
 
-> Estado: **v0.3 · clarificada** · Fecha: 2026-12-24 (v0.1 borrador; v0.2: P-01 a P-03 resueltas y C-07 a C-10; v0.3: C-11)
+> Estado: **v0.3 · implementada** (validada en `traceability.md`) · Fecha: 2026-12-24 (v0.1 borrador; v0.2: P-01 a P-03 resueltas y C-07 a C-10; v0.3: C-11)
 > Rama: `feature/010-estilo-visual` · Feature: F10 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P1, P2, P3), §5 y §7, spec de F01, `docs/glossary.md`
 

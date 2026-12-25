@@ -199,3 +199,9 @@ pnpm dev
 
 La demo pública usa servicios gratuitos que se suspenden cuando nadie los usa: la primera visita puede tardar
 alrededor de un minuto.
+
+## Licencia de la letra
+
+La web usa la letra [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next), con licencia
+[SIL Open Font License 1.1](https://openfontlicense.org). Copyright 2020-2024 The Atkinson Hyperlegible Next Project
+Authors.

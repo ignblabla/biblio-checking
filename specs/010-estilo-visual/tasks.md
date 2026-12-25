@@ -1,6 +1,6 @@
 # F10 · Diseño visual — Tareas
 
-> Estado: **v0.4** · Fecha: 2026-12-25 (v0.2: T-F10-03 con `useMatch`; v0.3: archivos de T-F10-06; v0.4: decisiones de T-F10-07) · Deriva de: `spec.md` v0.3 y `plan.md` v0.9
+> Estado: **v0.5** · Fecha: 2026-12-25 (v0.2: T-F10-03 con `useMatch`; v0.3: archivos de T-F10-06; v0.4: decisiones de T-F10-07; v0.5: las capturas del README pasan a M12) · Deriva de: `spec.md` v0.3 y `plan.md` v0.10
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (decisiones, revisión visual, verificación).
@@ -16,8 +16,8 @@
 | T-F10-05 | Datos en filas y estados | 🤖 | 04 | RF-F10-01, RF-F10-04, RNF-F10-07 | ✅ |
 | T-F10-06 | Tests E2E de toda la web | 🤖 | 05 | RNF-F10-01 a RNF-F10-06 | ✅ |
 | T-F10-07 | Auditoría con las skills de diseño | 🤖 + 🧑 | 06 | RNF-F10-02 a RNF-F10-06 | ✅ |
-| T-F10-08 | Revisión manual | 🧑 | 07 | RNF-F10-02, RNF-F10-03, RNF-F10-04, RNF-F10-06, spec §7 | ⬜ |
-| T-F10-09 | Matriz de trazabilidad y README | 🤖 + 🧑 | 08 | Todos | ⬜ |
+| T-F10-08 | Revisión manual | 🧑 | 07 | RNF-F10-02, RNF-F10-03, RNF-F10-04, RNF-F10-06, spec §7 | ✅ |
+| T-F10-09 | Matriz de trazabilidad y README | 🤖 + 🧑 | 08 | Todos | ✅ |
 | T-F10-10 | Fusionar y verificar el despliegue | 🧑 | 09 | Todos | ⬜ |
 
 Van en fila: casi todas tocan los mismos componentes.
@@ -132,8 +132,8 @@ Van en fila: casi todas tocan los mismos componentes.
 ### T-F10-09 · Matriz de trazabilidad y README · 🤖 + 🧑 · validación
 - **Requisitos:** todos · **Plan:** todo
 - **Alcance:** `specs/010-estilo-visual/traceability.md` como las anteriores (criterio → prueba, lectura inversa, parciales,
-  desviaciones y revisiones). En el README, la letra y su licencia OFL 1.1. Las capturas las haces tú con las cuentas de
-  demo.
+  desviaciones y revisiones). En el README, la letra y su licencia OFL 1.1. Las capturas pasan a M12, con el README de
+  portfolio: con F02 a F04, la web tendrá más que enseñar.
 - **Hecho cuando:** los 22 criterios tienen prueba o un 🟡 con su motivo; matriz validada; `spec.md` en "implementada".
 - **Commit:** `docs: validar la matriz de trazabilidad de F10`
 
