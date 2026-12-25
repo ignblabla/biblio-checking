@@ -12,7 +12,7 @@ import { calcularHuellaIntento } from '../auth/limite-inicio-sesion.ts';
 import type { ConexionBd } from '../bd/conexion.ts';
 import { asignacion, biblioteca, intentoInicioSesion, session, user } from '../bd/esquema.ts';
 import type { Config } from '../config.ts';
-import { crearConfigDePrueba, ORIGEN_WEB } from './config-de-prueba.ts';
+import { crearConfigDePrueba, DATOS_BIBLIOTECA, ORIGEN_WEB } from './config-de-prueba.ts';
 
 export const RUTA_REGISTRO = '/api/auth/sign-up/email';
 export const RUTA_INICIO_SESION = '/api/auth/sign-in/email';
@@ -100,13 +100,13 @@ export function crearRecursosDePrueba() {
 
     /**
      * Crea una biblioteca y la apunta para borrarla al terminar. El nombre lleva un sufijo único: la BD no admite
-     * nombres repetidos y los archivos de test se ejecutan a la vez.
+     * nombres repetidos y los archivos de test se ejecutan a la vez. Devuelve lo mismo que responde la administración.
      */
     async crearBiblioteca(conexion: ConexionBd, nombre: string) {
       const [creada] = await conexion.bd
         .insert(biblioteca)
-        .values({ nombre: `${nombre} ${randomUUID()}` })
-        .returning();
+        .values({ ...DATOS_BIBLIOTECA, nombre: `${nombre} ${randomUUID()}` })
+        .returning({ id: biblioteca.id, nombre: biblioteca.nombre });
       if (creada === undefined) throw new Error('no se ha creado la biblioteca');
       bibliotecasCreadas.push(creada.id);
       return creada;

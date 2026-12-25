@@ -13,6 +13,12 @@ export const URL_BD_LOCAL = 'postgres://sitiolibre:sitiolibre@localhost:5432/sit
 /** Origen de la web: el de confianza de Better Auth (D-F01-08). */
 export const ORIGEN_WEB = 'http://localhost:5173';
 
+/** Datos obligatorios de una biblioteca, aparte de su nombre, para los tests en los que da igual cuáles sean. */
+export const DATOS_BIBLIOTECA = {
+  direccion: 'Calle de Prueba, 1',
+  zonaHoraria: 'Europe/Madrid',
+};
+
 /**
  * Configuración de los tests, con los `cambios` indicados. Devuelve un objeto nuevo en cada llamada y no lee ninguna
  * variable de entorno.

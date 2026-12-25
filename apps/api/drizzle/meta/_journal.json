@@ -15,6 +15,13 @@
       "when": 1797846812602,
       "tag": "0001_cuentas",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798238312419,
+      "tag": "0002_catalogo",
+      "breakpoints": true
     }
   ]
 }

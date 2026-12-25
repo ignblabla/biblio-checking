@@ -3,10 +3,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { type AddressInfo, connect, createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import { type BdTemporal, crearBdTemporal } from '../pruebas/bd-temporal.ts';
-import { biblioteca } from './esquema.ts';
+import { crearConfigDePrueba, DATOS_BIBLIOTECA } from '../pruebas/config-de-prueba.ts';
+import { cargarDatosIniciales } from './datos-iniciales.ts';
+import { asignacion, biblioteca, horarioDia, puesto, sala } from './esquema.ts';
 import { describirFallo } from './migrar.ts';
 
 const RUTA_API = resolve(import.meta.dirname, '../..');
@@ -25,8 +27,12 @@ const TABLAS = [
   'account',
   'asignacion',
   'biblioteca',
+  'horario_dia',
   'intento_inicio_sesion',
+  'puesto',
   'rate_limit',
+  'restablecimiento_demo',
+  'sala',
   'session',
   'user',
   'verification',
@@ -199,6 +205,75 @@ describe('script bd:migrar', { timeout: LIMITE_MS }, () => {
     });
   });
 
+  test('D-F02-02: con las bibliotecas y las asignaciones de F01, las conserva con su id, y los datos iniciales las completan', async () => {
+    await conBdTemporal({ esMigrada: false }, async (temporal) => {
+      const { bd } = temporal.conexion;
+      // Las dos migraciones de F00 y F01: el estado de la BD local y de Neon antes de F02.
+      await migrarConDrizzleKit(temporal.urlBd, 2);
+      await bd.execute(sql`insert into biblioteca (nombre) values ('Central'), ('Norte'), ('Sur')`);
+      await bd.execute(sql`insert into "user" (id, name, email, rol)
+        values ('javier', 'Javier', 'javier@ejemplo.es', 'administrador')`);
+      await bd.execute(sql`insert into asignacion (administrador_id, biblioteca_id)
+        select 'javier', id from biblioteca where nombre in ('Central', 'Norte')`);
+      // Con SQL: las consultas de Drizzle ya piden las columnas nuevas.
+      const { rows: bibliotecas } = await bd.execute<{ id: string; nombre: string }>(
+        sql`select id, nombre from biblioteca order by nombre`,
+      );
+      const { rows: asignaciones } = await bd.execute<{ bibliotecaId: string }>(
+        sql`select biblioteca_id as "bibliotecaId" from asignacion order by 1`,
+      );
+      expect(bibliotecas.map(({ nombre }) => nombre)).toEqual(['Central', 'Norte', 'Sur']);
+      expect(asignaciones).toHaveLength(2);
+      const leerBibliotecas = () => bd.select().from(biblioteca).orderBy(biblioteca.nombre);
+      const leerAsignaciones = () =>
+        bd
+          .select({ bibliotecaId: asignacion.bibliotecaId })
+          .from(asignacion)
+          .where(eq(asignacion.administradorId, 'javier'))
+          .orderBy(asignacion.bibliotecaId);
+
+      const { codigo, salida } = await ejecutarMigrar(temporal.urlBd);
+
+      expect(codigo, salida).toBe(0);
+      expect(await leerBibliotecas()).toEqual(
+        bibliotecas.map((fila) => ({
+          ...fila,
+          direccion: 'Dirección pendiente',
+          zonaHoraria: 'Europe/Madrid',
+          tieneCatalogoInicial: false,
+        })),
+      );
+      expect(await leerAsignaciones()).toEqual(asignaciones);
+
+      await cargarDatosIniciales(
+        crearConfigDePrueba({
+          urlBd: temporal.urlBd,
+          claveDemoEstudiante: 'clave-de-prueba-del-estudiante',
+          claveDemoAdministrador: 'clave-de-prueba-del-administrador',
+        }),
+        temporal.conexion,
+      );
+
+      const completas = await leerBibliotecas();
+      expect(completas.map(({ id, nombre }) => ({ id, nombre }))).toEqual(bibliotecas);
+      expect(completas.map(({ zonaHoraria }) => zonaHoraria)).toEqual([
+        'Europe/Madrid',
+        'Europe/Madrid',
+        'Atlantic/Canary',
+      ]);
+      expect(completas.map(({ tieneCatalogoInicial }) => tieneCatalogoInicial)).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect(completas.map(({ direccion }) => direccion)).not.toContain('Dirección pendiente');
+      expect(await leerAsignaciones()).toEqual(asignaciones);
+      expect(await bd.$count(sala)).toBe(5);
+      expect(await bd.$count(puesto)).toBe(102);
+      expect(await bd.$count(horarioDia)).toBe(18);
+    });
+  });
+
   test('D-F00-23: si una migración falla a mitad, termina con código 1, dice el código de PostgreSQL y no queda nada aplicado', async () => {
     await conBdTemporal({ esMigrada: false }, async (temporal) => {
       // `0001_cuentas` crea antes otras seis tablas: falla a mitad, no en la primera sentencia.
@@ -281,10 +356,10 @@ describe('script bd:migrar', { timeout: LIMITE_MS }, () => {
   test('D-F00-06: de un error de PostgreSQL con datos solo muestra el tipo y el código', async () => {
     await conBdTemporal({ esMigrada: true }, async ({ conexion }) => {
       const nombre = 'Biblioteca con un dato único';
-      await conexion.bd.insert(biblioteca).values({ nombre });
+      await conexion.bd.insert(biblioteca).values({ ...DATOS_BIBLIOTECA, nombre });
       const error: unknown = await conexion.bd
         .insert(biblioteca)
-        .values({ nombre })
+        .values({ ...DATOS_BIBLIOTECA, nombre })
         .then(
           () => undefined,
           (motivo: unknown) => motivo,

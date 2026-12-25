@@ -33,11 +33,14 @@ async function obtenerNombreTemporal(bd: Ejecutor): Promise<string> {
   return exigirNombreTemporal(rows[0]?.nombre);
 }
 
-/** Vacía todas las tablas, solo si la conexión está en una BD temporal. */
+/**
+ * Vacía todas las tablas, solo si la conexión está en una BD temporal. Menos `restablecimiento_demo`: su única fila la
+ * crea la migración, y nadie la volvería a crear.
+ */
 export async function vaciarTablas(bd: Ejecutor): Promise<void> {
   await obtenerNombreTemporal(bd);
-  await bd.execute(sql`truncate table asignacion, biblioteca, intento_inicio_sesion,
-    account, session, verification, rate_limit, "user"`);
+  await bd.execute(sql`truncate table puesto, sala, horario_dia, asignacion, biblioteca,
+    intento_inicio_sesion, account, session, verification, rate_limit, "user"`);
 }
 
 /** `create` y `drop database` no se pueden ejecutar desde la propia BD temporal. No toca ninguna tabla. */

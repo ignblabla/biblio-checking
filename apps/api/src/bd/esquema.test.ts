@@ -2,12 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql, TransactionRollbackError } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { crearConexionBd, type ConexionBd } from './conexion.ts';
-import { URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
+import { DATOS_BIBLIOTECA, URL_BD_LOCAL } from '../pruebas/config-de-prueba.ts';
+import { esperarViolacion, VIOLACION_CHECK, VIOLACION_UNICIDAD } from '../pruebas/restricciones.ts';
 import { asignacion, biblioteca, intentoInicioSesion, user } from './esquema.ts';
-
-/** Códigos de error de PostgreSQL. */
-const VIOLACION_UNICIDAD = '23505';
-const VIOLACION_CHECK = '23514';
 
 type Transaccion = Parameters<Parameters<ConexionBd['bd']['transaction']>[0]>[0];
 
@@ -36,22 +33,6 @@ async function enTransaccionDeshecha(cuerpo: (tx: Transaccion) => Promise<void>)
   }
 }
 
-/** Comprueba que la promesa falla por la restricción indicada, con su código de PostgreSQL. */
-async function esperarViolacion(
-  promesa: Promise<unknown>,
-  codigo: string,
-  restriccion: string,
-): Promise<void> {
-  const error: unknown = await promesa.then(
-    () => undefined,
-    (motivo: unknown) => motivo,
-  );
-  expect(error, 'la operación debía fallar').toBeInstanceOf(Error);
-  // Drizzle envuelve el error de pg: el código y la restricción están en `cause`.
-  const causa = error instanceof Error ? error.cause : undefined;
-  expect(causa).toMatchObject({ code: codigo, constraint: restriccion });
-}
-
 /** Datos únicos en cada llamada: no chocan con lo que haya en la BD local. */
 function nuevoUsuario() {
   const id = randomUUID();
@@ -67,7 +48,7 @@ describe('RF-F01-06 · biblioteca', () => {
     await enTransaccionDeshecha(async (tx) => {
       const [creada] = await tx
         .insert(biblioteca)
-        .values({ nombre: nuevoNombreBiblioteca() })
+        .values({ ...DATOS_BIBLIOTECA, nombre: nuevoNombreBiblioteca() })
         .returning();
       expect(creada?.id).toMatch(/^[0-9a-f-]{36}$/);
     });
@@ -77,8 +58,8 @@ describe('RF-F01-06 · biblioteca', () => {
     const nombre = nuevoNombreBiblioteca();
     await esperarViolacion(
       enTransaccionDeshecha(async (tx) => {
-        await tx.insert(biblioteca).values({ nombre });
-        await tx.insert(biblioteca).values({ nombre });
+        await tx.insert(biblioteca).values({ ...DATOS_BIBLIOTECA, nombre });
+        await tx.insert(biblioteca).values({ ...DATOS_BIBLIOTECA, nombre });
       }),
       VIOLACION_UNICIDAD,
       'biblioteca_nombre_unico',
@@ -91,7 +72,7 @@ describe('RF-F01-06 · biblioteca', () => {
   ])('RF-F01-06 · §4 · biblioteca: rechaza un nombre %s', async (_caso, nombre) => {
     await esperarViolacion(
       enTransaccionDeshecha(async (tx) => {
-        await tx.insert(biblioteca).values({ nombre });
+        await tx.insert(biblioteca).values({ ...DATOS_BIBLIOTECA, nombre });
       }),
       VIOLACION_CHECK,
       'biblioteca_nombre_no_vacio',
@@ -106,7 +87,7 @@ describe('RF-F01-06 · asignacion', () => {
       await tx.insert(user).values({ ...usuario, rol: 'administrador' });
       const [creada] = await tx
         .insert(biblioteca)
-        .values({ nombre: nuevoNombreBiblioteca() })
+        .values({ ...DATOS_BIBLIOTECA, nombre: nuevoNombreBiblioteca() })
         .returning();
       if (creada === undefined) throw new Error('no se ha creado la biblioteca');
       await tx.insert(asignacion).values({ administradorId: usuario.id, bibliotecaId: creada.id });
@@ -123,7 +104,7 @@ describe('RF-F01-06 · asignacion', () => {
         await tx.insert(user).values({ ...usuario, rol: 'administrador' });
         const [creada] = await tx
           .insert(biblioteca)
-          .values({ nombre: nuevoNombreBiblioteca() })
+          .values({ ...DATOS_BIBLIOTECA, nombre: nuevoNombreBiblioteca() })
           .returning();
         if (creada === undefined) throw new Error('no se ha creado la biblioteca');
         const fila = { administradorId: usuario.id, bibliotecaId: creada.id };
@@ -141,7 +122,10 @@ describe('RF-F01-06 · asignacion', () => {
       await tx.insert(user).values({ ...usuario, rol: 'administrador' });
       const creadas = await tx
         .insert(biblioteca)
-        .values([{ nombre: nuevoNombreBiblioteca() }, { nombre: nuevoNombreBiblioteca() }])
+        .values([
+          { ...DATOS_BIBLIOTECA, nombre: nuevoNombreBiblioteca() },
+          { ...DATOS_BIBLIOTECA, nombre: nuevoNombreBiblioteca() },
+        ])
         .returning();
       await tx
         .insert(asignacion)

@@ -13,13 +13,18 @@ import {
 } from '../config.ts';
 import { CUENTAS_DEMO } from '../modulos/cuentas-demo/servicio.ts';
 import { esCodigo, resumirCausas } from '../plugins/logs.ts';
+import {
+  type BibliotecaPreparada,
+  BIBLIOTECAS_INICIALES,
+  cargarCatalogo,
+  prepararBiblioteca,
+} from './catalogo-inicial.ts';
 import { type ConexionBd, crearConexionBd } from './conexion.ts';
 import { account, asignacion, biblioteca, session, user } from './esquema.ts';
 
 // Script `bd:datos-iniciales` (plan de F01, D-F01-11). A diferencia de `bd:comprobar`, admite una BD que no sea local:
 // también se ejecuta en el build de Render.
 
-const BIBLIOTECAS = ['Central', 'Norte', 'Sur'];
 /** Bibliotecas del administrador de demo. "Sur" queda sin asignar. */
 const BIBLIOTECAS_ASIGNADAS = ['Central', 'Norte'];
 
@@ -117,16 +122,38 @@ async function cargarCuentaDemo(
   };
 }
 
+/**
+ * Crea la biblioteca, o pone al día su dirección y su zona horaria conservando su id. El catálogo se carga una sola vez,
+ * según `tiene_catalogo_inicial`: mirar si está vacío haría reaparecer lo que un administrador ha borrado (D-F02-07).
+ */
+async function cargarBiblioteca(
+  { bd }: Bd,
+  { nombre, direccion, zonaHoraria, catalogo }: BibliotecaPreparada,
+): Promise<void> {
+  const [guardada] = await bd
+    .insert(biblioteca)
+    .values({ nombre, direccion, zonaHoraria })
+    .onConflictDoUpdate({ target: biblioteca.nombre, set: { direccion, zonaHoraria } })
+    .returning({ id: biblioteca.id, tieneCatalogoInicial: biblioteca.tieneCatalogoInicial });
+  if (guardada === undefined) throw new Error('No se ha guardado la biblioteca');
+  if (guardada.tieneCatalogoInicial) return;
+
+  await cargarCatalogo(bd, guardada.id, catalogo);
+  await bd
+    .update(biblioteca)
+    .set({ tieneCatalogoInicial: true })
+    .where(eq(biblioteca.id, guardada.id));
+}
+
 async function cargar(config: Config, conexion: Bd): Promise<string[]> {
+  // Antes de escribir nada: si un dato inicial no es válido, falla aquí.
+  const bibliotecas = BIBLIOTECAS_INICIALES.map(prepararBiblioteca);
   const claves = obtenerClavesDemo(config);
   const auth = crearAuth(config, conexion, LOG_SILENCIOSO);
   const { bd } = conexion;
   const acciones: string[] = [];
 
-  await bd
-    .insert(biblioteca)
-    .values(BIBLIOTECAS.map((nombre) => ({ nombre })))
-    .onConflictDoNothing();
+  for (const datos of bibliotecas) await cargarBiblioteca(conexion, datos);
   const asignadas = await bd
     .select({ id: biblioteca.id })
     .from(biblioteca)
@@ -153,7 +180,8 @@ async function cargar(config: Config, conexion: Bd): Promise<string[]> {
 
 /**
  * Carga los datos iniciales en **una** transacción: si algo falla o el proceso se corta, no queda nada a medias.
- * Idempotente: solo añade lo que falta. Devuelve lo que ha hecho con las cuentas, ya confirmado y sin claves.
+ * Idempotente: añade lo que falta y pone al día la dirección y la zona horaria de las bibliotecas. Devuelve lo que ha
+ * hecho con las cuentas, ya confirmado y sin claves.
  */
 export async function cargarDatosIniciales(
   config: Config,

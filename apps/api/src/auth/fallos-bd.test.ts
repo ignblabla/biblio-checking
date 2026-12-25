@@ -142,16 +142,19 @@ function crearTitulo({ url, caso: { fallo, prefijoEmail } }: CasoConRuta): strin
   return `${url}, ${fallo.nombre}${detalle}`;
 }
 
+/** Margen para crear y borrar la BD temporal. */
+const LIMITE_MS = 30_000;
+
 let temporal: BdTemporal;
 const recursos = crearRecursosDePrueba();
 
 beforeAll(async () => {
   temporal = await crearBdTemporal();
-});
+}, LIMITE_MS);
 
 afterEach(() => recursos.limpiar(temporal.conexion));
 
-afterAll(() => temporal.eliminar());
+afterAll(() => temporal.eliminar(), LIMITE_MS);
 
 /**
  * Recoge los errores de Drizzle que se crean durante `accion`, también los que la librería captura: su constructor llama

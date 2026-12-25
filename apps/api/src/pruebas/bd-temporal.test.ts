@@ -4,7 +4,13 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { type ConexionBd, crearConexionBd } from '../bd/conexion.ts';
 import { biblioteca } from '../bd/esquema.ts';
 import { crearBdTemporal, exigirNombreTemporal, vaciarTablas } from './bd-temporal.ts';
-import { URL_BD_LOCAL } from './config-de-prueba.ts';
+import { DATOS_BIBLIOTECA, URL_BD_LOCAL } from './config-de-prueba.ts';
+
+/**
+ * Margen para crear, migrar y borrar una BD temporal, como en los demás archivos que lo hacen: con toda la suite en
+ * marcha, a veces no bastan los 5 s por defecto de Vitest.
+ */
+const LIMITE_MS = 30_000;
 
 /** Conexión a la BD local, solo para consultar el catálogo `pg_database`. */
 let local: ConexionBd;
@@ -68,17 +74,23 @@ describe('D-F01-11 · BD temporal de los tests', () => {
     expect(temporal.sentencias[1]).toMatch(/^truncate table /);
   });
 
-  test('D-F01-11: crea la BD con sus tablas, la vacía y la borra', async () => {
-    const temporal = await crearBdTemporal();
-    const nombre = new URL(temporal.urlBd).pathname.slice(1);
-    try {
-      expect(await existeBd(nombre)).toBe(true);
-      await temporal.conexion.bd.insert(biblioteca).values({ nombre: 'Central' });
-      await temporal.vaciar();
-      expect(await temporal.conexion.bd.select().from(biblioteca)).toEqual([]);
-    } finally {
-      await temporal.eliminar();
-    }
-    expect(await existeBd(nombre)).toBe(false);
-  });
+  test(
+    'D-F01-11: crea la BD con sus tablas, la vacía y la borra',
+    { timeout: LIMITE_MS },
+    async () => {
+      const temporal = await crearBdTemporal();
+      const nombre = new URL(temporal.urlBd).pathname.slice(1);
+      try {
+        expect(await existeBd(nombre)).toBe(true);
+        await temporal.conexion.bd
+          .insert(biblioteca)
+          .values({ ...DATOS_BIBLIOTECA, nombre: 'Central' });
+        await temporal.vaciar();
+        expect(await temporal.conexion.bd.select().from(biblioteca)).toEqual([]);
+      } finally {
+        await temporal.eliminar();
+      }
+      expect(await existeBd(nombre)).toBe(false);
+    },
+  );
 });

@@ -13,9 +13,18 @@ import {
   registrar,
 } from '../pruebas/auth-de-prueba.ts';
 import { type BdTemporal, crearBdTemporal } from '../pruebas/bd-temporal.ts';
-import { crearConfigDePrueba } from '../pruebas/config-de-prueba.ts';
+import { crearConfigDePrueba, DATOS_BIBLIOTECA } from '../pruebas/config-de-prueba.ts';
 import { cargarDatosIniciales, describirFallo, ErrorDatosIniciales } from './datos-iniciales.ts';
-import { account, asignacion, biblioteca, session, user } from './esquema.ts';
+import {
+  account,
+  asignacion,
+  biblioteca,
+  horarioDia,
+  puesto,
+  sala,
+  session,
+  user,
+} from './esquema.ts';
 
 const RUTA_SCRIPT = resolve(import.meta.dirname, 'datos-iniciales.ts');
 const EMAIL_ESTUDIANTE = 'estudiante@sitiolibre.example';
@@ -67,6 +76,9 @@ async function leerEstado() {
       .select()
       .from(asignacion)
       .orderBy(asignacion.administradorId, asignacion.bibliotecaId),
+    horarios: await bd.select().from(horarioDia).orderBy(horarioDia.bibliotecaId, horarioDia.dia),
+    salas: await bd.select().from(sala).orderBy(sala.id),
+    puestos: await bd.select().from(puesto).orderBy(puesto.id),
   };
 }
 
@@ -76,6 +88,9 @@ const ESTADO_VACIO = {
   sesiones: [],
   bibliotecas: [],
   asignaciones: [],
+  horarios: [],
+  salas: [],
+  puestos: [],
 };
 
 /** Hace fallar la última asignación, con todo lo demás ya escrito, mientras se ejecuta `cuerpo`. */
@@ -144,7 +159,10 @@ describe('D-F01-11 · datos iniciales', () => {
     const { bd } = temporal.conexion;
     await cargarDatosIniciales(crearConfig(), temporal.conexion);
     const [administrador] = await bd.select().from(user).where(eq(user.email, EMAIL_ADMINISTRADOR));
-    const [ajena] = await bd.insert(biblioteca).values({ nombre: 'Ajena' }).returning();
+    const [ajena] = await bd
+      .insert(biblioteca)
+      .values({ ...DATOS_BIBLIOTECA, nombre: 'Ajena' })
+      .returning();
     if (administrador === undefined || ajena === undefined) throw new Error('faltan datos');
     await bd
       .insert(asignacion)
@@ -261,6 +279,162 @@ describe('D-F01-11 · datos iniciales', () => {
     expect(await cargarDatosIniciales(config, temporal.conexion)).toEqual([]);
 
     expect(await leerEstado()).toEqual(antes);
+  });
+});
+
+/** Códigos de una fila, del `primero` al `ultimo`. Escritos aparte: no usan el código que se prueba. */
+function listarCodigos(fila: string, primero: number, ultimo: number): string[] {
+  const codigos: string[] = [];
+  for (let numero = primero; numero <= ultimo; numero += 1) {
+    codigos.push(`${fila}-${numero < 10 ? '0' : ''}${numero}`);
+  }
+  return codigos;
+}
+
+/** Catálogo de una biblioteca, por su nombre: horario, y códigos de los puestos de cada sala. */
+async function leerCatalogo(nombre: string) {
+  const { bd } = temporal.conexion;
+  const [datos] = await bd.select().from(biblioteca).where(eq(biblioteca.nombre, nombre));
+  if (datos === undefined) throw new Error(`no existe la biblioteca ${nombre}`);
+  const horario = await bd
+    .select()
+    .from(horarioDia)
+    .where(eq(horarioDia.bibliotecaId, datos.id))
+    .orderBy(horarioDia.dia);
+  const salas = await bd
+    .select()
+    .from(sala)
+    .where(eq(sala.bibliotecaId, datos.id))
+    .orderBy(sala.nombre);
+  const conPuestos = [];
+  for (const { id, nombre: nombreSala } of salas) {
+    const { rows } = await bd.execute<{ codigo: string; habilitado: boolean }>(
+      sql`select fila || '-' || lpad(numero::text, 2, '0') as codigo, habilitado
+          from puesto where sala_id = ${id} order by 1`,
+    );
+    conPuestos.push({
+      nombre: nombreSala,
+      puestos: rows.map(({ codigo }) => codigo),
+      deshabilitados: rows.filter(({ habilitado }) => !habilitado).map(({ codigo }) => codigo),
+    });
+  }
+  return {
+    direccion: datos.direccion,
+    zonaHoraria: datos.zonaHoraria,
+    horario: horario.map((fila) => `${fila.dia} ${fila.horaApertura}-${fila.horaCierre}`),
+    salas: conPuestos,
+  };
+}
+
+describe('RF-F02-07 · catálogo inicial', () => {
+  test('CA-F02-07.1: Central, Norte y Sur tienen dirección, zona horaria, horario, salas y puestos', async () => {
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+
+    expect(await leerCatalogo('Central')).toEqual({
+      direccion: 'Calle del Marcapáginas, 12, Madrid',
+      zonaHoraria: 'Europe/Madrid',
+      horario: [
+        '1 08:00:00-21:00:00',
+        '2 08:00:00-21:00:00',
+        '3 08:00:00-21:00:00',
+        '4 08:00:00-21:00:00',
+        '5 08:00:00-21:00:00',
+        '6 09:00:00-14:00:00',
+      ],
+      salas: [
+        {
+          nombre: 'Sala de lectura',
+          puestos: [
+            ...listarCodigos('A', 1, 12),
+            ...listarCodigos('B', 1, 12),
+            ...listarCodigos('C', 1, 8),
+          ],
+          deshabilitados: ['B-07'],
+        },
+        {
+          nombre: 'Sala silenciosa',
+          puestos: [...listarCodigos('A', 1, 6), ...listarCodigos('B', 1, 6)],
+          deshabilitados: ['A-03'],
+        },
+      ],
+    });
+    expect(await leerCatalogo('Norte')).toEqual({
+      direccion: 'Avenida de los Tejuelos, 45, Madrid',
+      zonaHoraria: 'Europe/Madrid',
+      horario: [1, 2, 3, 4, 5, 6, 7].map((dia) => `${dia} 09:00:00-24:00:00`),
+      salas: [
+        {
+          nombre: 'Altillo',
+          puestos: [...listarCodigos('A', 1, 4), ...listarCodigos('A', 7, 10)],
+          deshabilitados: [],
+        },
+        {
+          nombre: 'Sala de estudio',
+          puestos: ['A', 'B', 'C', 'D'].flatMap((fila) => listarCodigos(fila, 1, 10)),
+          deshabilitados: ['C-04'],
+        },
+      ],
+    });
+    expect(await leerCatalogo('Sur')).toEqual({
+      direccion: 'Paseo del Atril, 3, Las Palmas de Gran Canaria',
+      zonaHoraria: 'Atlantic/Canary',
+      horario: [1, 2, 3, 4, 5].map((dia) => `${dia} 10:00:00-20:00:00`),
+      salas: [{ nombre: 'Sala única', puestos: listarCodigos('A', 1, 10), deshabilitados: [] }],
+    });
+  });
+
+  test('CA-F02-07.5: tras borrar todas las salas y el horario, volver a cargar no los hace reaparecer', async () => {
+    const { bd } = temporal.conexion;
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+    // Control: había algo que borrar.
+    expect(await bd.$count(sala)).toBe(5);
+    expect(await bd.$count(horarioDia)).toBe(18);
+    await bd.delete(sala);
+    await bd.delete(horarioDia);
+
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+
+    expect(await leerEstado()).toMatchObject({ salas: [], puestos: [], horarios: [] });
+  });
+
+  test('CA-F02-07.5: con el catálogo modificado, volver a cargar no cambia nada', async () => {
+    const { bd } = temporal.conexion;
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+    const inicial = await leerEstado();
+    await bd.update(sala).set({ nombre: 'Sala Azul' }).where(eq(sala.nombre, 'Sala de lectura'));
+    await bd.update(puesto).set({ habilitado: true }).where(eq(puesto.habilitado, false));
+    await bd.delete(puesto).where(eq(puesto.numero, 5));
+    await bd.update(horarioDia).set({ horaCierre: '13:30' }).where(eq(horarioDia.dia, 6));
+    await bd.delete(horarioDia).where(eq(horarioDia.dia, 1));
+    const modificado = await leerEstado();
+    // Control: los cambios se han hecho.
+    expect(modificado.salas).not.toEqual(inicial.salas);
+    expect(modificado.puestos.length).toBeLessThan(inicial.puestos.length);
+    expect(modificado.horarios).not.toEqual(inicial.horarios);
+
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+
+    expect(await leerEstado()).toEqual(modificado);
+  });
+
+  test('D-F02-07: pone al día la dirección y la zona horaria, y no toca una biblioteca que no es suya', async () => {
+    const { bd } = temporal.conexion;
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+    const antes = await leerEstado();
+    await bd
+      .update(biblioteca)
+      .set({ direccion: 'Otra dirección', zonaHoraria: 'Europe/Lisbon' })
+      .where(eq(biblioteca.nombre, 'Sur'));
+    const [ajena] = await bd
+      .insert(biblioteca)
+      .values({ ...DATOS_BIBLIOTECA, nombre: 'Ajena' })
+      .returning();
+
+    await cargarDatosIniciales(crearConfig(), temporal.conexion);
+
+    // Todo como al principio, con sus id, más "Ajena" tal como se creó: sin catálogo ni marca.
+    expect(ajena).toMatchObject({ ...DATOS_BIBLIOTECA, tieneCatalogoInicial: false });
+    expect(await leerEstado()).toEqual({ ...antes, bibliotecas: [ajena, ...antes.bibliotecas] });
   });
 });
 
