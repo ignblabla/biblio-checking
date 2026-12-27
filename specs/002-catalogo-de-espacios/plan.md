@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Plan técnico
 
-> Estado: **v0.6** · Fecha: 2026-12-27 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03; v0.5 y v0.6: D-F02-19, detalles de los cambios, al preparar T-F02-04) · Deriva de: `spec.md` v0.3
+> Estado: **v0.7** · Fecha: 2026-12-27 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03; v0.5 y v0.6: D-F02-19, detalles de los cambios, al preparar T-F02-04; v0.7: lista de puestos repetidos, al preparar T-F02-05) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
 > F01 (sesión, formularios, API simulada) y F10 (diseño)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
@@ -171,7 +171,7 @@ responde `404`, no `400`.
 |---|---|---|---|
 | Nombre de sala repetido | `409` | `SALA_REPETIDA` | "Ya existe una sala con ese nombre en esta biblioteca" |
 | Ya hay 50 salas | `409` | `LIMITE_SALAS` | "Una biblioteca admite 50 salas como máximo" |
-| Algún puesto ya existe | `409` | `PUESTO_REPETIDO` | "Ya existen estos puestos: A-12". Si son más de cinco, los cinco primeros "y N más" |
+| Algún puesto ya existe | `409` | `PUESTO_REPETIDO` | "Ya existen estos puestos: A-12". Los códigos van en orden y separados por comas. Si son más de cinco, los cinco primeros "y N más" |
 | Origen ausente o distinto | `403` | `PETICION_NO_VALIDA` | "Petición no válida" |
 
 Los datos no válidos siguen siendo `400 DATOS_NO_VALIDOS`, con `campos`. En el horario, el campo es `dia-1` a `dia-7`.

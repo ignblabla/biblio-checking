@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.7** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04) · Deriva de: `spec.md` v0.3 y `plan.md` v0.6
+> Estado: **v0.8** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05) · Deriva de: `spec.md` v0.3 y `plan.md` v0.7
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -125,6 +125,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
   mezclar datos de antes y de después de un restablecimiento.
 - **Nota de T-F02-04:** va dentro de `ejecutarCambio` (`cambios.ts`). Un rechazo lanza `ErrorCambio` y deshace la transacción:
   por eso no anota nada.
+- **Nota de T-F02-05:** deshabilitar un puesto ya deshabilitado termina bien sin cambiar nada. Decidir si cuenta como primer
+  cambio.
 - **Commit:** `feat: restablecer el catálogo de la demo una hora después de un cambio`
 
 ### T-F02-08 · Separar el envío de los formularios · 🤖 · técnica
