@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.6** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre) · Deriva de: `spec.md` v0.3 y `plan.md` v0.6
+> Estado: **v0.7** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04) · Deriva de: `spec.md` v0.3 y `plan.md` v0.6
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -97,6 +97,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde. Mutaciones: aceptar una parte de los puestos pedidos, buscar un puesto sin su sala, y
   dar error al deshabilitar uno ya deshabilitado.
 - **Nota de T-F02-01:** falta el esquema de `{ "habilitado": … }`: se añade a `catalogo.ts` en esta tarea.
+- **Nota de T-F02-04:** las rutas se declaran con `definirCambio` y se añaden a `OPERACIONES` con sus cuerpos: así heredan los
+  tests de permisos, origen y bloqueo. `exigirSala` es privada de `salas.ts`: hay que exportarla.
 - **Commit:** `feat: añadir, deshabilitar y eliminar puestos desde la API`
 
 ### T-F02-06 · API: horario · 🤖 · RF
@@ -107,6 +109,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde; un día repetido en la petición se rechaza; un horario con un día no válido deja el
   anterior intacto. Mutaciones: no borrar los días anteriores, y quitar el bloqueo.
 - **Nota de T-F02-01:** sin ningún error con campo, la respuesta es `400 PETICION_NO_VALIDA` (D-F02-18).
+- **Nota de T-F02-04:** la ruta, como las de los puestos: con `definirCambio` y en `OPERACIONES`.
 - **Commit:** `feat: guardar el horario de una biblioteca desde la API`
 
 ### T-F02-07 · Restablecimiento de la demo · 🤖 · RF
@@ -120,6 +123,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Nota de T-F02-02:** `vaciarTablas` no toca `restablecimiento_demo`: los tests ponen `primer_cambio` a nulo.
 - **Nota de T-F02-03:** el horario y las salas de una biblioteca se leen en consultas separadas. Decidir si una respuesta puede
   mezclar datos de antes y de después de un restablecimiento.
+- **Nota de T-F02-04:** va dentro de `ejecutarCambio` (`cambios.ts`). Un rechazo lanza `ErrorCambio` y deshace la transacción:
+  por eso no anota nada.
 - **Commit:** `feat: restablecer el catálogo de la demo una hora después de un cambio`
 
 ### T-F02-08 · Separar el envío de los formularios · 🤖 · técnica
