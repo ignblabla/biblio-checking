@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import type { z } from 'zod';
-import { DatosPuestos, DatosSala, formarCodigoPuesto, Horario } from './catalogo.ts';
+import {
+  DatosHabilitado,
+  DatosPuestos,
+  DatosSala,
+  formarCodigoPuesto,
+  Horario,
+} from './catalogo.ts';
 
 const EMOJI = '😀'; // un punto de código, dos unidades UTF-16
 
@@ -115,6 +121,21 @@ describe('DatosPuestos', () => {
       expect(listarErrores(DatosPuestos, { fila, primero: 5, ultimo: 2 })).toEqual([
         [['fila'], FILA_NO_VALIDA],
         [['ultimo'], ULTIMO_MENOR],
+      ]);
+    }
+  });
+});
+
+describe('DatosHabilitado', () => {
+  test('CA-F02-04.2, CA-F02-04.3 · esquema: acepta verdadero y falso, e ignora los campos de más', () => {
+    expect(DatosHabilitado.parse({ habilitado: false })).toEqual({ habilitado: false });
+    expect(DatosHabilitado.parse({ habilitado: true, fila: 'B' })).toEqual({ habilitado: true });
+  });
+
+  test('RF-F02-04 · esquema: rechaza lo que no es un booleano, también si falta', () => {
+    for (const habilitado of ['false', 'true', '', 0, 1, null, undefined]) {
+      expect(listarErrores(DatosHabilitado, { habilitado })).toEqual([
+        [['habilitado'], 'Indica si el puesto está habilitado'],
       ]);
     }
   });

@@ -17,8 +17,8 @@ import { RUTA_ADMINISTRACION } from './ruta.ts';
 
 // Matriz de permisos de la administración (CA-RNF-F02-01.1): cada operación con cada actor.
 
-/** Identificadores de "Sur" y de algo que contiene. */
-type Sur = { id: string; idSala: string };
+/** Identificadores de "Sur" y de algo que contiene. El puesto está habilitado. */
+type Sur = { id: string; idSala: string; idPuesto: string };
 
 type Operacion = {
   metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -77,6 +77,35 @@ const OPERACIONES: Operacion[] = [
     metodo: 'DELETE',
     ruta: '/bibliotecas/:id/salas/:idSala',
     formarRuta: ({ id, idSala }) => `/bibliotecas/${id}/salas/${idSala}`,
+    sinAsignacion: 404,
+    conAsignacion: 204,
+  },
+  {
+    metodo: 'POST',
+    ruta: '/bibliotecas/:id/salas/:idSala/puestos',
+    formarRuta: ({ id, idSala }) => `/bibliotecas/${id}/salas/${idSala}/puestos`,
+    cuerpos: {
+      valido: { fila: 'B', primero: 1, ultimo: 2 },
+      noValido: { fila: 'Ñ', primero: 1, ultimo: 2 },
+    },
+    sinAsignacion: 404,
+    conAsignacion: 201,
+  },
+  {
+    metodo: 'PATCH',
+    ruta: '/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
+    formarRuta: ({ id, idSala, idPuesto }) =>
+      `/bibliotecas/${id}/salas/${idSala}/puestos/${idPuesto}`,
+    // El puesto está habilitado: deshabilitarlo sí cambia algo.
+    cuerpos: { valido: { habilitado: false }, noValido: { habilitado: 'no' } },
+    sinAsignacion: 404,
+    conAsignacion: 204,
+  },
+  {
+    metodo: 'DELETE',
+    ruta: '/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
+    formarRuta: ({ id, idSala, idPuesto }) =>
+      `/bibliotecas/${id}/salas/${idSala}/puestos/${idPuesto}`,
     sinAsignacion: 404,
     conAsignacion: 204,
   },
@@ -157,11 +186,13 @@ async function pedir(
 async function crearSur(): Promise<Sur> {
   const { id } = await recursos.crearBiblioteca(conexion, 'Sur');
   await abrirDia(conexion, id, 1, '10:00', '20:00');
-  const { id: idSala } = await crearSala(conexion, id, 'Sala única', [
+  const { id: idSala, puestos } = await crearSala(conexion, id, 'Sala única', [
     { fila: 'A', numero: 1 },
     { fila: 'A', numero: 2, habilitado: false },
   ]);
-  return { id, idSala };
+  const idPuesto = puestos.find(({ habilitado }) => habilitado)?.id;
+  if (idPuesto === undefined) throw new Error('no se ha creado el puesto habilitado');
+  return { id, idSala, idPuesto };
 }
 
 /** Todo lo que hay en la BD de una biblioteca: para comprobar que una petición rechazada no cambia nada. */

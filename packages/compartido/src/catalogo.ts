@@ -13,6 +13,7 @@ export const MENSAJE_CARACTER_NO_ADMITIDO = 'Contiene un carácter no admitido';
 export const MENSAJE_FILA_NO_VALIDA = 'Escribe una sola letra de la A a la Z, sin la Ñ';
 export const MENSAJE_NUMERO_NO_VALIDO = `Debe ser un número entero del ${NUMERO_MINIMO_PUESTO} al ${NUMERO_MAXIMO_PUESTO}`;
 export const MENSAJE_ULTIMO_MENOR = 'Debe ser igual o mayor que el primero';
+export const MENSAJE_HABILITADO_NO_VALIDO = 'Indica si el puesto está habilitado';
 export const MENSAJE_DIA_REPETIDO = 'Este día está repetido';
 export const MENSAJE_APERTURA_NO_VALIDA = 'La hora de apertura no es válida';
 export const MENSAJE_CIERRE_NO_VALIDO = 'La hora de cierre no es válida';
@@ -68,6 +69,13 @@ export const DatosPuestos = z
   });
 
 export type DatosPuestos = z.infer<typeof DatosPuestos>;
+
+/** Datos para deshabilitar un puesto o volver a habilitarlo (RF-F02-04). Solo un booleano: `"false"` no lo es. */
+export const DatosHabilitado = z.object({
+  habilitado: z.boolean({ error: MENSAJE_HABILITADO_NO_VALIDO }),
+});
+
+export type DatosHabilitado = z.infer<typeof DatosHabilitado>;
 
 /** Código visible de un puesto: su fila, un guion y su número con dos cifras, como `A-05` (RF-F02-03). */
 export function formarCodigoPuesto(fila: string, numero: number): string {

@@ -19,6 +19,7 @@ import {
   MENSAJE_NO_ENCONTRADO,
 } from '../../plugins/errores.ts';
 import { crearDefinirCambio } from './cambios.ts';
+import { actualizarPuesto, crearPuestos, eliminarPuesto } from './puestos.ts';
 import { crearSala, eliminarSala, renombrarSala } from './salas.ts';
 import { listarBibliotecas, obtenerBiblioteca, obtenerSala } from './servicio.ts';
 
@@ -33,7 +34,7 @@ function responderNoEncontrado(request: FastifyRequest, reply: FastifyReply): Fa
 }
 
 /**
- * Rutas de la administración (RF-F01-06, RF-F02-01, RF-F02-02). El origen de los cambios (D-F02-04), la sesión y el rol
+ * Rutas de la administración (RF-F01-06, RF-F02-01 a RF-F02-05). El origen de los cambios (D-F02-04), la sesión y el rol
  * se comprueban **una vez para todo el módulo** (D-F01-09): una ruta nueva añadida aquí nace protegida. `modulo` debe ser
  * una instancia encapsulada (`register`): en la raíz, los ganchos afectarían a toda la API.
  *
@@ -92,6 +93,21 @@ export function moduloAdministracion(
   );
   definirCambio('DELETE', '/bibliotecas/:id/salas/:idSala', (cambio, { params }) =>
     eliminarSala(cambio, params.idSala),
+  );
+
+  definirCambio('POST', '/bibliotecas/:id/salas/:idSala/puestos', (cambio, { params, cuerpo }) =>
+    crearPuestos(cambio, params.idSala, cuerpo),
+  );
+  definirCambio(
+    'PATCH',
+    '/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
+    (cambio, { params, cuerpo }) =>
+      actualizarPuesto(cambio, params.idSala, params.idPuesto, cuerpo),
+  );
+  definirCambio(
+    'DELETE',
+    '/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
+    (cambio, { params }) => eliminarPuesto(cambio, params.idSala, params.idPuesto),
   );
 }
 

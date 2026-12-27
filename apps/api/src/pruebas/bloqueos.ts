@@ -16,11 +16,11 @@ const OPCIONES_ESPERA = { interval: 20, timeout: 4000 };
  */
 export const LIMITE_CON_BLOQUEO_MS = 15_000;
 
-/** Lo que se puede observar mientras una biblioteca está retenida. */
-export type BibliotecaRetenida = {
-  /** Espera hasta que la petición termina (`responde`) o queda detenida por el bloqueo (`espera`). */
+/** Lo que se puede observar mientras otra transacción sigue abierta. */
+export type TransaccionAbierta = {
+  /** Espera hasta que la petición termina (`responde`) o queda detenida por la transacción (`espera`). */
   observar(peticion: Promise<unknown>): Promise<'responde' | 'espera'>;
-  /** Espera hasta que hay exactamente `cantidad` conexiones detenidas por el bloqueo. */
+  /** Espera hasta que hay exactamente `cantidad` conexiones detenidas por la transacción. */
   esperarDetenidas(cantidad: number): Promise<void>;
 };
 
@@ -42,6 +42,32 @@ async function contarDetenidas({ pool }: ConexionBd, pid: number): Promise<numbe
   return rows[0]?.cantidad ?? 0;
 }
 
+/** Observa a quién detiene la transacción abierta en el proceso `pid`. */
+function crearObservador(conexion: ConexionBd, pid: number): TransaccionAbierta {
+  return {
+    async observar(peticion) {
+      let esTerminada = false;
+      const anotar = () => {
+        esTerminada = true;
+      };
+      peticion.then(anotar, anotar);
+      return vi.waitFor(async () => {
+        if (esTerminada) return 'responde';
+        if ((await contarDetenidas(conexion, pid)) > 0) return 'espera';
+        throw new Error('la petición ni responde ni espera al bloqueo');
+      }, OPCIONES_ESPERA);
+    },
+    async esperarDetenidas(cantidad) {
+      await vi.waitFor(async () => {
+        const detenidas = await contarDetenidas(conexion, pid);
+        if (detenidas !== cantidad) {
+          throw new Error(`hay ${detenidas} peticiones detenidas, y no ${cantidad}`);
+        }
+      }, OPCIONES_ESPERA);
+    },
+  };
+}
+
 /**
  * Ejecuta `accion` mientras otra transacción retiene la biblioteca. La suelta al terminar, también si `accion` falla: las
  * peticiones detenidas pueden acabar y la limpieza del test no se queda esperando.
@@ -54,7 +80,7 @@ async function contarDetenidas({ pool }: ConexionBd, pid: number): Promise<numbe
 export async function conBibliotecaRetenida<T>(
   conexion: ConexionBd,
   bibliotecaId: string,
-  accion: (retenida: BibliotecaRetenida) => Promise<T>,
+  accion: (retenida: TransaccionAbierta) => Promise<T>,
 ): Promise<T> {
   const cliente = await conexion.pool.connect();
   try {
@@ -66,30 +92,45 @@ export async function conBibliotecaRetenida<T>(
     const pid = rows[0]?.pid;
     if (pid === undefined) throw new Error('no existe la biblioteca que se quiere retener');
 
-    return await accion({
-      async observar(peticion) {
-        let esTerminada = false;
-        const anotar = () => {
-          esTerminada = true;
-        };
-        peticion.then(anotar, anotar);
-        return vi.waitFor(async () => {
-          if (esTerminada) return 'responde';
-          if ((await contarDetenidas(conexion, pid)) > 0) return 'espera';
-          throw new Error('la petición ni responde ni espera al bloqueo');
-        }, OPCIONES_ESPERA);
-      },
-      async esperarDetenidas(cantidad) {
-        await vi.waitFor(async () => {
-          const detenidas = await contarDetenidas(conexion, pid);
-          if (detenidas !== cantidad) {
-            throw new Error(`hay ${detenidas} peticiones detenidas, y no ${cantidad}`);
-          }
-        }, OPCIONES_ESPERA);
-      },
-    });
+    return await accion(crearObservador(conexion, pid));
   } finally {
     await cliente.query('rollback');
+    cliente.release();
+  }
+}
+
+/**
+ * Ejecuta `accion` mientras otra transacción ha añadido a la sala la fila A, del 1 a `ultimo`, sin confirmarla. La confirma
+ * al terminar; si `accion` falla, la deshace.
+ *
+ * Esta transacción **no** bloquea la biblioteca. Una petición que añada los mismos puestos supera el bloqueo de D-F02-03 y
+ * solo puede detenerla la restricción única: demuestra que la BD impediría los repetidos aunque faltara el bloqueo.
+ */
+export async function conPuestosSinConfirmar<T>(
+  conexion: ConexionBd,
+  salaId: string,
+  ultimo: number,
+  accion: (abierta: TransaccionAbierta) => Promise<T>,
+): Promise<T> {
+  const cliente = await conexion.pool.connect();
+  try {
+    await cliente.query('begin');
+    await cliente.query(
+      `insert into puesto (sala_id, fila, numero)
+       select $1, 'A', numero from generate_series(1, $2::int) as numero`,
+      [salaId, ultimo],
+    );
+    const { rows } = await cliente.query<{ pid: number }>('select pg_backend_pid() as pid');
+    const pid = rows[0]?.pid;
+    if (pid === undefined) throw new Error('no se conoce el proceso de la transacción');
+
+    const resultado = await accion(crearObservador(conexion, pid));
+    await cliente.query('commit');
+    return resultado;
+  } catch (error) {
+    await cliente.query('rollback');
+    throw error;
+  } finally {
     cliente.release();
   }
 }

@@ -42,7 +42,7 @@ async function guardarNombre<T>(guardar: () => Promise<T>): Promise<T> {
 }
 
 /** Id de una sala **de la biblioteca del cambio** (D-F02-05). Si no es de ella, no existe o no es un UUID, el mismo 404. */
-async function exigirSala(cambio: CambioEnCurso, idSala: unknown): Promise<string> {
+export async function exigirSala(cambio: CambioEnCurso, idSala: unknown): Promise<string> {
   const id = DetalleSala.shape.id.safeParse(idSala);
   if (!id.success) throw crearErrorNoEncontrado();
   const [encontrada] = await cambio.bd
