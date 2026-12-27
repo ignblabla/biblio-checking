@@ -13,7 +13,7 @@
 | T-F02-02 | Tablas y catálogo inicial | 🤖 | 01 | RF-F02-07, RNF-F02-03 | ✅ |
 | T-F02-03 | API: ver bibliotecas y salas | 🤖 | 02 | RF-F02-01, RF-F02-04, RNF-F02-01 | ✅ |
 | T-F02-04 | API: salas, y base de todos los cambios | 🤖 | 03 | RF-F02-02, RF-F02-05, RNF-F02-01 a 03 | ✅ |
-| T-F02-05 | API: puestos | 🤖 | 04 | RF-F02-03, RF-F02-04, RF-F02-05, RNF-F02-01, RNF-F02-03 | ⬜ |
+| T-F02-05 | API: puestos | 🤖 | 04 | RF-F02-03, RF-F02-04, RF-F02-05, RNF-F02-01, RNF-F02-03 | ✅ |
 | T-F02-06 | API: horario | 🤖 | 04 | RF-F02-06, RNF-F02-01, RNF-F02-03 | ⬜ |
 | T-F02-07 | Restablecimiento de la demo | 🤖 | 05, 06 | RF-F02-07 | ⬜ |
 | T-F02-08 | Separar el envío de los formularios | 🤖 | 07 | Técnica (RNF-F02-06) | ⬜ |
