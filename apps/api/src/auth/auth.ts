@@ -1,7 +1,6 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api';
-import type { CampoError } from 'compartido/errores';
 import {
   CambioClave,
   CambioNombre,
@@ -14,6 +13,7 @@ import type { ZodError } from 'zod';
 import type { ConexionBd } from '../bd/conexion.ts';
 import * as esquema from '../bd/esquema.ts';
 import type { Config } from '../config.ts';
+import { crearCampos, MENSAJE_DATOS_NO_VALIDOS } from '../plugins/errores.ts';
 import { describirError, type DescripcionError, obtenerLogPeticion } from '../plugins/logs.ts';
 import { obtenerIpCliente, opcionesIpCliente } from './ip-cliente.ts';
 import { crearLimiteInicioSesion } from './limite-inicio-sesion.ts';
@@ -22,7 +22,6 @@ import {
   CODIGO_DATOS_NO_VALIDOS,
   CODIGO_DEMASIADOS_INTENTOS,
   MENSAJE_CUENTA_DEMO,
-  MENSAJE_DATOS_NO_VALIDOS,
   MENSAJE_DEMASIADOS_INTENTOS,
 } from './montar-auth.ts';
 
@@ -60,19 +59,12 @@ function describirErrores(argumentos: readonly unknown[]): DescripcionError[] {
   return argumentos.filter((argumento) => argumento instanceof Error).map(describirError);
 }
 
-/** Convierte los errores de un esquema compartido en `campos`: el primer mensaje de cada campo (D-F01-10). */
+/** Error de un esquema compartido, con sus `campos` (D-F01-10), para lanzarlo desde un *hook* de Better Auth. */
 function crearErrorDatosNoValidos(error: ZodError): APIError {
-  const campos: CampoError[] = [];
-  for (const issue of error.issues) {
-    const campo = issue.path[0];
-    if (typeof campo === 'string' && !campos.some((existente) => existente.campo === campo)) {
-      campos.push({ campo, mensaje: issue.message });
-    }
-  }
   return new APIError('BAD_REQUEST', {
     code: CODIGO_DATOS_NO_VALIDOS,
     message: MENSAJE_DATOS_NO_VALIDOS,
-    campos,
+    campos: crearCampos(error),
   });
 }
 

@@ -188,7 +188,7 @@ describe('RNF-F01-04 · autorización en el servidor', () => {
     const auth = crearAuth(crearConfigDePrueba(), conexion, conRutaNueva.log);
     conRutaNueva.register(
       async (modulo) => {
-        moduloAdministracion(modulo, conexion, auth, false);
+        moduloAdministracion(modulo, conexion, auth, false, crearConfigDePrueba().urlPublica);
         modulo.get('/ruta-de-prueba', async () => ({ esRutaNueva: true }));
       },
       { prefix: RUTA_ADMINISTRACION },

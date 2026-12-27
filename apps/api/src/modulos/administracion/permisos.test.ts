@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
@@ -9,8 +10,9 @@ import {
   registrarAdministrador,
   registrarAna,
 } from '../../pruebas/auth-de-prueba.ts';
+import { conBibliotecaRetenida, LIMITE_CON_BLOQUEO_MS } from '../../pruebas/bloqueos.ts';
 import { abrirDia, crearSala } from '../../pruebas/catalogo-de-prueba.ts';
-import { URL_BD_LOCAL } from '../../pruebas/config-de-prueba.ts';
+import { ORIGEN_WEB, URL_BD_LOCAL } from '../../pruebas/config-de-prueba.ts';
 import { RUTA_ADMINISTRACION } from './ruta.ts';
 
 // Matriz de permisos de la administración (CA-RNF-F02-01.1): cada operación con cada actor.
@@ -19,10 +21,12 @@ import { RUTA_ADMINISTRACION } from './ruta.ts';
 type Sur = { id: string; idSala: string };
 
 type Operacion = {
-  metodo: 'GET';
+  metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Tal como se declara en el módulo, sin el prefijo. */
   ruta: string;
   formarRuta: (sur: Sur) => string;
+  /** Un cuerpo con el que la operación cambia algo, y otro con un dato no válido. Solo si la operación lleva cuerpo. */
+  cuerpos?: { valido: object; noValido: object };
   /** Código para un administrador sin "Sur" asignada. */
   sinAsignacion: number;
   /** Código para el administrador de "Sur". */
@@ -53,7 +57,34 @@ const OPERACIONES: Operacion[] = [
     sinAsignacion: 404,
     conAsignacion: 200,
   },
+  {
+    metodo: 'POST',
+    ruta: '/bibliotecas/:id/salas',
+    formarRuta: ({ id }) => `/bibliotecas/${id}/salas`,
+    cuerpos: { valido: { nombre: 'Sala nueva' }, noValido: { nombre: '' } },
+    sinAsignacion: 404,
+    conAsignacion: 201,
+  },
+  {
+    metodo: 'PATCH',
+    ruta: '/bibliotecas/:id/salas/:idSala',
+    formarRuta: ({ id, idSala }) => `/bibliotecas/${id}/salas/${idSala}`,
+    cuerpos: { valido: { nombre: 'Sala nueva' }, noValido: { nombre: '' } },
+    sinAsignacion: 404,
+    conAsignacion: 204,
+  },
+  {
+    metodo: 'DELETE',
+    ruta: '/bibliotecas/:id/salas/:idSala',
+    formarRuta: ({ id, idSala }) => `/bibliotecas/${id}/salas/${idSala}`,
+    sinAsignacion: 404,
+    conAsignacion: 204,
+  },
 ];
+
+const CONSULTAS = OPERACIONES.filter(({ metodo }) => metodo === 'GET');
+/** Todas las que cambian datos. */
+const CAMBIOS = OPERACIONES.filter(({ metodo }) => metodo !== 'GET');
 
 /** Fastify añade a cada `GET` una ruta `HEAD`: también se puede pedir, así que también se declara y se prueba. */
 function listarMetodos({ metodo }: Operacion) {
@@ -91,6 +122,35 @@ async function listarRutasReales(app: FastifyInstance): Promise<string[]> {
   });
   await app.ready();
   return rutas;
+}
+
+type OpcionesPeticion = {
+  cookie?: string | undefined;
+  /** Cabecera `Origin`; `null` para no enviarla. Por defecto, la de la web si la operación cambia datos. */
+  origen?: string | null;
+  metodo?: Operacion['metodo'] | 'HEAD';
+  /** Por defecto, el cuerpo válido de la operación. */
+  cuerpo?: object | undefined;
+};
+
+/** `async` a propósito: `inject` no envía nada hasta que alguien espera su resultado. */
+async function pedir(
+  app: FastifyInstance,
+  operacion: Operacion,
+  sur: Sur,
+  opciones: OpcionesPeticion = {},
+) {
+  const { cookie, metodo = operacion.metodo, cuerpo = operacion.cuerpos?.valido } = opciones;
+  const { origen = operacion.metodo === 'GET' ? null : ORIGEN_WEB } = opciones;
+  return app.inject({
+    method: metodo,
+    url: `${RUTA_ADMINISTRACION}${operacion.formarRuta(sur)}`,
+    headers: {
+      ...(cookie === undefined ? {} : { cookie }),
+      ...(origen === null ? {} : { origin: origen }),
+    },
+    ...(cuerpo === undefined ? {} : { payload: cuerpo }),
+  });
 }
 
 /** Crea "Sur" con horario, una sala y dos puestos. */
@@ -206,11 +266,7 @@ describe('RNF-F02-01 · autorización sobre recursos', () => {
       expect(Object.values(antes).map((filas) => filas.length)).toEqual([1, 1, 1, 2]);
 
       for (const method of listarMetodos(operacion)) {
-        const respuesta = await app.inject({
-          method,
-          url: `${RUTA_ADMINISTRACION}${operacion.formarRuta(sur)}`,
-          headers: cookie === undefined ? {} : { cookie },
-        });
+        const respuesta = await pedir(app, operacion, sur, { cookie, metodo: method });
 
         expect(respuesta.statusCode, method).toBe(esperado);
         // Una respuesta a `HEAD` no tiene cuerpo.
@@ -219,9 +275,37 @@ describe('RNF-F02-01 · autorización sobre recursos', () => {
         }
       }
 
-      if (actor !== 'administrador con la biblioteca') {
+      if (actor !== 'administrador con la biblioteca' || operacion.metodo === 'GET') {
         expect(await leerCatalogo(sur.id)).toEqual(antes);
+      } else {
+        // Con permiso, la misma petición sí cambia algo: las demás no se quedan sin efecto por otro motivo.
+        expect(await leerCatalogo(sur.id)).not.toEqual(antes);
       }
+    });
+  }
+
+  for (const operacion of CAMBIOS) {
+    const noValido = operacion.cuerpos?.noValido;
+    if (noValido === undefined) continue;
+    test(`CA-RNF-F02-01.1 (recurso → datos): ${operacion.metodo} ${operacion.ruta} con datos no válidos`, async () => {
+      const { app } = crearAppDePrueba();
+      const sur = await crearSur();
+      const propietario = await crearActor(app, 'administrador con la biblioteca', sur.id);
+      const ajeno = await crearActor(app, 'administrador sin la biblioteca', sur.id);
+      const antes = await leerCatalogo(sur.id);
+
+      const deAjeno = await pedir(app, operacion, sur, { cookie: ajeno, cuerpo: noValido });
+      const dePropietario = await pedir(app, operacion, sur, {
+        cookie: propietario,
+        cuerpo: noValido,
+      });
+
+      expect(deAjeno.statusCode).toBe(404);
+      expect(deAjeno.json()).toMatchObject({ error: { codigo: 'NO_ENCONTRADO' } });
+      // Control: los datos no son válidos, y a quien tiene la biblioteca se le dice.
+      expect(dePropietario.statusCode).toBe(400);
+      expect(dePropietario.json()).toMatchObject({ error: { codigo: 'DATOS_NO_VALIDOS' } });
+      expect(await leerCatalogo(sur.id)).toEqual(antes);
     });
   }
 
@@ -243,4 +327,160 @@ describe('RNF-F02-01 · autorización sobre recursos', () => {
     expect(sinSur).toHaveLength(1);
     expect(sinSur).not.toContain(sur.id);
   });
+});
+
+const OTRO_SITIO = 'https://otro-sitio.ejemplo';
+
+describe('RNF-F02-02 · origen de los cambios (D-F02-04)', () => {
+  for (const operacion of CAMBIOS) {
+    test(`CA-RNF-F02-02.1: ${operacion.metodo} ${operacion.ruta} desde otro sitio, sin origen o con "null" se rechaza y nada cambia`, async () => {
+      const { app } = crearAppDePrueba();
+      const sur = await crearSur();
+      const cookie = await crearActor(app, 'administrador con la biblioteca', sur.id);
+      const antes = await leerCatalogo(sur.id);
+      expect(antes.salas).toHaveLength(1);
+
+      for (const origen of [OTRO_SITIO, null, 'null', `${ORIGEN_WEB}.otro-sitio.ejemplo`]) {
+        const respuesta = await pedir(app, operacion, sur, { cookie, origen });
+
+        expect(respuesta.statusCode, String(origen)).toBe(403);
+        expect(respuesta.json()).toMatchObject({
+          error: { codigo: 'PETICION_NO_VALIDA', mensaje: 'Petición no válida' },
+        });
+        expect(await leerCatalogo(sur.id), String(origen)).toEqual(antes);
+      }
+
+      // Control: solo faltaba el origen de la web.
+      const correcta = await pedir(app, operacion, sur, { cookie, origen: ORIGEN_WEB });
+      expect(correcta.statusCode).toBe(operacion.conAsignacion);
+      expect(await leerCatalogo(sur.id)).not.toEqual(antes);
+    });
+
+    test(`D-F02-04: ${operacion.metodo} ${operacion.ruta} comprueba el origen antes que la sesión`, async () => {
+      const { app } = crearAppDePrueba();
+      const sur = await crearSur();
+
+      const respuesta = await pedir(app, operacion, sur, { origen: OTRO_SITIO });
+
+      expect(respuesta.statusCode).toBe(403);
+      expect(respuesta.json()).toMatchObject({ error: { codigo: 'PETICION_NO_VALIDA' } });
+    });
+  }
+
+  for (const operacion of CONSULTAS) {
+    test(`D-F02-04: ${operacion.metodo} ${operacion.ruta} no exige origen`, async () => {
+      const { app } = crearAppDePrueba();
+      const sur = await crearSur();
+      const cookie = await crearActor(app, 'administrador con la biblioteca', sur.id);
+
+      for (const metodo of listarMetodos(operacion)) {
+        for (const origen of [null, 'null', OTRO_SITIO]) {
+          const respuesta = await pedir(app, operacion, sur, { cookie, origen, metodo });
+          expect(respuesta.statusCode, `${metodo} ${String(origen)}`).toBe(200);
+        }
+      }
+    });
+  }
+
+  test('D-F02-19: un cuerpo que no se puede leer se rechaza después del origen y antes de la sesión, igual para cualquier biblioteca', async () => {
+    const { app } = crearAppDePrueba();
+    const sur = await crearSur();
+    const central = await recursos.crearBiblioteca(conexion, 'Central');
+    const javier = await registrarAdministrador(app, conexion, recursos, nuevaIp());
+    await asignarBiblioteca(conexion, javier.id, central.id);
+    const otro = await registrarAdministrador(app, conexion, recursos, nuevaIp());
+    await asignarBiblioteca(conexion, otro.id, sur.id);
+    const enviarRoto = (bibliotecaId: string, origin: string, cookie?: string) =>
+      app.inject({
+        method: 'POST',
+        url: `${RUTA_ADMINISTRACION}/bibliotecas/${bibliotecaId}/salas`,
+        headers: {
+          origin,
+          'content-type': 'application/json',
+          ...(cookie === undefined ? {} : { cookie }),
+        },
+        payload: '{"nombre": ',
+      });
+
+    const deOtroSitio = await enviarRoto(central.id, OTRO_SITIO, javier.cookie);
+    expect(deOtroSitio.statusCode).toBe(403);
+
+    for (const [id, cookie] of [
+      [central.id, javier.cookie],
+      [sur.id, javier.cookie],
+      [randomUUID(), javier.cookie],
+      [central.id, undefined],
+    ] as const) {
+      const respuesta = await enviarRoto(id, ORIGEN_WEB, cookie);
+      expect(respuesta.statusCode).toBe(400);
+      expect(respuesta.json()).toEqual({
+        error: {
+          codigo: 'PETICION_NO_VALIDA',
+          mensaje: 'Petición no válida',
+          idPeticion: respuesta.headers['x-request-id'],
+        },
+      });
+    }
+  });
+
+  test('D-F02-19: un tipo no admitido responde 415 y un cuerpo demasiado grande 413, antes de la sesión y sin cambiar nada', async () => {
+    const { app } = crearAppDePrueba();
+    const sur = await crearSur();
+    const antes = await leerCatalogo(sur.id);
+    await app.ready();
+    const { bodyLimit } = app.initialConfig;
+    if (bodyLimit === undefined) throw new Error('no se conoce el límite del cuerpo');
+
+    for (const { tipo, cuerpo, esperado } of [
+      { tipo: 'application/x-www-form-urlencoded', cuerpo: 'nombre=Sala+nueva', esperado: 415 },
+      // El nombre ya ocupa el límite: con el resto del JSON, lo supera.
+      {
+        tipo: 'application/json',
+        cuerpo: JSON.stringify({ nombre: 'a'.repeat(bodyLimit) }),
+        esperado: 413,
+      },
+    ]) {
+      const respuesta = await app.inject({
+        method: 'POST',
+        url: `${RUTA_ADMINISTRACION}/bibliotecas/${sur.id}/salas`,
+        headers: { origin: ORIGEN_WEB, 'content-type': tipo },
+        payload: cuerpo,
+      });
+
+      expect(respuesta.statusCode, tipo).toBe(esperado);
+      expect(respuesta.json(), tipo).toEqual({
+        error: {
+          codigo: 'PETICION_NO_VALIDA',
+          mensaje: 'Petición no válida',
+          idPeticion: respuesta.headers['x-request-id'],
+        },
+      });
+      expect(await leerCatalogo(sur.id), tipo).toEqual(antes);
+    }
+  });
+});
+
+const TITULO_BLOQUEO = 'RNF-F02-03 · ninguna operación se salta el bloqueo (D-F02-03)';
+
+// Todos los tests del grupo retienen una biblioteca.
+describe(TITULO_BLOQUEO, { timeout: LIMITE_CON_BLOQUEO_MS }, () => {
+  for (const operacion of CAMBIOS) {
+    test(`D-F02-03: ${operacion.metodo} ${operacion.ruta} espera mientras otra transacción retiene la biblioteca`, async () => {
+      const { app } = crearAppDePrueba();
+      const sur = await crearSur();
+      const cookie = await crearActor(app, 'administrador con la biblioteca', sur.id);
+      const antes = await leerCatalogo(sur.id);
+
+      const { enviada } = await conBibliotecaRetenida(conexion, sur.id, async (retenida) => {
+        const peticion = pedir(app, operacion, sur, { cookie });
+        expect(await retenida.observar(peticion)).toBe('espera');
+        expect(await leerCatalogo(sur.id)).toEqual(antes);
+        // En un objeto: devolver la promesa sola haría esperar a la petición antes de soltar la biblioteca.
+        return { enviada: peticion };
+      });
+
+      expect((await enviada).statusCode).toBe(operacion.conAsignacion);
+      expect(await leerCatalogo(sur.id)).not.toEqual(antes);
+    });
+  }
 });

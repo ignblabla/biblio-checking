@@ -1,5 +1,6 @@
-import type { CodigoError, RespuestaError } from 'compartido/errores';
+import type { CampoError, CodigoError, RespuestaError } from 'compartido/errores';
 import type { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { ZodError } from 'zod';
 import { ARCHIVO_INDICE, esRutaDeLaWeb } from './web.ts';
 
 /** Códigos de error de la API (plan de F00, §4). */
@@ -12,8 +13,11 @@ export const MENSAJE_NO_ENCONTRADO = 'Recurso no encontrado';
 export const MENSAJE_PETICION_NO_VALIDA = 'Petición no válida';
 export const MENSAJE_ERROR_INTERNO = 'Error interno del servidor';
 
+/** Mensaje de `DATOS_NO_VALIDOS`: el motivo concreto va en cada campo (plan de F01, §5). */
+export const MENSAJE_DATOS_NO_VALIDOS = 'Revisa los datos marcados';
+
 /** Todos los códigos menos `DATOS_NO_VALIDOS`, que exige `campos` (D-F01-15). */
-type CodigoErrorSinCampos = Exclude<CodigoError, 'DATOS_NO_VALIDOS'>;
+export type CodigoErrorSinCampos = Exclude<CodigoError, 'DATOS_NO_VALIDOS'>;
 
 /** Cuerpo de un error con el formato uniforme (RNF-F00-07). */
 export function crearRespuestaError(
@@ -22,6 +26,36 @@ export function crearRespuestaError(
   mensaje: string,
 ): RespuestaError {
   return { error: { codigo, mensaje, idPeticion: request.id } };
+}
+
+/** Cuerpo de `DATOS_NO_VALIDOS`. `campos` no puede estar vacía (D-F01-15): lo comprueba quien llama. */
+export function crearRespuestaDatosNoValidos(
+  request: FastifyRequest,
+  campos: CampoError[],
+): RespuestaError {
+  return {
+    error: {
+      codigo: 'DATOS_NO_VALIDOS',
+      mensaje: MENSAJE_DATOS_NO_VALIDOS,
+      idPeticion: request.id,
+      campos,
+    },
+  };
+}
+
+/**
+ * Convierte los errores de un esquema compartido en `campos`: el primer mensaje de cada campo (D-F01-10). Los que no
+ * pertenecen a ningún campo no aparecen, así que la lista puede quedar vacía (D-F02-18).
+ */
+export function crearCampos(error: ZodError): CampoError[] {
+  const campos: CampoError[] = [];
+  for (const issue of error.issues) {
+    const campo = issue.path[0];
+    if (typeof campo === 'string' && !campos.some((existente) => existente.campo === campo)) {
+      campos.push({ campo, mensaje: issue.message });
+    }
+  }
+  return campos;
 }
 
 function esErrorDePeticion(error: FastifyError): boolean {

@@ -11,12 +11,15 @@ import {
   obtenerUsuario,
   requerirRol,
 } from '../../auth/autorizacion.ts';
+import { crearComprobarOrigen } from '../../auth/origen.ts';
 import type { ConexionBd } from '../../bd/conexion.ts';
 import {
   CODIGO_NO_ENCONTRADO,
   crearRespuestaError,
   MENSAJE_NO_ENCONTRADO,
 } from '../../plugins/errores.ts';
+import { crearDefinirCambio } from './cambios.ts';
+import { crearSala, eliminarSala, renombrarSala } from './salas.ts';
 import { listarBibliotecas, obtenerBiblioteca, obtenerSala } from './servicio.ts';
 
 /** Prefijo de las rutas de la administración (plan de F01, §5). */
@@ -30,9 +33,12 @@ function responderNoEncontrado(request: FastifyRequest, reply: FastifyReply): Fa
 }
 
 /**
- * Rutas de la administración (RF-F01-06, RF-F02-01). La sesión y el rol se exigen **una vez para todo el módulo**
- * (D-F01-09): una ruta nueva añadida aquí nace protegida. `modulo` debe ser una instancia encapsulada (`register`): en
- * la raíz, los dos `preHandler` afectarían a toda la API.
+ * Rutas de la administración (RF-F01-06, RF-F02-01, RF-F02-02). El origen de los cambios (D-F02-04), la sesión y el rol
+ * se comprueban **una vez para todo el módulo** (D-F01-09): una ruta nueva añadida aquí nace protegida. `modulo` debe ser
+ * una instancia encapsulada (`register`): en la raíz, los ganchos afectarían a toda la API.
+ *
+ * Las rutas que cambian datos se declaran con `definirCambio`, que además bloquea la biblioteca y comprueba su asignación
+ * (D-F02-03).
  *
  * Los identificadores se validan en cada ruta, y no con un esquema, porque Fastify lo comprobaría antes que la sesión y
  * el rol.
@@ -42,8 +48,10 @@ export function moduloAdministracion(
   conexion: ConexionBd,
   auth: AuthSesion,
   esModoDemo: boolean,
+  urlPublica: string,
 ): void {
   modulo.decorateRequest('usuario', null);
+  modulo.addHook('onRequest', crearComprobarOrigen(urlPublica));
   modulo.addHook('preHandler', crearRequerirSesion(auth));
   modulo.addHook('preHandler', requerirRol('administrador'));
 
@@ -73,6 +81,18 @@ export function moduloAdministracion(
       return DetalleSala.parse({ ...encontrada, esDemo: esModoDemo });
     },
   );
+
+  const definirCambio = crearDefinirCambio(modulo, conexion);
+
+  definirCambio('POST', '/bibliotecas/:id/salas', (cambio, { cuerpo }) =>
+    crearSala(cambio, cuerpo),
+  );
+  definirCambio('PATCH', '/bibliotecas/:id/salas/:idSala', (cambio, { params, cuerpo }) =>
+    renombrarSala(cambio, params.idSala, cuerpo),
+  );
+  definirCambio('DELETE', '/bibliotecas/:id/salas/:idSala', (cambio, { params }) =>
+    eliminarSala(cambio, params.idSala),
+  );
 }
 
 /** Monta el módulo en la app, encapsulado y con su prefijo. */
@@ -81,10 +101,11 @@ export function registrarAdministracion(
   conexion: ConexionBd,
   auth: AuthSesion,
   esModoDemo: boolean,
+  urlPublica: string,
 ): void {
   app.register(
     async (modulo) => {
-      moduloAdministracion(modulo, conexion, auth, esModoDemo);
+      moduloAdministracion(modulo, conexion, auth, esModoDemo, urlPublica);
     },
     { prefix: RUTA_ADMINISTRACION },
   );

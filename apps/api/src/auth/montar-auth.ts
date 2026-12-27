@@ -5,6 +5,7 @@ import {
   CODIGO_ERROR_INTERNO,
   CODIGO_PETICION_NO_VALIDA,
   crearRespuestaError,
+  MENSAJE_DATOS_NO_VALIDOS,
   MENSAJE_ERROR_INTERNO,
   MENSAJE_PETICION_NO_VALIDA,
 } from '../plugins/errores.ts';
@@ -26,7 +27,6 @@ export const RUTAS_EXPUESTAS = [
 ] as const;
 
 /** Mensajes de los errores de F01 (plan de F01, §5). */
-export const MENSAJE_DATOS_NO_VALIDOS = 'Revisa los datos marcados';
 export const MENSAJE_EMAIL_YA_REGISTRADO = 'Ya existe una cuenta con ese email';
 export const MENSAJE_DEMASIADOS_INTENTOS = 'Demasiados intentos. Vuelve a intentarlo más tarde';
 export const MENSAJE_CREDENCIALES_INCORRECTAS = 'Email o contraseña incorrectos';
