@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.5** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03) · Deriva de: `spec.md` v0.3 y `plan.md` v0.4
+> Estado: **v0.6** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre) · Deriva de: `spec.md` v0.3 y `plan.md` v0.5
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -79,11 +79,13 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 ### T-F02-04 · API: salas, y base de todos los cambios · 🤖 · RF
 - **Requisitos:** CA-F02-02.1 a CA-F02-02.6, CA-F02-05.2 (API), CA-F02-05.4 (API); CA-RNF-F02-01.1, CA-RNF-F02-01.2,
   CA-RNF-F02-02.1, CA-RNF-F02-03.1, CA-RNF-F02-03.4
-- **Plan:** D-F02-03, D-F02-04, D-F02-09, §5
+- **Plan:** D-F02-03, D-F02-04, D-F02-09, D-F02-19, §5
 - **Alcance:** la comprobación de origen, la función común de los cambios y las tres operaciones de salas.
 - **Fuera:** puestos y horario.
 - **Hecho cuando:** los criterios en verde, con peticiones simultáneas de verdad. Mutaciones: quitar el bloqueo de la
   biblioteca, el filtro por administrador, la comprobación de origen y el índice que no distingue mayúsculas.
+- **Nota de T-F02-03:** `OPERACIONES` solo admite `GET`: hay que ampliarlo con los demás métodos, el cuerpo y la cabecera
+  `Origin`.
 - **Commit:** `feat: crear, renombrar y eliminar salas desde la API`
 
 ### T-F02-05 · API: puestos · 🤖 · RF
@@ -144,6 +146,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Fuera:** los puestos.
 - **Hecho cuando:** los criterios en verde, y el foco comprobado al confirmar, al cancelar y con Escape. Mutaciones: no devolver el
   foco, y permitir dos envíos.
+- **Nota de T-F02-04:** un `DELETE` sin cuerpo no debe enviar `Content-Type: application/json`: Fastify lo rechaza con 400.
 - **Commit:** `feat: gestionar las salas en la web`
 
 ### T-F02-11 · Web: puestos · 🤖 · RF
