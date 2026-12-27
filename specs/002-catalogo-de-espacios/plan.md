@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Plan técnico
 
-> Estado: **v0.5** · Fecha: 2026-12-27 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03; v0.5: D-F02-19, detalles de los cambios, al preparar T-F02-04) · Deriva de: `spec.md` v0.3
+> Estado: **v0.6** · Fecha: 2026-12-27 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03; v0.5 y v0.6: D-F02-19, detalles de los cambios, al preparar T-F02-04) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
 > F01 (sesión, formularios, API simulada) y F10 (diseño)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
@@ -69,7 +69,7 @@ e2e/                               # catalogo.spec.ts; api-simulada, estados y r
 | **D-F02-16** | **El envío de `Formulario` se separa en `useEnvioFormulario`,** sin cambiar lo que hace. Lo usan `Formulario` y `FormularioHorario`, que tiene siete días con una casilla "Abre" y dos listas desplegables de horas. `CampoFormulario` admite además campos de número, como texto con teclado numérico | El horario no cabe en una lista plana de campos, pero necesita el mismo bloqueo, los mismos 15 segundos y los mismos avisos. Los tests de F01 se quedan como están y demuestran que nada cambia | RNF-F02-06, RF-F02-06 |
 | **D-F02-17** | **Después de cada cambio, la página vuelve a pedir sus datos.** No se calcula el resultado en el navegador. Si el cambio responde `404`, se avisa con "Ya no existe" y un enlace a la biblioteca | Lo que se ve es lo que hay en el servidor, también si otro administrador ha cambiado algo | CA-F02-04.2, CA-F02-05.4 |
 | **D-F02-18** | **Detalles de las reglas compartidas.** Si el primer número es mayor que el último, el error va en el campo `ultimo`. En el horario, cada error va en el campo de su día, `dia-1` a `dia-7`; un día repetido se rechaza en ese mismo campo. Un error que no pertenece a ningún día (el cuerpo no es una lista, o `dia` falta o no va de 1 a 7) no lleva campo: si no hay ningún error con campo, la API responde `400 PETICION_NO_VALIDA`. Un test de la web comprueba que `validarFormulario` conserva el campo de cada día | `DATOS_NO_VALIDOS` exige al menos un campo, y la web nunca envía un día que no existe. PostgreSQL no puede guardar U+0000 en un `text`: sin la regla de C-03, la respuesta sería un 500 | CA-F02-02.3, CA-F02-03.4, CA-F02-06.2, RNF-F02-02 |
-| **D-F02-19** | **Detalles de los cambios.** El origen se comprueba en `onRequest`, antes de leer el cuerpo de la petición. Un cuerpo que no es un objeto, o cuyo error no pertenece a ningún campo, responde `400 PETICION_NO_VALIDA` en todas las operaciones, como en D-F02-18. Al crear una sala, el máximo de 50 se mira antes que el nombre repetido. El bloqueo de D-F02-03 se demuestra en los tests reteniéndolo desde otra transacción, y no solo lanzando peticiones a la vez | Una petición de otro sitio se rechaza sin procesar lo que trae. Con 50 salas, cambiar el nombre no serviría de nada: ese aviso sería inútil. Dos peticiones lanzadas a la vez pueden no coincidir, y el test pasaría por suerte | RF-F02-02, RNF-F02-02, RNF-F02-03 |
+| **D-F02-19** | **Detalles de los cambios.** El origen se comprueba en `onRequest`, antes de leer el cuerpo de la petición. Un cuerpo que no es un objeto, o cuyo error no pertenece a ningún campo, responde `400 PETICION_NO_VALIDA` en todas las operaciones, como en D-F02-18. Al crear una sala, el máximo de 50 se mira antes que el nombre repetido. El bloqueo de D-F02-03 se demuestra en los tests reteniéndolo desde otra transacción, y no solo lanzando peticiones a la vez. Un cuerpo que no se puede leer (JSON mal escrito, tipo no admitido o demasiado grande) se rechaza al leerlo, con 400, 415 o 413 y `PETICION_NO_VALIDA`: después del origen y antes de la sesión. La respuesta es la misma para cualquier biblioteca, exista o no | Una petición de otro sitio se rechaza sin procesar lo que trae. Con 50 salas, cambiar el nombre no serviría de nada: ese aviso sería inútil. Dos peticiones lanzadas a la vez pueden no coincidir, y el test pasaría por suerte | RF-F02-02, RNF-F02-02, RNF-F02-03 |
 
 ## 4. Modelo de datos
 
@@ -162,7 +162,7 @@ Los tests de F01 que comprueban su cuerpo se amplían con los datos nuevos: no p
 `esDemo` es `true` cuando la API se ejecuta con `MODO_DEMO=true`. Indica a la web si debe mostrar el aviso de CA-F02-07.4. Las salas van ordenadas con las reglas del español, como las
 bibliotecas en F01.
 
-**Orden de las comprobaciones:** origen → sesión → rol → recurso → datos. Con datos no válidos sobre una biblioteca ajena se
+**Orden de las comprobaciones:** origen → sesión → rol → recurso → datos. La excepción es un cuerpo que no se puede leer (D-F02-19). Con datos no válidos sobre una biblioteca ajena se
 responde `404`, no `400`.
 
 ### Errores nuevos (formato uniforme de F00)
