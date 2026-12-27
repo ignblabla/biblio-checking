@@ -100,12 +100,16 @@ export function crearRecursosDePrueba() {
 
     /**
      * Crea una biblioteca y la apunta para borrarla al terminar. El nombre lleva un sufijo único: la BD no admite
-     * nombres repetidos y los archivos de test se ejecutan a la vez. Devuelve lo mismo que responde la administración.
+     * nombres repetidos y los archivos de test se ejecutan a la vez. Devuelve lo mismo que la lista de la administración.
      */
-    async crearBiblioteca(conexion: ConexionBd, nombre: string) {
+    async crearBiblioteca(
+      conexion: ConexionBd,
+      nombre: string,
+      datos: Partial<typeof DATOS_BIBLIOTECA> = {},
+    ) {
       const [creada] = await conexion.bd
         .insert(biblioteca)
-        .values({ ...DATOS_BIBLIOTECA, nombre: `${nombre} ${randomUUID()}` })
+        .values({ ...DATOS_BIBLIOTECA, ...datos, nombre: `${nombre} ${randomUUID()}` })
         .returning({ id: biblioteca.id, nombre: biblioteca.nombre });
       if (creada === undefined) throw new Error('no se ha creado la biblioteca');
       bibliotecasCreadas.push(creada.id);

@@ -153,7 +153,7 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
     opciones.ahora === undefined ? {} : { ahora: opciones.ahora },
   );
   montarAuth(app, auth, config.urlPublica);
-  registrarAdministracion(app, conexion, auth);
+  registrarAdministracion(app, conexion, auth, config.esModoDemo);
   registrarCuentasDemo(app, config);
 
   return app;

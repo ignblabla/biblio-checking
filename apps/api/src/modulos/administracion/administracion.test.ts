@@ -10,7 +10,11 @@ import {
   registrarAdministrador,
   registrarAna,
 } from '../../pruebas/auth-de-prueba.ts';
-import { crearConfigDePrueba, URL_BD_LOCAL } from '../../pruebas/config-de-prueba.ts';
+import {
+  crearConfigDePrueba,
+  DATOS_BIBLIOTECA,
+  URL_BD_LOCAL,
+} from '../../pruebas/config-de-prueba.ts';
 import { moduloAdministracion, RUTA_ADMINISTRACION } from './ruta.ts';
 
 const RUTA_BIBLIOTECAS = `${RUTA_ADMINISTRACION}/bibliotecas`;
@@ -36,6 +40,11 @@ function pedir(app: FastifyInstance, url: string, cookie?: string) {
   return app.inject({ method: 'GET', url, headers: cookie === undefined ? {} : { cookie } });
 }
 
+/** Detalle completo de una biblioteca recién creada, sin horario ni salas (plan de F02, §5). */
+function crearDetalleVacio(biblioteca: { id: string; nombre: string }) {
+  return { ...biblioteca, ...DATOS_BIBLIOTECA, esDemo: false, horario: [], salas: [] };
+}
+
 describe('RF-F01-06 · bibliotecas asignadas del administrador', () => {
   test('CA-F01-06.1: Javier ve Central y Norte, que tiene asignadas, y no ve Sur', async () => {
     const { app } = crearAppDePrueba();
@@ -55,7 +64,7 @@ describe('RF-F01-06 · bibliotecas asignadas del administrador', () => {
     expect(lista.statusCode).toBe(200);
     expect(lista.json()).toEqual([central, norte]);
     expect(detalle.statusCode).toBe(200);
-    expect(detalle.json()).toEqual(central);
+    expect(detalle.json()).toEqual(crearDetalleVacio(central));
   });
 
   test('CA-F01-06.1: la lista se ordena con las reglas del español (Nube antes que Ñora)', async () => {
@@ -163,7 +172,7 @@ describe('RNF-F01-04 · autorización en el servidor', () => {
 
         expect(respuesta.statusCode, caso).toBe(esperado.estado);
         if (esperado.codigo === undefined) {
-          expect(respuesta.json(), caso).toEqual(asignada);
+          expect(respuesta.json(), caso).toEqual(crearDetalleVacio(asignada));
         } else {
           expect(RespuestaError.parse(respuesta.json()).error.codigo, caso).toBe(esperado.codigo);
         }
@@ -179,7 +188,7 @@ describe('RNF-F01-04 · autorización en el servidor', () => {
     const auth = crearAuth(crearConfigDePrueba(), conexion, conRutaNueva.log);
     conRutaNueva.register(
       async (modulo) => {
-        moduloAdministracion(modulo, conexion, auth);
+        moduloAdministracion(modulo, conexion, auth, false);
         modulo.get('/ruta-de-prueba', async () => ({ esRutaNueva: true }));
       },
       { prefix: RUTA_ADMINISTRACION },
