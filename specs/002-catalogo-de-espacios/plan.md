@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Plan técnico
 
-> Estado: **v0.3** · Fecha: 2026-12-25 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02) · Deriva de: `spec.md` v0.3
+> Estado: **v0.4** · Fecha: 2026-12-27 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03) · Deriva de: `spec.md` v0.3
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
 > F01 (sesión, formularios, API simulada) y F10 (diseño)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
@@ -158,7 +158,7 @@ Los tests de F01 que comprueban su cuerpo se amplían con los datos nuevos: no p
   "puestos": [{ "id": "…", "fila": "A", "numero": 1, "habilitado": true }] }
 ```
 
-`esDemo` indica a la web si debe mostrar el aviso de CA-F02-07.4. Las salas van ordenadas con las reglas del español, como las
+`esDemo` es `true` cuando la API se ejecuta con `MODO_DEMO=true`. Indica a la web si debe mostrar el aviso de CA-F02-07.4. Las salas van ordenadas con las reglas del español, como las
 bibliotecas en F01.
 
 **Orden de las comprobaciones:** origen → sesión → rol → recurso → datos. Con datos no válidos sobre una biblioteca ajena se

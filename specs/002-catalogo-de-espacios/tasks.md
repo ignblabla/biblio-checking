@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.4** · Fecha: 2026-12-25 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02) · Deriva de: `spec.md` v0.3 y `plan.md` v0.3
+> Estado: **v0.5** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03) · Deriva de: `spec.md` v0.3 y `plan.md` v0.4
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -116,6 +116,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
   un cambio rechazado no lo empieza; dos peticiones simultáneas restablecen una vez; una biblioteca que no es de la demo no se
   toca; y sin modo demo no ocurre nunca. Mutaciones: contar desde el último cambio, y restablecer sin modo demo.
 - **Nota de T-F02-02:** `vaciarTablas` no toca `restablecimiento_demo`: los tests ponen `primer_cambio` a nulo.
+- **Nota de T-F02-03:** el horario y las salas de una biblioteca se leen en consultas separadas. Decidir si una respuesta puede
+  mezclar datos de antes y de después de un restablecimiento.
 - **Commit:** `feat: restablecer el catálogo de la demo una hora después de un cambio`
 
 ### T-F02-08 · Separar el envío de los formularios · 🤖 · técnica
