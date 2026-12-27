@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.3** · Fecha: 2026-12-25 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre) · Deriva de: `spec.md` v0.3 y `plan.md` v0.3
+> Estado: **v0.4** · Fecha: 2026-12-25 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02) · Deriva de: `spec.md` v0.3 y `plan.md` v0.3
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -72,6 +72,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde, y visto en rojo el test de la matriz al añadir una ruta sin declarar. Mutaciones:
   buscar la sala sin su biblioteca, y contar como habilitados todos los puestos.
 - **Nota de T-F02-01:** PostgreSQL devuelve las horas como `08:00:00`, y el contrato es `08:00`.
+- **Nota de T-F02-02:** el helper `crearBiblioteca` devuelve solo `id` y `nombre`. Los tests de F01 que lo comparan con la
+  respuesta de `GET B` se amplían aquí.
 - **Commit:** `feat: consultar una biblioteca y sus salas desde la API`
 
 ### T-F02-04 · API: salas, y base de todos los cambios · 🤖 · RF
@@ -113,6 +115,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** con el reloj inyectado, a los 59 minutos sigue el cambio y a los 60 no; un segundo cambio no alarga el plazo;
   un cambio rechazado no lo empieza; dos peticiones simultáneas restablecen una vez; una biblioteca que no es de la demo no se
   toca; y sin modo demo no ocurre nunca. Mutaciones: contar desde el último cambio, y restablecer sin modo demo.
+- **Nota de T-F02-02:** `vaciarTablas` no toca `restablecimiento_demo`: los tests ponen `primer_cambio` a nulo.
 - **Commit:** `feat: restablecer el catálogo de la demo una hora después de un cambio`
 
 ### T-F02-08 · Separar el envío de los formularios · 🤖 · técnica
@@ -182,6 +185,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Alcance:** `traceability.md`, leyendo cada test frente a su criterio; el tamaño del JavaScript, medido (plan §10); el README, si
   algo ha dejado de ser cierto; y spec "implementada".
 - **Hecho cuando:** ningún criterio sin fila, y los parciales, dichos.
+- **Nota de T-F02-02:** el README dice que `bd:datos-iniciales` "solo añade lo que falta y actualiza las contraseñas". Ahora
+  también pone al día la dirección y la zona horaria.
 - **Commit:** `docs: validar el catálogo de espacios con su matriz de trazabilidad`
 
 ### T-F02-16 · Fusionar y verificar el despliegue · 🧑 · despliegue
