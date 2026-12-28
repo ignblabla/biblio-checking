@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.10** · Fecha: 2026-12-28 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.9
+> Estado: **v0.11** · Fecha: 2026-12-28 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08) · Deriva de: `spec.md` v0.4 y `plan.md` v0.10
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -134,7 +134,10 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Plan:** D-F02-16
 - **Alcance:** `useEnvioFormulario`, extraído de `Formulario`, y los campos de número en `CampoFormulario`.
 - **Fuera:** cambiar cualquier comportamiento o test que ya existe.
-- **Hecho cuando:** todos los tests y E2E de F01 y F10 pasan **sin modificarlos**.
+- **Antes de separar nada:** tres E2E en un archivo nuevo, `e2e/envio-formularios.spec.ts`, para lo que hoy ningún test protege:
+  repetir el envío con datos ya no válidos mientras el primero está en curso no cambia nada; con `alEnviar`, sigue "Enviando…" y
+  lo escrito hasta cambiar de página; y el foco llega al campo cuando su error ya está asociado. En verde con el código de antes.
+- **Hecho cuando:** todos los tests y E2E de F01 y F10, y los tres nuevos, pasan **sin modificarlos**.
 - **Commit:** `refactor: separar el envío de los formularios en un hook`
 
 ### T-F02-09 · Web: páginas de biblioteca y de sala · 🤖 · RF
