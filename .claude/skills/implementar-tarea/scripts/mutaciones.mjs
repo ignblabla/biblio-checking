@@ -4,6 +4,8 @@
 // La lista está en el scratchpad y exporta:
 //   PAQUETE     opcional: 'apps/api' (por defecto), 'apps/web', 'packages/compartido' o 'e2e'
 //   TESTS       archivos de test, relativos al paquete
+//               Con 'e2e' cada uno es una expresión regular, y debe elegir un solo archivo: 'formularios.spec.ts' también
+//               elige 'envio-formularios.spec.ts'. Para evitarlo: '(?<!envio-)formularios.spec.ts'
 //   MUTACIONES  [{ nombre, cambios: [{ archivo, original, mutado }], esperados }]
 //               archivo: relativo al paquete · original: debe aparecer una sola vez; se aplican en orden
 //               esperados: cada texto debe estar en el título de algún test que falle
