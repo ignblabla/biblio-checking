@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.11** · Fecha: 2026-12-28 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08) · Deriva de: `spec.md` v0.4 y `plan.md` v0.10
+> Estado: **v0.12** · Fecha: 2026-12-28 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.10
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -149,6 +149,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde, también con la biblioteca ajena, sin salas, cargando y sin conexión.
 - **Nota de T-F02-07:** al restablecer la demo, las salas y los puestos cambian de id. Una página de sala abierta desde antes recibe
   404: se trata como cualquier recurso que ya no existe (D-F02-17). Vale también para 10, 11 y 12.
+- **Nota de T-F02-08:** `servicios/catalogo.ts` hace todas sus peticiones con `fetchConLimite`: es quien pone los 6 y los 15
+  segundos, no el hook.
 - **Commit:** `feat: ver una biblioteca y sus salas en la web`
 
 ### T-F02-10 · Web: crear, renombrar y eliminar salas · 🤖 · RF
@@ -159,6 +161,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde, y el foco comprobado al confirmar, al cancelar y con Escape. Mutaciones: no devolver el
   foco, y permitir dos envíos.
 - **Nota de T-F02-04:** un `DELETE` sin cuerpo no debe enviar `Content-Type: application/json`: Fastify lo rechaza con 400.
+- **Nota de T-F02-08:** los campos de sala y de puestos llevan `autocompletar: 'off'`; los números, `tipo: 'numero'`, que sigue
+  siendo texto. La 11 lo convierte dentro de `validar`.
 - **Commit:** `feat: gestionar las salas en la web`
 
 ### T-F02-11 · Web: puestos · 🤖 · RF
@@ -181,6 +185,9 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde, también con el navegador en otra zona horaria; el error de un día aparece junto a ese
   día y el foco va a él.
 - **Nota de T-F02-06:** se envían solo los días que abren, y `[]` si cierra los siete.
+- **Nota de T-F02-08:** el resumen de errores, el botón y la región de estado se extraen de `Formulario`, para no escribirlos dos
+  veces. El error y el foco de un día van al control cuyo `name` es `dia-N`. React no actualiza el `defaultValue` de un `<select>`
+  que ya está en la página: antes de empezar se decide si, tras guardar, se vuelve a la biblioteca o el usuario se queda.
 - **Commit:** `feat: cambiar el horario de una biblioteca en la web`
 
 ### T-F02-13 · Recorridos E2E, accesibilidad y anchos · 🤖 · RNF
