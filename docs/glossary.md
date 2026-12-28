@@ -1,7 +1,7 @@
 # Glosario
 
 > Lenguaje común del proyecto SitioLibre. Un concepto = una palabra = un identificador.
-> Estado: v0.8 (F02) · Si un término de una spec o del código no está aquí, se añade aquí primero.
+> Estado: v0.9 (F02) · Si un término de una spec o del código no está aquí, se añade aquí primero.
 > Identificadores: sin tildes ni ñ; en forma base y en singular (las mayúsculas y separadores se fijan en CLAUDE.md, M3).
 > "(provisional, F0X)": término de una feature futura; su definición se confirmará en la spec de esa feature.
 
@@ -31,6 +31,7 @@
 | Término | Definición | Identificador | Evitar / no confundir con |
 |---|---|---|---|
 | Catálogo | Conjunto de salas, puestos y horario de una biblioteca, que gestiona su administrador. | `catalogo` | No es el catálogo de libros (no-objetivo). |
+| Restablecimiento | Vuelta automática del catálogo de demo a su estado inicial, una hora después del primer cambio. Solo ocurre en la demo pública. | `restablecimiento` | No confundir con *datos iniciales* (lo que se carga) ni con recuperar una contraseña. |
 | Biblioteca | Edificio o centro con dirección, horario y zona horaria propios, que contiene una o varias salas. | `biblioteca` | Evitar "centro", "sede". |
 | Sala | Espacio dentro de una biblioteca que agrupa puestos. | `sala` | No es una reserva de sala completa: solo se reservan puestos (no-objetivo). |
 | Fila | Grupo de puestos de una sala que comparten letra, de la A a la Z sin Ñ. Los puestos de una fila están uno al lado de otro. | `fila` | No confundir con las filas de una tabla ni con la *lista de espera*. |
