@@ -1,5 +1,5 @@
 import { type Route, expect, test as base } from '@playwright/test';
-import { ListaBibliotecas } from 'compartido/administracion';
+import { DetalleBiblioteca, DetalleSala, ListaBibliotecas } from 'compartido/administracion';
 import { CuentaDemo, type Rol } from 'compartido/cuentas';
 import { type CampoError, type CodigoError, RespuestaError } from 'compartido/errores';
 import { RespuestaSalud } from 'compartido/salud';
@@ -40,6 +40,8 @@ const OPERACIONES = [
   'POST /api/auth/update-user',
   'POST /api/auth/change-password',
   'GET /api/administracion/bibliotecas',
+  'GET /api/administracion/bibliotecas/:id',
+  'GET /api/administracion/bibliotecas/:id/salas/:idSala',
   'GET /api/cuentas-demo',
 ] as const;
 
@@ -68,15 +70,29 @@ function crearError({ estado, ...error }: ErrorSimulado): Respuesta {
   };
 }
 
-function esOperacion(texto: string): texto is Operacion {
-  return OPERACIONES.some((operacion) => operacion === texto);
+/** Operación de una petición, con los valores de sus parámetros (`:id`), en orden. `undefined`: no está simulada. */
+function buscarOperacion(texto: string): { operacion: Operacion; ids: string[] } | undefined {
+  for (const operacion of OPERACIONES) {
+    const partes = new RegExp(`^${operacion.replace(/:\w+/g, '([^/]+)')}$`).exec(texto);
+    if (partes !== null) return { operacion, ids: partes.slice(1) };
+  }
+  return undefined;
 }
+
+const NO_ENCONTRADO: ErrorSimulado = {
+  estado: 404,
+  codigo: 'NO_ENCONTRADO',
+  mensaje: 'Recurso no encontrado',
+};
 
 export class ApiSimulada {
   tieneSesion = false;
   usuario = { ...USUARIO };
   /** Bibliotecas asignadas al usuario. */
   bibliotecas: ListaBibliotecas = [];
+  /** Lo que se puede abrir. Lo demás, sea ajeno o no exista, responde el mismo 404. */
+  detalles: DetalleBiblioteca[] = [];
+  salas: DetalleSala[] = [];
   /** `null`, como fuera de la demo: la ruta no existe (CA-F01-07.3). */
   cuentasDemo: CuentaDemo[] | null = null;
   /** Peticiones recibidas, en orden. */
@@ -125,17 +141,21 @@ export class ApiSimulada {
 
   async responder(route: Route): Promise<void> {
     const peticion = route.request();
-    const operacion = `${peticion.method()} ${new URL(peticion.url()).pathname}`;
-    if (!esOperacion(operacion)) {
-      this.noPrevistas.push(operacion);
+    const texto = `${peticion.method()} ${new URL(peticion.url()).pathname}`;
+    const encontrada = buscarOperacion(texto);
+    if (encontrada === undefined) {
+      this.noPrevistas.push(texto);
       return route.abort();
     }
+    const { operacion, ids } = encontrada;
     this.peticiones.push(operacion);
 
     // La respuesta se decide al recibir la petición: p. ej. la sesión deja de existir antes de que llegue la del cierre.
     const fallo = this.#fallos.get(operacion);
     const respuesta =
-      fallo === undefined ? this.#procesar(operacion, route) : this.#crearFallo(operacion, fallo);
+      fallo === undefined
+        ? this.#procesar(operacion, ids, route)
+        : this.#crearFallo(operacion, fallo);
     await this.#retenciones.get(operacion);
     return respuesta === null ? route.abort('connectionrefused') : route.fulfill(respuesta);
   }
@@ -150,13 +170,15 @@ export class ApiSimulada {
     > = {
       'GET /api/salud': RespuestaSalud,
       'GET /api/administracion/bibliotecas': ListaBibliotecas,
+      'GET /api/administracion/bibliotecas/:id': DetalleBiblioteca,
+      'GET /api/administracion/bibliotecas/:id/salas/:idSala': DetalleSala,
       'GET /api/cuentas-demo': CuentaDemo.array(),
     };
     expect(esquemas[operacion]?.safeParse(fallo.cuerpoNoValido).success).toBe(false);
     return { status: 200, json: fallo.cuerpoNoValido };
   }
 
-  #procesar(operacion: Operacion, route: Route): Respuesta {
+  #procesar(operacion: Operacion, [id, idSala]: readonly string[], route: Route): Respuesta {
     switch (operacion) {
       case 'GET /api/salud':
         return {
@@ -186,9 +208,23 @@ export class ApiSimulada {
         return { status: 200, json: { user: this.usuario } };
       case 'GET /api/administracion/bibliotecas':
         return { status: 200, json: ListaBibliotecas.parse(this.bibliotecas) };
+      case 'GET /api/administracion/bibliotecas/:id': {
+        const detalle = this.detalles.find((biblioteca) => biblioteca.id === id);
+        return detalle === undefined
+          ? crearError(NO_ENCONTRADO)
+          : { status: 200, json: DetalleBiblioteca.parse(detalle) };
+      }
+      case 'GET /api/administracion/bibliotecas/:id/salas/:idSala': {
+        const sala = this.salas.find(
+          ({ biblioteca, ...propia }) => biblioteca.id === id && propia.id === idSala,
+        );
+        return sala === undefined
+          ? crearError(NO_ENCONTRADO)
+          : { status: 200, json: DetalleSala.parse(sala) };
+      }
       case 'GET /api/cuentas-demo':
         return this.cuentasDemo === null
-          ? crearError({ estado: 404, codigo: 'NO_ENCONTRADO', mensaje: 'Recurso no encontrado' })
+          ? crearError(NO_ENCONTRADO)
           : { status: 200, json: CuentaDemo.array().parse(this.cuentasDemo) };
     }
   }

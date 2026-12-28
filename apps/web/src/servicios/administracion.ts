@@ -4,7 +4,7 @@ import { fetchConLimite } from './peticion.ts';
 import { repetirConsultaSesion } from './sesion.ts';
 
 /** La API ha rechazado la petición porque la sesión o el rol ya no son los que conoce la web. */
-function esRechazoDeSesion(cuerpo: unknown): boolean {
+export function esRechazoDeSesion(cuerpo: unknown): boolean {
   const respuesta = RespuestaError.safeParse(cuerpo);
   if (!respuesta.success) return false;
   const { codigo } = respuesta.data.error;

@@ -1,6 +1,8 @@
 import type { ListaBibliotecas } from 'compartido/administracion';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { listarBibliotecas } from '../servicios/administracion.ts';
+import { formarRutaBiblioteca } from '../servicios/navegacion.ts';
 import { MENSAJE_SIN_CONEXION } from '../servicios/peticion.ts';
 import estilos from './BibliotecasAsignadas.module.css';
 import { BotonReintentar } from './BotonReintentar.tsx';
@@ -38,7 +40,9 @@ export function VistaBibliotecas({
         <ul role="list" className={estilos.lista}>
           {bibliotecas.map(({ id, nombre }) => (
             <li key={id}>
-              <Tejuelo>{nombre}</Tejuelo>
+              <Link to={formarRutaBiblioteca(id)} className={estilos.enlace}>
+                <Tejuelo>{nombre}</Tejuelo>
+              </Link>
             </li>
           ))}
         </ul>

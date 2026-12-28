@@ -1,0 +1,171 @@
+import { type Page, expect } from '@playwright/test';
+import { ApiSimulada } from './api-simulada.ts';
+import { CENTRAL, formarRuta, SALA_LECTURA } from './catalogo-de-prueba.ts';
+import {
+  encabezado,
+  enlaceAdministracion,
+  iniciarSesion,
+  leerCuentaDemo,
+  test,
+} from './cuentas-de-prueba.ts';
+
+// Catálogo de F02 con la API real y los datos iniciales. Solo lee: los demás tests ven el mismo catálogo.
+// Una biblioteca ajena no se puede abrir aquí, porque la API nunca revela su id: que responde lo mismo que una que no existe
+// lo prueba la matriz de permisos de la API (CA-RNF-F02-01.1).
+
+const NO_EXISTE = '00000000-0000-4000-8000-000000000000';
+const AVISO_DEMO =
+  'Esta es una demo: el catálogo se restablece solo, como mucho una hora después de un cambio.';
+
+const contenido = (page: Page) => page.getByRole('main');
+
+async function abrirAdministracion(page: Page): Promise<void> {
+  await iniciarSesion(page, await leerCuentaDemo(page, 'Administrador'));
+  await enlaceAdministracion(page).click();
+  await expect(encabezado(page)).toHaveText('Administración');
+}
+
+async function seguirEnlace(page: Page, nombre: string): Promise<void> {
+  await contenido(page).getByRole('link', { name: nombre, exact: true }).click();
+  await expect(encabezado(page)).toHaveText(nombre);
+}
+
+/** Códigos seguidos de una fila: `A-01` a `A-12`. */
+const listarCodigos = (fila: string, ultimo: number) =>
+  Array.from({ length: ultimo }, (_, i) => `${fila}-${String(i + 1).padStart(2, '0')}`);
+
+test.describe('RF-F02-01 y RF-F02-04 · Ver el catálogo', () => {
+  test('CA-F02-01.1, CA-F02-01.2, CA-F02-04.1, CA-F02-07.1, CA-F02-07.4: desde la administración se abren Central y su Sala de lectura, con sus datos', async ({
+    page,
+  }) => {
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Central');
+
+    await expect(contenido(page).getByText(AVISO_DEMO, { exact: true })).toBeVisible();
+    await expect(page.getByRole('term')).toHaveText([
+      'Dirección',
+      'Zona horaria',
+      'Lunes',
+      'Martes',
+      'Miércoles',
+      'Jueves',
+      'Viernes',
+      'Sábado',
+      'Domingo',
+    ]);
+    await expect(page.getByRole('definition')).toHaveText([
+      'Calle del Marcapáginas, 12, Madrid',
+      'Europe/Madrid',
+      ...Array<string>(5).fill('De 08:00 a 21:00'),
+      'De 09:00 a 14:00',
+      'Cerrado',
+    ]);
+    const salas = contenido(page).locator('section').filter({ hasText: 'Salas' });
+    await expect(salas.getByRole('link')).toHaveText(['Sala de lectura', 'Sala silenciosa']);
+    await expect(salas.getByRole('listitem').getByRole('paragraph')).toHaveText([
+      '32 puestos, 31 habilitados',
+      '12 puestos, 11 habilitados',
+    ]);
+
+    await seguirEnlace(page, 'Sala de lectura');
+    await expect(contenido(page).getByText(AVISO_DEMO, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+      'Fila A',
+      'Fila B',
+      'Fila C',
+    ]);
+    const puestos = contenido(page).locator('section').getByRole('listitem');
+    await expect(puestos).toHaveText([
+      ...listarCodigos('A', 12),
+      ...listarCodigos('B', 12).map((codigo) =>
+        codigo === 'B-07' ? 'B-07 Deshabilitado' : codigo,
+      ),
+      ...listarCodigos('C', 8),
+    ]);
+  });
+
+  test('CA-F02-06.3 (se muestra): Norte cierra a las 24:00', async ({ page }) => {
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Norte');
+    await expect(page.getByRole('definition').filter({ hasText: 'De 09:00 a 24:00' })).toHaveCount(
+      7,
+    );
+  });
+
+  test('CA-F02-01.4: una biblioteca o una sala que no existen, o con el id mal escrito, muestran "Página no encontrada"', async ({
+    page,
+  }) => {
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Central');
+    const { pathname: rutaCentral } = new URL(page.url());
+
+    for (const ruta of [
+      `/administracion/bibliotecas/${NO_EXISTE}`,
+      `/administracion/bibliotecas/abc`,
+      `${rutaCentral}/salas/${NO_EXISTE}`,
+      `${rutaCentral}/salas/abc`,
+    ]) {
+      await page.goto(ruta);
+      await expect(encabezado(page), ruta).toHaveText('Página no encontrada');
+    }
+    // Control: la misma biblioteca, sin la sala, sí se abre.
+    await page.goto(rutaCentral);
+    await expect(encabezado(page)).toHaveText('Central');
+  });
+});
+
+test.describe('D-F01-16 · API simulada', () => {
+  type Respuesta = { estado: number; cuerpo: unknown };
+
+  const pedir = (page: Page, ruta: string): Promise<Respuesta> =>
+    page.evaluate(async (direccion) => {
+      const respuesta = await fetch(`/api${direccion}`);
+      return { estado: respuesta.status, cuerpo: (await respuesta.json()) as unknown };
+    }, ruta);
+
+  /** Sin los valores que cambian en cada base de datos o petición. */
+  const quitarIds = (valor: unknown): unknown =>
+    JSON.parse(
+      JSON.stringify(valor, (clave, contenido: unknown) =>
+        clave === 'id' || clave === 'idPeticion' ? '(id)' : contenido,
+      ),
+    );
+
+  test('D-F01-16: una biblioteca, una sala y un 404 son iguales en la API real y en la simulada', async ({
+    page,
+    otroDispositivo,
+  }) => {
+    const simulada = new ApiSimulada();
+    simulada.tieneSesion = true;
+    simulada.detalles = [CENTRAL];
+    simulada.salas = [SALA_LECTURA];
+    await otroDispositivo.route('**/api/**', (route) => simulada.responder(route));
+    await otroDispositivo.goto('/');
+
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Central');
+    const rutaCentral = new URL(page.url()).pathname;
+    await seguirEnlace(page, 'Sala de lectura');
+    const rutaSala = new URL(page.url()).pathname;
+
+    const reales = [];
+    for (const ruta of [rutaCentral, rutaSala, `/administracion/bibliotecas/${NO_EXISTE}`]) {
+      reales.push(await pedir(page, ruta));
+    }
+    const simuladas = [];
+    for (const ruta of [
+      formarRuta(CENTRAL),
+      formarRuta(CENTRAL, SALA_LECTURA),
+      formarRuta({ id: NO_EXISTE }),
+    ]) {
+      simuladas.push(await pedir(otroDispositivo, ruta));
+    }
+
+    expect(reales.map(({ estado }) => estado)).toEqual([200, 200, 404]);
+    expect(quitarIds(simuladas)).toEqual(quitarIds(reales));
+    // Las simuladas las ha respondido `ApiSimulada`, y ninguna ha llegado a la API real.
+    expect(simulada.contar('GET /api/administracion/bibliotecas/:id')).toBe(2);
+    expect(simulada.contar('GET /api/administracion/bibliotecas/:id/salas/:idSala')).toBe(1);
+    expect(simulada.noPrevistas).toEqual([]);
+  });
+});

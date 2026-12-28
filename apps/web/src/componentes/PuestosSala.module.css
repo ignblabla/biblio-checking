@@ -1,0 +1,43 @@
+/* Primero el móvil: el nombre de la fila encima de sus puestos (D-F10-06). */
+.fila {
+  padding-block: 0.75rem;
+}
+
+.fila + .fila {
+  border-block-start: 1px solid var(--color-linea);
+}
+
+.fila h3 {
+  margin-block: 0 0.5rem;
+}
+
+.puestos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Todos los códigos miden lo mismo, y los puestos quedan en columnas (D-F10-05). */
+  font-variant-numeric: tabular-nums;
+}
+
+.puestos li {
+  max-width: 100%;
+}
+
+.deshabilitado {
+  font-weight: 400;
+}
+
+@media (min-width: 48rem) {
+  .fila {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .fila h3 {
+    margin: 0;
+  }
+}

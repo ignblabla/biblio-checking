@@ -41,15 +41,17 @@ function RedireccionInicioSesion() {
  * comprueba cada petición (RNF-F01-04). Las redirecciones sustituyen la entrada del historial.
  *
  * El encabezado se pinta siempre, también con el aviso de la sesión (CA-RNF-F01-06.2), y en la misma posición: al pasar
- * del aviso al contenido es el mismo `h1`, así que ni pierde el foco ni lo roba.
+ * del aviso al contenido es el mismo `h1`, así que ni pierde el foco ni lo roba. `migas` va encima, y solo con permiso.
  */
 export function RutaProtegida({
   titulo,
   rol,
+  migas,
   children,
 }: {
   titulo: string;
   rol?: Rol;
+  migas?: ReactNode;
   children?: ReactNode;
 }) {
   const { sesion, reintentar } = useSesion();
@@ -61,6 +63,7 @@ export function RutaProtegida({
   const tienePermiso = acceso !== 'sin_permiso';
   return (
     <Pagina>
+      {acceso === 'permitido' ? migas : null}
       <EncabezadoPagina titulo={tienePermiso ? titulo : 'No tienes permiso'} />
       {sesion.estado === 'comprobando' || sesion.estado === 'error' ? (
         <AvisoSesion sesion={sesion} reintentar={reintentar} />

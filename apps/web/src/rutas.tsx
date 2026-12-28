@@ -1,18 +1,22 @@
 import { createBrowserRouter, Outlet } from 'react-router';
 import { NavegacionPrincipal } from './componentes/NavegacionPrincipal.tsx';
 import { PaginaAdministracion } from './paginas/PaginaAdministracion.tsx';
+import { PaginaBiblioteca } from './paginas/PaginaBiblioteca.tsx';
 import { PaginaInicio } from './paginas/PaginaInicio.tsx';
 import { PaginaInicioSesion } from './paginas/PaginaInicioSesion.tsx';
 import { PaginaNoEncontrada } from './paginas/PaginaNoEncontrada.tsx';
 import { PaginaPerfil } from './paginas/PaginaPerfil.tsx';
 import { PaginaRegistro } from './paginas/PaginaRegistro.tsx';
+import { PaginaSala } from './paginas/PaginaSala.tsx';
 import {
   anotarNavegacion,
   RUTA_ADMINISTRACION,
+  RUTA_BIBLIOTECA,
   RUTA_INICIO,
   RUTA_INICIO_SESION,
   RUTA_PERFIL,
   RUTA_REGISTRO,
+  RUTA_SALA,
 } from './servicios/navegacion.ts';
 
 function Estructura() {
@@ -34,6 +38,8 @@ export const router = createBrowserRouter([
       { path: RUTA_INICIO_SESION, element: <PaginaInicioSesion /> },
       { path: RUTA_PERFIL, element: <PaginaPerfil /> },
       { path: RUTA_ADMINISTRACION, element: <PaginaAdministracion /> },
+      { path: RUTA_BIBLIOTECA, element: <PaginaBiblioteca /> },
+      { path: RUTA_SALA, element: <PaginaSala /> },
       { path: '*', element: <PaginaNoEncontrada /> },
     ],
   },

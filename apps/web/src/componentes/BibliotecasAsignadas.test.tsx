@@ -1,16 +1,19 @@
 import type { ListaBibliotecas } from 'compartido/administracion';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { VistaBibliotecas } from './BibliotecasAsignadas.tsx';
 import { Tejuelo } from './Tejuelo.tsx';
 
 function pintar(bibliotecas: ListaBibliotecas | null | undefined, esReintento = false): string {
   return renderToStaticMarkup(
-    <VistaBibliotecas
-      bibliotecas={bibliotecas}
-      esReintento={esReintento}
-      reintentar={() => undefined}
-    />,
+    <MemoryRouter>
+      <VistaBibliotecas
+        bibliotecas={bibliotecas}
+        esReintento={esReintento}
+        reintentar={() => undefined}
+      />
+    </MemoryRouter>,
   );
 }
 
@@ -37,9 +40,15 @@ describe('VistaBibliotecas', () => {
     expect(tieneBoton(html)).toBe(false);
   });
 
-  it('CA-F10-01.2 (marcado): cada nombre va en su propio tejuelo', () => {
-    expect(listarElementos(pintar(BIBLIOTECAS))).toEqual(
-      ['Central', 'Norte'].map((nombre) => renderToStaticMarkup(<Tejuelo>{nombre}</Tejuelo>)),
+  it('CA-F10-01.2 (marcado), RF-F02-01: cada nombre va en su propio tejuelo, dentro del enlace a su biblioteca', () => {
+    const enlaces = listarElementos(pintar(BIBLIOTECAS)).map((elemento) =>
+      /^<a [^>]*href="([^"]*)"[^>]*>(.*)<\/a>$/.exec(elemento)?.slice(1),
+    );
+    expect(enlaces).toEqual(
+      BIBLIOTECAS.map(({ id, nombre }) => [
+        `/administracion/bibliotecas/${id}`,
+        renderToStaticMarkup(<Tejuelo>{nombre}</Tejuelo>),
+      ]),
     );
   });
 

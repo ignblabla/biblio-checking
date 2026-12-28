@@ -1,5 +1,12 @@
 import { type Page, expect } from '@playwright/test';
-import { type ApiSimulada, USUARIO } from './api-simulada.ts';
+import { type ApiSimulada, type Operacion, USUARIO } from './api-simulada.ts';
+import {
+  CENTRAL,
+  CENTRAL_LARGA,
+  formarRuta,
+  NOMBRE_LARGO,
+  SALA_LARGA,
+} from './catalogo-de-prueba.ts';
 import { biblioteca, botonCierre, encabezado, enlaceInicioSesion } from './cuentas-de-prueba.ts';
 
 // Páginas y estados de la web con la API simulada, comunes a accesibilidad.spec.ts y estilo-paginas.spec.ts.
@@ -17,6 +24,13 @@ const REVISA_LOS_DATOS = 'Revisa los datos marcados';
 // De la web actual: no los fijan ni la spec ni el plan.
 const NOMBRE_GUARDADO = 'Nombre guardado';
 const CUENTAS_DEMO = 'Cuentas de demo';
+// De la spec y del plan de F02 (D-F02-21):
+const NO_ENCONTRADA = 'Página no encontrada';
+const DIRECCION_INEXISTENTE = 'La dirección que has abierto no existe.';
+const SIN_SALAS = 'Esta biblioteca no tiene salas';
+const SIN_PUESTOS = 'Esta sala no tiene puestos';
+const CARGANDO_BIBLIOTECA = 'Cargando la biblioteca…';
+const CARGANDO_SALA = 'Cargando la sala…';
 
 export const CLAVE = 'una clave de prueba';
 
@@ -58,6 +72,34 @@ const sinConsultaBibliotecas = (api: ApiSimulada) => {
   api.fallar('GET /api/administracion/bibliotecas', 'sin_conexion');
 };
 
+const RUTA_CENTRAL = formarRuta(CENTRAL);
+const RUTA_SALA = formarRuta(CENTRAL, SALA_LARGA);
+const CONSULTA_BIBLIOTECA = 'GET /api/administracion/bibliotecas/:id';
+const CONSULTA_SALA = 'GET /api/administracion/bibliotecas/:id/salas/:idSala';
+
+/** Con los nombres más largos y dos filas de 30 puestos: lo que más ocupa. */
+const conCatalogo = (api: ApiSimulada) => {
+  api.tieneSesion = true;
+  api.detalles = [CENTRAL_LARGA];
+  api.salas = [SALA_LARGA];
+};
+
+const conCatalogoVacio = (api: ApiSimulada) => {
+  api.tieneSesion = true;
+  api.detalles = [{ ...CENTRAL, horario: [], salas: [] }];
+  api.salas = [{ ...SALA_LARGA, puestos: [] }];
+};
+
+const conConsultaRetenida = (operacion: Operacion) => (api: ApiSimulada) => {
+  conCatalogo(api);
+  api.retener(operacion);
+};
+
+const sinConsulta = (operacion: Operacion) => (api: ApiSimulada) => {
+  conCatalogo(api);
+  api.fallar(operacion, 'sin_conexion');
+};
+
 // --- Esperas: el texto que define cada estado -------------------------------------------------------------------------
 
 /** La API ha respondido que no hay sesión: la navegación ya está completa. */
@@ -90,6 +132,21 @@ async function esperarReintentar(page: Page): Promise<void> {
 
 const esperarTexto = (texto: string) => (page: Page) =>
   expect(page.getByRole('main').getByText(texto, { exact: true })).toBeVisible();
+
+async function esperarBiblioteca(page: Page): Promise<void> {
+  await expect(page.getByRole('definition')).toHaveCount(9);
+  await expect(page.getByRole('link', { name: NOMBRE_LARGO })).toBeVisible();
+}
+
+async function esperarSala(page: Page): Promise<void> {
+  await esperarTexto('B-30')(page);
+  await esperarTexto('A-30 Deshabilitado')(page);
+}
+
+async function esperarNoEncontrada(page: Page): Promise<void> {
+  await expect(encabezado(page)).toHaveText(NO_ENCONTRADA);
+  await esperarEstado(DIRECCION_INEXISTENTE)(page);
+}
 
 // ----------------------------------------------------------------------------------------------------------------------
 
@@ -265,6 +322,66 @@ export const ESTADOS: readonly EstadoPagina[] = [
     esperar: (page) => expect(encabezado(page)).toHaveText('No tienes permiso'),
   },
   {
+    nombre: 'biblioteca con nombres largos',
+    ruta: RUTA_CENTRAL,
+    preparar: conCatalogo,
+    esperar: esperarBiblioteca,
+  },
+  {
+    nombre: 'biblioteca sin salas y siempre cerrada',
+    ruta: RUTA_CENTRAL,
+    preparar: conCatalogoVacio,
+    esperar: esperarTexto(SIN_SALAS),
+  },
+  {
+    nombre: 'biblioteca mientras se carga',
+    ruta: RUTA_CENTRAL,
+    preparar: conConsultaRetenida(CONSULTA_BIBLIOTECA),
+    esperar: esperarEstado(CARGANDO_BIBLIOTECA),
+  },
+  {
+    nombre: 'biblioteca sin conexión',
+    ruta: RUTA_CENTRAL,
+    preparar: sinConsulta(CONSULTA_BIBLIOTECA),
+    esperar: esperarReintentar,
+  },
+  {
+    nombre: 'biblioteca no encontrada',
+    ruta: RUTA_CENTRAL,
+    preparar: conSesion,
+    esperar: esperarNoEncontrada,
+  },
+  {
+    nombre: 'sala con filas de 30 puestos',
+    ruta: RUTA_SALA,
+    preparar: conCatalogo,
+    esperar: esperarSala,
+  },
+  {
+    nombre: 'sala sin puestos',
+    ruta: RUTA_SALA,
+    preparar: conCatalogoVacio,
+    esperar: esperarTexto(SIN_PUESTOS),
+  },
+  {
+    nombre: 'sala mientras se carga',
+    ruta: RUTA_SALA,
+    preparar: conConsultaRetenida(CONSULTA_SALA),
+    esperar: esperarEstado(CARGANDO_SALA),
+  },
+  {
+    nombre: 'sala sin conexión',
+    ruta: RUTA_SALA,
+    preparar: sinConsulta(CONSULTA_SALA),
+    esperar: esperarReintentar,
+  },
+  {
+    nombre: 'sala no encontrada',
+    ruta: RUTA_SALA,
+    preparar: conSesion,
+    esperar: esperarNoEncontrada,
+  },
+  {
     nombre: 'página no encontrada',
     ruta: '/no-existe',
     preparar: sinSesion,
@@ -372,7 +489,7 @@ export const PAGINAS: readonly Pagina[] = [
     enlace: 'Administración',
     preparar: conBibliotecas,
     esperar: esperarBibliotecas,
-    paradas: NAVEGACION_ADMINISTRADOR,
+    paradas: [...NAVEGACION_ADMINISTRADOR, 'enlace Central', 'enlace Norte'],
   },
   {
     nombre: 'administración sin conexión',
@@ -390,6 +507,36 @@ export const PAGINAS: readonly Pagina[] = [
     preparar: comoEstudiante,
     esperar: (page) => expect(botonCierre(page)).toBeVisible(),
     paradas: NAVEGACION_ESTUDIANTE,
+  },
+  {
+    nombre: 'biblioteca',
+    ruta: RUTA_CENTRAL,
+    titulo: 'Central',
+    preparar: conCatalogo,
+    esperar: esperarBiblioteca,
+    paradas: [
+      ...NAVEGACION_ADMINISTRADOR,
+      // El de las migas.
+      'enlace Administración',
+      `enlace ${NOMBRE_LARGO}`,
+      'enlace X',
+    ],
+  },
+  {
+    nombre: 'biblioteca no encontrada',
+    ruta: RUTA_CENTRAL,
+    titulo: NO_ENCONTRADA,
+    preparar: conSesion,
+    esperar: esperarNoEncontrada,
+    paradas: [...NAVEGACION_ADMINISTRADOR, 'enlace Ir a la página de inicio'],
+  },
+  {
+    nombre: 'sala',
+    ruta: RUTA_SALA,
+    titulo: NOMBRE_LARGO,
+    preparar: conCatalogo,
+    esperar: esperarSala,
+    paradas: [...NAVEGACION_ADMINISTRADOR, 'enlace Administración', 'enlace Central'],
   },
   {
     nombre: 'página no encontrada',

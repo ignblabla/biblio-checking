@@ -18,3 +18,16 @@
 .lista li + li {
   border-block-start: 1px solid var(--color-linea);
 }
+
+/* Mide lo mismo que su tejuelo, más de los 24 px de un enlace suelto (RNF-F10-05). */
+.enlace {
+  display: inline-block;
+  max-width: 100%;
+}
+
+/* El tejuelo tiene su propio color, y el subrayado de un enlace no llega a una caja `inline-block`: aquí los recupera, para que
+   se vea que es un enlace (D-F10-03). */
+.enlace > span {
+  color: inherit;
+  text-decoration: underline;
+}

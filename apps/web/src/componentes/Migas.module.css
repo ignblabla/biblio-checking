@@ -1,0 +1,38 @@
+.migas {
+  margin-block-end: 0.5rem;
+}
+
+.lista {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+/* Tras la barra, el texto que lee el lector de pantalla: ninguno. */
+.lista li:not(:last-child)::after {
+  content: '›' / '';
+  padding-inline: 0.5rem;
+}
+
+/* Un nombre largo se parte en lugar de ensanchar la página. */
+.enlace,
+.actual {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Alto de los enlaces de navegación (RNF-F10-05). */
+.enlace {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--alto-control);
+}

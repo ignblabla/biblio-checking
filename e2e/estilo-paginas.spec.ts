@@ -18,7 +18,16 @@ import {
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 
 /** Escritas aquí, y no sacadas de estados.ts: si allí faltara una página, los recorridos fallan. */
-const RUTAS = ['/', '/registro', '/iniciar-sesion', '/perfil', '/administracion', '/no-existe'];
+const RUTAS = [
+  '/',
+  '/registro',
+  '/iniciar-sesion',
+  '/perfil',
+  '/administracion',
+  '/administracion/bibliotecas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01',
+  '/administracion/bibliotecas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01/salas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7b01',
+  '/no-existe',
+];
 
 /** La página de inicio no está en ESTADOS. Su texto llega después que la sesión. */
 const INICIO: readonly EstadoPagina[] = PAGINAS.filter(({ ruta }) => ruta === '/').map(
@@ -30,7 +39,7 @@ const INICIO: readonly EstadoPagina[] = PAGINAS.filter(({ ruta }) => ruta === '/
     },
   }),
 );
-const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 20 };
+const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 30 };
 
 /** Todo lo que se puede pulsar o rellenar. */
 const CONTROLES = 'a[href], button, input, select, textarea, summary, [tabindex="0"]';
@@ -487,7 +496,7 @@ test.describe('RNF-F10-03 · Foco visible', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await recorrer(page, { estados: PAGINAS, total: 9 }, async (pagina) => {
+    await recorrer(page, { estados: PAGINAS, total: 12 }, async (pagina) => {
       await navegarConTeclado(page, pagina);
       const fallos = await revisarContorno(page, encabezado(page));
       return { medidos: [pagina.titulo], problemas: fallos.map((fallo) => `encabezado: ${fallo}`) };

@@ -1,0 +1,51 @@
+/* Las horas quedan en columnas (D-F10-05). */
+.horario {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Una fila por sala, con las líneas y las columnas de Datos. */
+.salas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.salas li {
+  padding-block: 0.75rem;
+}
+
+.salas li + li {
+  border-block-start: 1px solid var(--color-linea);
+}
+
+/* Enlace suelto: al menos 24 × 24 px, también con un nombre de una letra (RNF-F10-05). */
+.enlace {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.5rem;
+  max-width: 100%;
+  padding-block: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.recuento {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .salas {
+    display: grid;
+    grid-template-columns: var(--ancho-etiquetas) minmax(0, var(--ancho-campos));
+  }
+
+  .salas li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+  }
+
+  .salas li > div {
+    padding-inline-end: 1rem;
+  }
+}
