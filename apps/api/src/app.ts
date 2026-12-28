@@ -40,7 +40,10 @@ export type OpcionesApp = {
   destinoLog?: DestinoLog;
   /** Solo para tests: carpeta de la web compilada. Por defecto, `apps/web/dist`. */
   rutaWeb?: string;
-  /** Solo para tests: reloj del límite de inicio de sesión (D-F01-05). Por defecto, la hora actual. */
+  /**
+   * Solo para tests: reloj del límite de inicio de sesión (D-F01-05) y del restablecimiento de la demo (D-F02-08). Por
+   * defecto, la hora actual.
+   */
   ahora?: () => Date;
 };
 
@@ -153,7 +156,14 @@ export function construirApp(config: Config, opciones: OpcionesApp = {}): Fastif
     opciones.ahora === undefined ? {} : { ahora: opciones.ahora },
   );
   montarAuth(app, auth, config.urlPublica);
-  registrarAdministracion(app, conexion, auth, config.esModoDemo, config.urlPublica);
+  registrarAdministracion(
+    app,
+    conexion,
+    auth,
+    config.esModoDemo,
+    config.urlPublica,
+    opciones.ahora,
+  );
   registrarCuentasDemo(app, config);
 
   return app;

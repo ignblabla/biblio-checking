@@ -21,6 +21,7 @@ import {
 import { crearDefinirCambio } from './cambios.ts';
 import { actualizarHorario } from './horario.ts';
 import { actualizarPuesto, crearPuestos, eliminarPuesto } from './puestos.ts';
+import { crearRestablecimiento } from './restablecimiento.ts';
 import { crearSala, eliminarSala, renombrarSala } from './salas.ts';
 import { listarBibliotecas, obtenerBiblioteca, obtenerSala } from './servicio.ts';
 
@@ -42,6 +43,9 @@ function responderNoEncontrado(request: FastifyRequest, reply: FastifyReply): Fa
  * Las rutas que cambian datos se declaran con `definirCambio`, que además bloquea la biblioteca y comprueba su asignación
  * (D-F02-03).
  *
+ * En la demo, cada petición restablece antes el catálogo si ha pasado una hora desde el primer cambio (D-F02-06). `ahora`
+ * es el reloj de ese plazo.
+ *
  * Los identificadores se validan en cada ruta, y no con un esquema, porque Fastify lo comprobaría antes que la sesión y
  * el rol.
  */
@@ -51,11 +55,19 @@ export function moduloAdministracion(
   auth: AuthSesion,
   esModoDemo: boolean,
   urlPublica: string,
+  ahora: () => Date = () => new Date(),
 ): void {
   modulo.decorateRequest('usuario', null);
   modulo.addHook('onRequest', crearComprobarOrigen(urlPublica));
   modulo.addHook('preHandler', crearRequerirSesion(auth));
   modulo.addHook('preHandler', requerirRol('administrador'));
+
+  const restablecimiento = esModoDemo ? crearRestablecimiento(conexion, ahora) : undefined;
+  if (restablecimiento !== undefined) {
+    modulo.addHook('preHandler', async () => {
+      await restablecimiento.restablecerSiVence();
+    });
+  }
 
   modulo.get('/bibliotecas', async (request) =>
     ListaBibliotecas.parse(await listarBibliotecas(conexion, obtenerUsuario(request).id)),
@@ -84,7 +96,7 @@ export function moduloAdministracion(
     },
   );
 
-  const definirCambio = crearDefinirCambio(modulo, conexion);
+  const definirCambio = crearDefinirCambio(modulo, conexion, restablecimiento);
 
   definirCambio('PUT', '/bibliotecas/:id/horario', (cambio, { cuerpo }) =>
     actualizarHorario(cambio, cuerpo),
@@ -123,10 +135,11 @@ export function registrarAdministracion(
   auth: AuthSesion,
   esModoDemo: boolean,
   urlPublica: string,
+  ahora?: () => Date,
 ): void {
   app.register(
     async (modulo) => {
-      moduloAdministracion(modulo, conexion, auth, esModoDemo, urlPublica);
+      moduloAdministracion(modulo, conexion, auth, esModoDemo, urlPublica, ahora);
     },
     { prefix: RUTA_ADMINISTRACION },
   );

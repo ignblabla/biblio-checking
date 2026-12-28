@@ -20,6 +20,7 @@ import {
   MENSAJE_NO_ENCONTRADO,
   MENSAJE_PETICION_NO_VALIDA,
 } from '../../plugins/errores.ts';
+import type { Restablecimiento } from './restablecimiento.ts';
 
 type Transaccion = Parameters<Parameters<ConexionBd['bd']['transaction']>[0]>[0];
 
@@ -87,10 +88,14 @@ export function validarDatos<T>(esquema: z.ZodType<T>, cuerpo: unknown): T {
  * Ejecuta una operación con la biblioteca bloqueada: los cambios de una misma biblioteca van de uno en uno, y los de
  * bibliotecas distintas no se esperan. La consulta que bloquea es la que comprueba la asignación.
  *
+ * En la demo, después se bloquea la fila de `restablecimiento_demo`, siempre en ese orden (D-F02-20): allí los cambios
+ * van todos de uno en uno.
+ *
  * `read committed` es necesario: tras esperar, las consultas de la operación deben ver lo que guardó el cambio anterior.
  */
 async function ejecutarCambio<T>(
   conexion: ConexionBd,
+  restablecimiento: Restablecimiento | undefined,
   administradorId: string,
   idBiblioteca: unknown,
   operacion: (cambio: CambioEnCurso) => Promise<T>,
@@ -106,6 +111,7 @@ async function ejecutarCambio<T>(
         .where(and(eq(asignacion.administradorId, administradorId), eq(biblioteca.id, id.data)))
         .for('no key update', { of: biblioteca });
       if (bloqueada === undefined) throw crearErrorNoEncontrado();
+      await restablecimiento?.anotarCambio(tx);
       return operacion(new CambioEnCurso(tx, bloqueada.id));
     },
     { isolationLevel: 'read committed' },
@@ -135,8 +141,14 @@ type PeticionCambio = { params: Record<string, string>; cuerpo: unknown };
  *
  * Un `ErrorCambio` se responde como rechazo. Cualquier otro error sigue hasta el manejador común: `500`, con el log de
  * lista cerrada (D-F00-06).
+ *
+ * `restablecimiento` solo existe en la demo (D-F02-06).
  */
-export function crearDefinirCambio(modulo: FastifyInstance, conexion: ConexionBd) {
+export function crearDefinirCambio(
+  modulo: FastifyInstance,
+  conexion: ConexionBd,
+  restablecimiento: Restablecimiento | undefined,
+) {
   return function definirCambio(
     metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     ruta: `/bibliotecas/:id${string}`,
@@ -150,6 +162,7 @@ export function crearDefinirCambio(modulo: FastifyInstance, conexion: ConexionBd
         try {
           const creado = await ejecutarCambio(
             conexion,
+            restablecimiento,
             obtenerUsuario(request).id,
             params.id,
             (cambio) => operacion(cambio, { params, cuerpo }),

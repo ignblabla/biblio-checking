@@ -8,11 +8,7 @@ import {
   registrarAdministrador,
 } from '../../pruebas/auth-de-prueba.ts';
 import { abrirDia, crearSala } from '../../pruebas/catalogo-de-prueba.ts';
-import {
-  crearConfigDePrueba,
-  DATOS_BIBLIOTECA,
-  URL_BD_LOCAL,
-} from '../../pruebas/config-de-prueba.ts';
+import { DATOS_BIBLIOTECA, URL_BD_LOCAL } from '../../pruebas/config-de-prueba.ts';
 import { RUTA_ADMINISTRACION } from './ruta.ts';
 
 const RUTA_BIBLIOTECAS = `${RUTA_ADMINISTRACION}/bibliotecas`;
@@ -252,24 +248,5 @@ describe('RF-F02-06 · horario en la zona horaria de la biblioteca', () => {
   });
 });
 
-describe('RF-F02-07 · la respuesta indica si es la demo', () => {
-  test.each([false, true])(
-    'CA-F02-07.4, CA-F02-07.5 (API): con MODO_DEMO=%s, esDemo vale lo mismo en la biblioteca y en la sala',
-    async (esModoDemo) => {
-      const { app } = crearAppDePrueba(
-        crearConfigDePrueba({
-          esModoDemo,
-          // Obligatorias en modo demo.
-          claveDemoEstudiante: 'clave-de-prueba-del-estudiante',
-          claveDemoAdministrador: 'clave-de-prueba-del-administrador',
-        }),
-      );
-      const { cookie, biblioteca } = await crearAdministradorConUna(app, 'Central');
-      const azul = await crearSala(conexion, biblioteca.id, 'Sala Azul');
-
-      for (const ruta of [biblioteca.id, `${biblioteca.id}/salas/${azul.id}`]) {
-        expect((await pedir(app, ruta, cookie)).json(), ruta).toMatchObject({ esDemo: esModoDemo });
-      }
-    },
-  );
-});
+// El campo `esDemo` se prueba en `restablecimiento.test.ts`: en modo demo, la API puede restablecer el catálogo, y esta BD
+// es la de desarrollo.

@@ -100,6 +100,36 @@ export async function conBibliotecaRetenida<T>(
 }
 
 /**
+ * Ejecuta `accion` mientras otra transacción ha ejecutado las `sentencias` sin confirmarlas: retiene lo que bloquean, y
+ * nadie ve lo que cambian. La confirma al terminar; si `accion` falla, la deshace.
+ *
+ * Una sentencia `lock table` detiene también a otros archivos de test: solo en una BD temporal.
+ */
+export async function conTransaccionAbierta<T>(
+  conexion: ConexionBd,
+  sentencias: readonly { texto: string; parametros?: unknown[] }[],
+  accion: (abierta: TransaccionAbierta) => Promise<T>,
+): Promise<T> {
+  const cliente = await conexion.pool.connect();
+  try {
+    const { rows } = await cliente.query<{ pid: number }>('select pg_backend_pid() as pid');
+    const pid = rows[0]?.pid;
+    if (pid === undefined) throw new Error('no se conoce el proceso de la transacción');
+    await cliente.query('begin');
+    for (const { texto, parametros } of sentencias) await cliente.query(texto, parametros);
+
+    const resultado = await accion(crearObservador(conexion, pid));
+    await cliente.query('commit');
+    return resultado;
+  } catch (error) {
+    await cliente.query('rollback');
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}
+
+/**
  * Ejecuta `accion` mientras otra transacción ha añadido a la sala la fila A, del 1 a `ultimo`, sin confirmarla. La confirma
  * al terminar; si `accion` falla, la deshace.
  *

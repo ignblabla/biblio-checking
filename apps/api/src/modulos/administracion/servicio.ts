@@ -3,6 +3,9 @@ import { and, count, eq, sql } from 'drizzle-orm';
 import type { ConexionBd } from '../../bd/conexion.ts';
 import { asignacion, biblioteca, horarioDia, puesto, sala } from '../../bd/esquema.ts';
 
+/** Lo único que necesita una consulta: una conexión o una transacción. */
+type Lector = Pick<ConexionBd['bd'], 'select'>;
+
 /** Datos de una biblioteca en la lista de la administración (plan de F01, §5). */
 const COLUMNAS = { id: biblioteca.id, nombre: biblioteca.nombre };
 
@@ -29,7 +32,7 @@ function formatearHora(hora: string): string {
 
 /** Días que abre una biblioteca, de lunes a domingo (RF-F02-06). */
 async function listarHorario(
-  { bd }: ConexionBd,
+  bd: Lector,
   bibliotecaId: string,
 ): Promise<DetalleBiblioteca['horario']> {
   const dias = await bd
@@ -45,10 +48,7 @@ async function listarHorario(
 }
 
 /** Salas de una biblioteca con sus recuentos de puestos (CA-F02-01.2), ordenadas con las reglas del español. */
-async function listarSalas(
-  { bd }: ConexionBd,
-  bibliotecaId: string,
-): Promise<DetalleBiblioteca['salas']> {
+async function listarSalas(bd: Lector, bibliotecaId: string): Promise<DetalleBiblioteca['salas']> {
   return bd
     .select({
       id: sala.id,
@@ -67,27 +67,37 @@ async function listarSalas(
  * Biblioteca asignada al administrador, con su horario y sus salas (RF-F02-01), o `undefined` si es ajena **o** no
  * existe: una sola consulta lo decide, para no poder distinguir los dos casos (CA-F01-06.2, D-F01-09). `bibliotecaId`
  * debe ser un UUID: con otro texto, PostgreSQL falla.
+ *
+ * `repeatable read` lee las tres consultas como una sola foto, sin bloquear a nadie: nunca mezcla el horario de antes de
+ * un cambio con las salas de después (C-05, D-F02-20).
  */
 export async function obtenerBiblioteca(
   conexion: ConexionBd,
   administradorId: string,
   bibliotecaId: string,
 ): Promise<Omit<DetalleBiblioteca, 'esDemo'> | undefined> {
-  const [encontrada] = await conexion.bd
-    .select({
-      ...COLUMNAS,
-      direccion: biblioteca.direccion,
-      zonaHoraria: biblioteca.zonaHoraria,
-    })
-    .from(biblioteca)
-    .innerJoin(asignacion, eq(asignacion.bibliotecaId, biblioteca.id))
-    .where(and(eq(asignacion.administradorId, administradorId), eq(biblioteca.id, bibliotecaId)));
-  if (encontrada === undefined) return undefined;
-  return {
-    ...encontrada,
-    horario: await listarHorario(conexion, bibliotecaId),
-    salas: await listarSalas(conexion, bibliotecaId),
-  };
+  return conexion.bd.transaction(
+    async (tx) => {
+      const [encontrada] = await tx
+        .select({
+          ...COLUMNAS,
+          direccion: biblioteca.direccion,
+          zonaHoraria: biblioteca.zonaHoraria,
+        })
+        .from(biblioteca)
+        .innerJoin(asignacion, eq(asignacion.bibliotecaId, biblioteca.id))
+        .where(
+          and(eq(asignacion.administradorId, administradorId), eq(biblioteca.id, bibliotecaId)),
+        );
+      if (encontrada === undefined) return undefined;
+      return {
+        ...encontrada,
+        horario: await listarHorario(tx, bibliotecaId),
+        salas: await listarSalas(tx, bibliotecaId),
+      };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  );
 }
 
 /**
