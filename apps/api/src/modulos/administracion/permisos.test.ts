@@ -58,6 +58,18 @@ const OPERACIONES: Operacion[] = [
     conAsignacion: 200,
   },
   {
+    metodo: 'PUT',
+    ruta: '/bibliotecas/:id/horario',
+    formarRuta: ({ id }) => `/bibliotecas/${id}/horario`,
+    // "Sur" abre solo el lunes: abrir solo el martes sí cambia algo.
+    cuerpos: {
+      valido: [{ dia: 2, apertura: '09:00', cierre: '14:00' }],
+      noValido: [{ dia: 2, apertura: '10:00', cierre: '10:00' }],
+    },
+    sinAsignacion: 404,
+    conAsignacion: 204,
+  },
+  {
     metodo: 'POST',
     ruta: '/bibliotecas/:id/salas',
     formarRuta: ({ id }) => `/bibliotecas/${id}/salas`,
