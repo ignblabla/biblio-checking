@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Especificación
 
-> Estado: **v0.3 · clarificada** · Fecha: 2026-12-25 (v0.1 borrador; v0.2: P-01 a P-06, C-01 y C-02 resueltas; v0.3: carácter nulo, C-03, al preparar T-F02-01)
+> Estado: **v0.4 · clarificada** · Fecha: 2026-12-28 (v0.1 borrador; v0.2: P-01 a P-06, C-01 y C-02 resueltas; v0.3: carácter nulo, C-03, al preparar T-F02-01; v0.4: C-04 y C-05, al preparar T-F02-07)
 > Rama: `feature/002-catalogo-de-espacios` · Feature: F02 (`docs/product/feature-map.md`)
 > Relacionado con: `docs/product/vision.md` §3 (P2, P3), §4 (flujo 4) y §6 (no-objetivos), D-01, ADR-0003, spec de F01,
 > `docs/glossary.md`
@@ -233,7 +233,8 @@ Reglas:
 ### RF-F02-07 · Catálogo de demo
 En la demo pública, el catálogo de las bibliotecas asignadas al administrador de demo tiene datos realistas y se puede modificar.
 El sistema lo restablece a su estado inicial **una hora después del primer cambio** guardado desde el restablecimiento anterior,
-haya más cambios o no (P-04). Se restablece a la vez el catálogo de todas esas bibliotecas. Fuera de la
+haya más cambios o no (P-04). Cuenta como cambio cualquier acción de guardar o eliminar que termina bien, aunque deje todo como
+estaba (C-04). Se restablece a la vez el catálogo de todas esas bibliotecas. Fuera de la
 demo pública, el catálogo nunca se restablece. (HU-F02-06, vision.md §3 P3)
 
 - **CA-F02-07.1** (datos realistas)
@@ -305,6 +306,8 @@ Criterios de los RNF:
   cambios pronto. Sus siguientes acciones pueden responder que algo ya no existe, con un mensaje comprensible (CA-F02-05.4).
 - **Demo sin visitas cuando se cumple la hora:** la siguiente persona que abra el catálogo lo ve ya restablecido, aunque el
   servidor haya estado suspendido (CA-F02-07.3).
+- **Consultar una biblioteca mientras se restablece, o mientras otro administrador guarda:** se ve entera como estaba antes o
+  entera como queda después, nunca una mezcla (C-05).
 - **Cambio rechazado en la demo:** no cuenta como primer cambio.
 
 ## 7. Fuera de alcance
@@ -357,3 +360,10 @@ Ninguna. Todas resueltas en §9.
 | ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
 |---|---|---|---|
 | C-03 | La base de datos no puede guardar el carácter nulo (U+0000). No se escribe con el teclado, pero puede llegar en una petición hecha a mano y acabaría en un error del servidor. ¿Se rechaza? | Sí, como un dato no válido más. Los demás caracteres se admiten | RF-F02-02, CA-F02-02.3 |
+
+### Sesión 2026-12-28 (al preparar T-F02-07)
+
+| ID | Pregunta / ambigüedad | Decisión | Impacto en la spec |
+|---|---|---|---|
+| C-04 | En la demo, ¿empieza a contar la hora si se guarda algo sin cambiar nada, como deshabilitar un puesto ya deshabilitado? | Sí. Distinguirlo obligaría a comparar el antes y el después en cada operación, y solo evitaría algún restablecimiento de más | RF-F02-07 |
+| C-05 | Si alguien consulta una biblioteca justo cuando cambia, ¿puede ver el horario de antes con las salas de después? | No: se ve entera como estaba o como queda | §6 |

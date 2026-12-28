@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.8** · Fecha: 2026-12-27 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05) · Deriva de: `spec.md` v0.3 y `plan.md` v0.7
+> Estado: **v0.9** · Fecha: 2026-12-28 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07) · Deriva de: `spec.md` v0.4 y `plan.md` v0.8
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -114,19 +114,19 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 
 ### T-F02-07 · Restablecimiento de la demo · 🤖 · RF
 - **Requisitos:** CA-F02-07.2, CA-F02-07.3, CA-F02-07.5
-- **Plan:** D-F02-06, D-F02-07, D-F02-08
-- **Alcance:** `restablecimiento.ts`, y su uso en las consultas y en la función común de los cambios, solo con `MODO_DEMO=true`.
+- **Plan:** D-F02-06, D-F02-07, D-F02-08, D-F02-20
+- **Alcance:** `restablecimiento.ts`, y su uso en las consultas y en la función común de los cambios, solo con `MODO_DEMO=true`. La lectura
+  de una biblioteca como una sola foto (C-05).
 - **Fuera:** el aviso en la web (09).
 - **Hecho cuando:** con el reloj inyectado, a los 59 minutos sigue el cambio y a los 60 no; un segundo cambio no alarga el plazo;
   un cambio rechazado no lo empieza; dos peticiones simultáneas restablecen una vez; una biblioteca que no es de la demo no se
-  toca; y sin modo demo no ocurre nunca. Mutaciones: contar desde el último cambio, y restablecer sin modo demo.
+  toca; y sin modo demo no ocurre nunca. Una consulta que coincide con un cambio no mezcla datos. Mutaciones: contar desde el
+  último cambio, y restablecer sin modo demo.
 - **Nota de T-F02-02:** `vaciarTablas` no toca `restablecimiento_demo`: los tests ponen `primer_cambio` a nulo.
-- **Nota de T-F02-03:** el horario y las salas de una biblioteca se leen en consultas separadas. Decidir si una respuesta puede
-  mezclar datos de antes y de después de un restablecimiento.
+- **Nota de T-F02-03:** el horario y las salas de una biblioteca se leen en consultas separadas: resuelto en C-05.
 - **Nota de T-F02-04:** va dentro de `ejecutarCambio` (`cambios.ts`). Un rechazo lanza `ErrorCambio` y deshace la transacción:
   por eso no anota nada.
-- **Nota de T-F02-05:** deshabilitar un puesto ya deshabilitado termina bien sin cambiar nada. Decidir si cuenta como primer
-  cambio.
+- **Nota de T-F02-05 y T-F02-06:** guardar algo sin cambiar nada cuenta como primer cambio: resuelto en C-04.
 - **Commit:** `feat: restablecer el catálogo de la demo una hora después de un cambio`
 
 ### T-F02-08 · Separar el envío de los formularios · 🤖 · técnica
@@ -165,6 +165,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde; "Deshabilitado" se lee en el nombre accesible del botón y se ve sin color.
 - **Nota de T-F02-01:** el esquema solo acepta números, no `"5"`: la web los convierte antes de validar. También recorta los
   espacios de la fila, porque el esquema rechaza `" A"`.
+- **Nota de T-F02-05:** `habilitado` se envía como booleano: `"false"` se rechaza.
 - **Commit:** `feat: gestionar los puestos de una sala en la web`
 
 ### T-F02-12 · Web: cambiar el horario · 🤖 · RF
@@ -174,6 +175,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Fuera:** copiar las horas de un día a otro.
 - **Hecho cuando:** los criterios en verde, también con el navegador en otra zona horaria; el error de un día aparece junto a ese
   día y el foco va a él.
+- **Nota de T-F02-06:** se envían solo los días que abren, y `[]` si cierra los siete.
 - **Commit:** `feat: cambiar el horario de una biblioteca en la web`
 
 ### T-F02-13 · Recorridos E2E, accesibilidad y anchos · 🤖 · RNF
