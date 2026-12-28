@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Plan técnico
 
-> Estado: **v0.10** · Fecha: 2026-12-28 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03; v0.5 y v0.6: D-F02-19, detalles de los cambios, al preparar T-F02-04; v0.7: lista de puestos repetidos, al preparar T-F02-05; v0.8 y v0.9: D-F02-20, detalles del restablecimiento, al preparar T-F02-07; v0.10: autocompletado, al preparar T-F02-08) · Deriva de: `spec.md` v0.4
+> Estado: **v0.11** · Fecha: 2026-12-28 (v0.2: D-F02-18, detalles de las reglas compartidas, al preparar T-F02-01; v0.3: detalles de las tablas, al preparar T-F02-02; v0.4: `esDemo`, al preparar T-F02-03; v0.5 y v0.6: D-F02-19, detalles de los cambios, al preparar T-F02-04; v0.7: lista de puestos repetidos, al preparar T-F02-05; v0.8 y v0.9: D-F02-20, detalles del restablecimiento, al preparar T-F02-07; v0.10: autocompletado, al preparar T-F02-08; v0.11: D-F02-21, detalles de las páginas de consulta, al preparar T-F02-09) · Deriva de: `spec.md` v0.4
 > Marco: ADR-0001 (arquitectura), ADR-0002 (persistencia), ADR-0003 (autorización), planes de F00 (errores, configuración),
 > F01 (sesión, formularios, API simulada) y F10 (diseño)
 > Este documento dice **cómo** se cumple la spec. Si algo aquí contradice la spec, manda la spec.
@@ -42,9 +42,10 @@ apps/api/
         └── restablecimiento.ts    # catálogo de demo (D-F02-06)
 apps/web/src/
 ├── paginas/                       # PaginaBiblioteca, PaginaHorario, PaginaSala
-├── componentes/                   # Migas, CuadroConfirmacion, PuestosSala, FormularioHorario
-└── servicios/catalogo.ts          # peticiones del catálogo
-e2e/                               # catalogo.spec.ts; api-simulada, estados y recorridos ampliados
+├── componentes/                   # Migas, EstadoConsulta, CuadroConfirmacion, PuestosSala, FormularioHorario
+└── servicios/                     # catalogo.ts (peticiones), consulta.ts (useConsulta), textos-catalogo.ts
+e2e/                               # catalogo.spec.ts (API real), catalogo-paginas.spec.ts (simulada); api-simulada, estados y
+                                   # recorridos ampliados
 ```
 
 ## 3. Decisiones técnicas de detalle
@@ -71,6 +72,7 @@ e2e/                               # catalogo.spec.ts; api-simulada, estados y r
 | **D-F02-18** | **Detalles de las reglas compartidas.** Si el primer número es mayor que el último, el error va en el campo `ultimo`. En el horario, cada error va en el campo de su día, `dia-1` a `dia-7`; un día repetido se rechaza en ese mismo campo. Un error que no pertenece a ningún día (el cuerpo no es una lista, o `dia` falta o no va de 1 a 7) no lleva campo: si no hay ningún error con campo, la API responde `400 PETICION_NO_VALIDA`. Un test de la web comprueba que `validarFormulario` conserva el campo de cada día | `DATOS_NO_VALIDOS` exige al menos un campo, y la web nunca envía un día que no existe. PostgreSQL no puede guardar U+0000 en un `text`: sin la regla de C-03, la respuesta sería un 500 | CA-F02-02.3, CA-F02-03.4, CA-F02-06.2, RNF-F02-02 |
 | **D-F02-19** | **Detalles de los cambios.** El origen se comprueba en `onRequest`, antes de leer el cuerpo de la petición. Un cuerpo que no es un objeto, o cuyo error no pertenece a ningún campo, responde `400 PETICION_NO_VALIDA` en todas las operaciones, como en D-F02-18. Al crear una sala, el máximo de 50 se mira antes que el nombre repetido. El bloqueo de D-F02-03 se demuestra en los tests reteniéndolo desde otra transacción, y no solo lanzando peticiones a la vez. Un cuerpo que no se puede leer (JSON mal escrito, tipo no admitido o demasiado grande) se rechaza al leerlo, con 400, 415 o 413 y `PETICION_NO_VALIDA`: después del origen y antes de la sesión. La respuesta es la misma para cualquier biblioteca, exista o no | Una petición de otro sitio se rechaza sin procesar lo que trae. Con 50 salas, cambiar el nombre no serviría de nada: ese aviso sería inútil. Dos peticiones lanzadas a la vez pueden no coincidir, y el test pasaría por suerte | RF-F02-02, RNF-F02-02, RNF-F02-03 |
 | **D-F02-20** | **Detalles del restablecimiento.** Con `MODO_DEMO=true`, anota la hora cualquier cambio que termina bien, sin comparar si algo ha cambiado (C-04). Quien cambia algo bloquea siempre en el mismo orden: primero la biblioteca y después la fila de `restablecimiento_demo`, antes de tocar salas, puestos u horario. Quien restablece bloquea solo esa fila. `GET B` lee la biblioteca, su horario y sus salas en una transacción `repeatable read` de solo lectura (C-05), en la demo y fuera de ella. Una biblioteca del administrador de demo que no está en los datos iniciales no se toca | Con un único orden, dos peticiones no pueden quedarse esperándose la una a la otra. `repeatable read` lee las tres consultas como una sola foto, sin bloquear a nadie | RF-F02-01, RF-F02-07, RNF-F02-03 |
+| **D-F02-21** | **Detalles de las páginas de consulta.** Rutas: `/administracion/bibliotecas/:id` y `/administracion/bibliotecas/:id/salas/:idSala`. **Biblioteca:** en este orden, el aviso de la demo, la dirección y la zona horaria (su nombre IANA, tal como llega), el horario y las salas. Cada día dice "De 08:00 a 21:00" o "Cerrado", y la medianoche es "24:00". Cada sala dice "32 puestos, 31 habilitados", "1 puesto, 1 habilitado" o "Sin puestos". **Sala:** sus puestos por filas ("Fila A"), con el nombre de la fila encima o, desde 48rem, a la izquierda; sin puestos, "Esta sala no tiene puestos". **Carga:** "Cargando la biblioteca…" o "Cargando la sala…". **Aviso, en las dos páginas:** "Esta es una demo: el catálogo se restablece solo, como mucho una hora después de un cambio." **Migas:** en un `nav` llamado "Ruta de navegación"; el último elemento es texto con `aria-current="page"`, y los enlaces miden 44 px de alto (RNF-F10-05). Solo aparecen con permiso, y se quitan si el recurso no existe. Mientras carga, el nombre que aún no se sabe es "Biblioteca" o "Sala". **Recurso ajeno, inexistente o con un id que no es un UUID:** el mismo contenido que la página no encontrada. La web reconoce el id mal escrito sin pedir nada a la API. De las respuestas, solo `NO_ENCONTRADO` es "no encontrada"; un rechazo de la sesión o del rol vuelve a consultar la sesión, como en F01, y cualquier otro fallo es "sin conexión". **Datos:** cada respuesta se guarda con la dirección y la cuenta para las que se pidió, y solo se muestra si coinciden con las actuales | El horario ocupa siempre siete filas y las salas pueden ser 50: con ellas primero, quedaría enterrado. Con un id de más de 100 caracteres, Fastify responde 414 y no 404: parecería falta de conexión. Guardar para qué se pidió cada respuesta impide ver los datos de otra biblioteca o de otro usuario, ni un instante | RF-F02-01, RF-F02-04, RNF-F02-04, CA-F02-06.5, CA-F02-07.4 |
 
 ## 4. Modelo de datos
 
@@ -214,17 +216,17 @@ anterior de la API funciona con las tablas nuevas; no se ve afectada, porque sol
 
 | Requisito | Diseño |
 |---|---|
-| RF-F02-01 | D-F02-02, D-F02-07, D-F02-12, D-F02-20, §5 `GET B` |
+| RF-F02-01 | D-F02-02, D-F02-07, D-F02-12, D-F02-20, D-F02-21, §5 `GET B` |
 | RF-F02-02 | D-F02-03, D-F02-09, D-F02-18, D-F02-19, §5 `POST` y `PATCH` de salas |
 | RF-F02-03 | D-F02-10, D-F02-11, D-F02-18, §5 `POST` de puestos |
-| RF-F02-04 | D-F02-13, D-F02-17, §5 `GET` de sala y `PATCH` de puesto |
+| RF-F02-04 | D-F02-13, D-F02-17, D-F02-21, §5 `GET` de sala y `PATCH` de puesto |
 | RF-F02-05 | D-F02-14, D-F02-15, D-F02-17, §4 (para F04), §5 `DELETE` |
-| RF-F02-06 | D-F02-01, D-F02-03, D-F02-16, D-F02-18, §5 `PUT` del horario |
-| RF-F02-07 | D-F02-06, D-F02-07, D-F02-08, D-F02-20, §6 |
+| RF-F02-06 | D-F02-01, D-F02-03, D-F02-16, D-F02-18, D-F02-21, §5 `PUT` del horario |
+| RF-F02-07 | D-F02-06, D-F02-07, D-F02-08, D-F02-20, D-F02-21, §6 |
 | RNF-F02-01 | D-F02-03, D-F02-05, §5 (orden de las comprobaciones) |
 | RNF-F02-02 | D-F02-04, D-F02-11, D-F02-18, D-F02-19, restricciones de §4 |
 | RNF-F02-03 | D-F02-03, D-F02-09, D-F02-10, D-F02-19, D-F02-20, restricciones de §4 |
-| RNF-F02-04 | D-F02-12 a D-F02-15 |
+| RNF-F02-04 | D-F02-12 a D-F02-15, D-F02-21 |
 | RNF-F02-05 | D-F02-13 |
 | RNF-F02-06 | D-F02-16 |
 
