@@ -1,14 +1,9 @@
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
-import { crearEnvioUnico } from '../servicios/envio-unico.ts';
+import { useEnvioFormulario, type ValoresFormulario } from '../servicios/envio-formulario.ts';
 import type { ResultadoEnvio } from '../servicios/sesion.ts';
 import type { ResultadoValidacion } from '../servicios/validacion.ts';
 import estilosBoton from './Boton.module.css';
 import { CampoFormulario, type DefinicionCampo } from './CampoFormulario.tsx';
 import estilos from './Formulario.module.css';
-
-const MENSAJE_DATOS_NO_VALIDOS = 'Revisa los datos marcados';
-
-type Fallo = Extract<ResultadoEnvio, { esCorrecto: false }>;
 
 /** Qué ocurre tras un envío correcto: se sale de la página o el usuario se queda en ella. */
 type TrasEnviar =
@@ -16,11 +11,8 @@ type TrasEnviar =
   | { /** Confirmación que se muestra y se anuncia. */ mensajeExito: string; alEnviar?: never };
 
 /**
- * Formulario accesible (RNF-F01-06, RNF-F01-07, D-F01-13). El botón y la tecla Intro pasan por el mismo `onSubmit`, así
- * que comparten el bloqueo de envíos repetidos. Tras un envío correcto:
- * - con `alEnviar`, sigue en "Enviando…" hasta que se cambia de página;
- * - con `mensajeExito`, el usuario se queda (CA-F01-04.6): se puede volver a enviar, los campos vuelven a su valor inicial
- *   (las contraseñas, vacías) y el foco no se mueve.
+ * Formulario accesible con una lista de campos (RNF-F01-06, D-F01-13). El envío, el foco y lo que ocurre después están en
+ * `useEnvioFormulario`; aquí, lo que se ve. Con `mensajeExito`, el usuario se queda en la página (CA-F01-04.6).
  */
 export function Formulario<Datos>({
   campos,
@@ -33,69 +25,24 @@ export function Formulario<Datos>({
   mensajeExito,
 }: {
   campos: readonly DefinicionCampo[];
-  /** Por nombre de campo. Aparte de `campos`, que no debe cambiar: si cambiara, el foco volvería al campo con error. */
+  /** Por nombre de campo. */
   valoresIniciales?: Readonly<Record<string, string>>;
   /** Email de la cuenta, solo para que el gestor de contraseñas sepa cuál actualizar. */
   cuenta?: string;
   textoBoton: string;
-  validar: (valores: unknown) => ResultadoValidacion<Datos>;
+  validar: (valores: ValoresFormulario) => ResultadoValidacion<Datos>;
   enviar: (datos: Datos) => Promise<ResultadoEnvio>;
 } & TrasEnviar) {
-  const formulario = useRef<HTMLFormElement>(null);
-  const [enviarUnaVez] = useState(() =>
-    crearEnvioUnico({ esRepetible: mensajeExito !== undefined }),
-  );
-  const [estaEnviando, setEstaEnviando] = useState(false);
-  const [fallo, setFallo] = useState<Fallo | null>(null);
-  /** Envíos correctos hasta ahora: da una `key` distinta a cada confirmación. */
-  const [guardados, setGuardados] = useState(0);
-  const [esExitoVisible, setEsExitoVisible] = useState(false);
-
-  // Después de pintar los errores: el lector de pantalla lee el campo enfocado con su error ya asociado.
-  useEffect(() => {
-    const erroneo = campos.find(({ nombre }) => buscarError(fallo, nombre) !== undefined);
-    const elemento = erroneo && formulario.current?.elements.namedItem(erroneo.nombre);
-    if (elemento instanceof HTMLElement) {
-      elemento.focus();
-    }
-  }, [fallo, campos]);
-
-  async function procesar(valores: unknown): Promise<ResultadoEnvio> {
-    const validacion = validar(valores);
-    if (!validacion.esValido) {
-      return { esCorrecto: false, mensaje: MENSAJE_DATOS_NO_VALIDOS, campos: validacion.campos };
-    }
-    setEstaEnviando(true);
-    return enviar(validacion.datos);
-  }
-
-  async function alPulsar(evento: SubmitEvent<HTMLFormElement>): Promise<void> {
-    evento.preventDefault();
-    const valores = Object.fromEntries(new FormData(evento.currentTarget));
-    const resultado = await enviarUnaVez(() => {
-      setFallo(null);
-      setEsExitoVisible(false);
-      return procesar(valores);
-    });
-    if (resultado === null) return;
-    if (resultado.esCorrecto && alEnviar !== undefined) {
-      alEnviar();
-      return;
-    }
-    setEstaEnviando(false);
-    if (!resultado.esCorrecto) {
-      setFallo(resultado);
-      return;
-    }
-    formulario.current?.reset();
-    setGuardados((anteriores) => anteriores + 1);
-    setEsExitoVisible(true);
-  }
-
-  // Si el único error ya es el mensaje general (email repetido), no se repite en la lista.
-  const erroresDelResumen = (fallo?.campos ?? []).filter(
-    ({ mensaje }) => mensaje !== fallo?.mensaje,
-  );
+  const {
+    formulario,
+    alPulsar,
+    estaEnviando,
+    fallo,
+    erroresDelResumen,
+    buscarError,
+    esExitoVisible,
+    guardados,
+  } = useEnvioFormulario({ validar, enviar, alEnviar });
 
   return (
     <form
@@ -125,7 +72,7 @@ export function Formulario<Datos>({
           key={campo.nombre}
           {...campo}
           valorInicial={valoresIniciales[campo.nombre]}
-          error={buscarError(fallo, campo.nombre)}
+          error={buscarError(campo.nombre)}
         />
       ))}
       <div className={estilos.acciones}>
@@ -143,8 +90,4 @@ export function Formulario<Datos>({
       </div>
     </form>
   );
-}
-
-function buscarError(fallo: Fallo | null, nombre: string): string | undefined {
-  return fallo?.campos.find(({ campo }) => campo === nombre)?.mensaje;
 }

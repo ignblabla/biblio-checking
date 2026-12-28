@@ -5,8 +5,10 @@ export type DefinicionCampo = {
   /** Nombre del campo en el esquema compartido y en los errores de la API. */
   nombre: string;
   etiqueta: string;
-  tipo: 'text' | 'email' | 'password';
-  autocompletar: 'email' | 'name' | 'current-password' | 'new-password';
+  /** `numero` es texto con teclado numérico: su valor sigue siendo texto (D-F02-16). */
+  tipo: 'text' | 'email' | 'password' | 'numero';
+  /** Obligatorio. `off`, en los campos que no son datos personales (D-F02-16). */
+  autocompletar: 'email' | 'name' | 'current-password' | 'new-password' | 'off';
   ayuda?: string;
 };
 
@@ -50,7 +52,8 @@ export function CampoFormulario({
       <input
         id={id}
         name={nombre}
-        type={tipo}
+        type={tipo === 'numero' ? 'text' : tipo}
+        inputMode={tipo === 'numero' ? 'numeric' : undefined}
         autoComplete={autocompletar}
         defaultValue={valorInicial}
         className={estilos.entrada}
