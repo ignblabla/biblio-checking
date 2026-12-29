@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.14** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.13
+> Estado: **v0.15** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre; v0.15: CA-F02-05.4 en T-F02-11) · Deriva de: `spec.md` v0.4 y `plan.md` v0.14
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -166,9 +166,9 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Commit:** `feat: gestionar las salas en la web`
 
 ### T-F02-11 · Web: puestos · 🤖 · RF
-- **Requisitos:** CA-F02-03.1 a CA-F02-03.6, CA-F02-04.2, CA-F02-04.3, CA-F02-04.4, CA-F02-05.1, CA-F02-05.3 (puesto);
+- **Requisitos:** CA-F02-03.1 a CA-F02-03.6, CA-F02-04.2, CA-F02-04.3, CA-F02-04.4, CA-F02-05.1, CA-F02-05.3 (puesto), CA-F02-05.4 (añadir puestos);
   CA-RNF-F02-04.2 y CA-RNF-F02-06.1 (puestos)
-- **Plan:** D-F02-13, D-F02-14, D-F02-15
+- **Plan:** D-F02-13, D-F02-14, D-F02-15, D-F02-23
 - **Alcance:** el formulario para añadir puestos, y el cuadro de cada puesto con sus acciones.
 - **Fuera:** disponibilidad (F03).
 - **Hecho cuando:** los criterios en verde; "Deshabilitado" se lee en el nombre accesible del botón y se ve sin color.
