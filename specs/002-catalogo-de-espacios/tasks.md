@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.13** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10) · Deriva de: `spec.md` v0.4 y `plan.md` v0.13
+> Estado: **v0.14** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.13
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -176,6 +176,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
   espacios de la fila, porque el esquema rechaza `" A"`.
 - **Nota de T-F02-09:** al pasar a botones, los tejuelos necesitan 44 px de alto (RNF-F10-05).
 - **Nota de T-F02-10:** eliminar un puesto usa `CuadroConfirmacion`. La acción de deshabilitar de D-F02-13 se le añade aquí.
+  Después de esperar la respuesta de cada cambio, se llama a la función que devuelve `iniciarCambio()`: si ya no se está en la
+  página, no se hace nada (D-F02-22). Vale también para la 12.
 - **Nota de T-F02-05:** `habilitado` se envía como booleano: `"false"` se rechaza.
 - **Commit:** `feat: gestionar los puestos de una sala en la web`
 
@@ -219,6 +221,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
   también pone al día la dirección y la zona horaria.
 - **Nota de T-F02-07:** el README y `.env.example` dicen que `MODO_DEMO` solo muestra las cuentas de demo. Con `true`, además se
   pierden los cambios del catálogo de Central y Norte una hora después del primero. `.env.example` entra en el alcance.
+- **Nota de T-F02-10:** dos límites que la matriz debe decir: devolver el foco al cancelar en Safari no está probado, porque los E2E
+  solo usan Chromium; y `LIMITE_SALAS` no se compara entre la API real y la simulada.
 - **Commit:** `docs: validar el catálogo de espacios con su matriz de trazabilidad`
 
 ### T-F02-16 · Fusionar y verificar el despliegue · 🧑 · despliegue
