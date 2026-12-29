@@ -6,9 +6,12 @@ import {
   formarRuta,
   NOMBRE_LARGO,
   SALA_LARGA,
+  SALA_LECTURA,
+  SALA_SILENCIOSA,
 } from './catalogo-de-prueba.ts';
 import { biblioteca, botonCierre, encabezado, enlaceInicioSesion } from './cuentas-de-prueba.ts';
 import { estadoPagina } from './esperas.ts';
+import { cuadro, esperarCuadroListo } from './gestion.ts';
 
 // Páginas y estados de la web con la API simulada, comunes a accesibilidad.spec.ts y estilo-paginas.spec.ts.
 
@@ -38,6 +41,9 @@ const LIMITE_SALAS = 'Una biblioteca admite 50 salas como máximo';
 const SALA_CREADA = 'Sala creada';
 const SALA_ELIMINADA = 'Sala eliminada';
 const YA_NO_EXISTE = 'Ya no existe';
+// Del plan de F02 (D-F02-23 y §5):
+const PUESTOS_CREADOS = 'Puestos añadidos';
+const PUESTOS_REPETIDOS = 'Ya existen estos puestos: A-01, A-02, A-03, A-04, A-05 y 1 más';
 
 export const CLAVE = 'una clave de prueba';
 
@@ -91,6 +97,13 @@ const conCatalogo = (api: ApiSimulada) => {
   api.salas = [SALA_LARGA];
 };
 
+/** La misma sala con seis puestos, y el A-03 deshabilitado: para lo que no depende de cuántos haya. */
+const conSalaCorta = (api: ApiSimulada) => {
+  api.tieneSesion = true;
+  api.detalles = [CENTRAL];
+  api.salas = [{ ...SALA_LECTURA, puestos: SALA_SILENCIOSA.puestos.slice(0, 6) }];
+};
+
 const conCatalogoVacio = (api: ApiSimulada) => {
   api.tieneSesion = true;
   api.detalles = [{ ...CENTRAL, horario: [], salas: [] }];
@@ -140,16 +153,35 @@ async function crearSalaSinConsulta(page: Page): Promise<void> {
   await crearSala('Sala Azul')(page);
 }
 
-const cuadro = (page: Page) => page.getByRole('dialog');
-
 async function abrirCuadro(page: Page): Promise<void> {
   await pulsar(page, 'Eliminar sala');
-  await expect(cuadro(page)).toBeVisible();
+  await esperarCuadroListo(page);
 }
 
 async function confirmarCuadro(page: Page): Promise<void> {
   await abrirCuadro(page);
   await cuadro(page).getByRole('button', { name: 'Eliminar sala' }).click();
+}
+
+// --- Acciones sobre los puestos ---------------------------------------------------------------------------------------
+
+const crearPuestos =
+  (fila: string, primero: string, ultimo: string) =>
+  async (page: Page): Promise<void> => {
+    await rellenar(page, { Fila: fila, 'Primer número': primero, 'Último número': ultimo });
+    await pulsar(page, 'Añadir puestos');
+  };
+
+const abrirPuesto = (nombre: string) => async (page: Page) => {
+  await pulsar(page, nombre);
+  await esperarCuadroListo(page);
+};
+
+async function pedirEliminarPuesto(page: Page): Promise<void> {
+  await abrirPuesto('A-01')(page);
+  await cuadro(page).getByRole('button', { name: 'Eliminar puesto' }).click();
+  await expect(cuadro(page).getByRole('heading')).toHaveText('¿Eliminar el puesto A-01?');
+  await esperarCuadroListo(page);
 }
 
 // --- Esperas: el texto que define cada estado -------------------------------------------------------------------------
@@ -202,6 +234,19 @@ async function esperarCuadro(page: Page): Promise<void> {
   await expect(cuadro(page)).toBeVisible();
   await expect(cuadro(page).getByRole('heading')).toHaveText(`¿Eliminar "${NOMBRE_LARGO}"?`);
 }
+
+/** Cuadro de un puesto, en cualquiera de sus dos pasos, con los botones que siguen a "Cancelar". */
+const esperarCuadroPuesto =
+  (titulo: string, texto: string, botones: readonly string[]) =>
+  async (page: Page): Promise<void> => {
+    await expect(cuadro(page).getByRole('heading')).toHaveText(titulo);
+    await expect(cuadro(page).getByText(texto, { exact: true })).toBeVisible();
+    await expect(cuadro(page).getByRole('button')).toHaveText(['Cancelar', ...botones]);
+  };
+
+/** El formulario que tiene ese campo: en una sala hay dos. */
+const formularioCon = (page: Page, etiqueta: string) =>
+  page.locator('form').filter({ has: campo(page, etiqueta) });
 
 async function esperarNoEncontrada(page: Page): Promise<void> {
   await expect(encabezado(page)).toHaveText(NO_ENCONTRADA);
@@ -470,15 +515,106 @@ export const ESTADOS: readonly EstadoPagina[] = [
   {
     nombre: 'sala con un error al cambiar el nombre',
     ruta: RUTA_SALA,
-    preparar: conCatalogo,
+    preparar: conSalaCorta,
     actuar: async (page) => {
       await rellenar(page, { Nombre: ' ' });
       await pulsar(page, 'Guardar nombre');
     },
     esperar: async (page) => {
-      await expect(page.getByRole('alert')).toContainText(REVISA_LOS_DATOS);
+      await expect(formularioCon(page, 'Nombre').getByRole('alert')).toContainText(
+        REVISA_LOS_DATOS,
+      );
       await expect(camposErroneos(page)).toHaveCount(1);
     },
+  },
+  {
+    nombre: 'sala con errores en los tres campos de los puestos',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: (page) => pulsar(page, 'Añadir puestos'),
+    esperar: async (page) => {
+      await expect(formularioCon(page, 'Fila').getByRole('alert')).toContainText(REVISA_LOS_DATOS);
+      await expect(camposErroneos(page)).toHaveCount(3);
+    },
+  },
+  {
+    nombre: 'sala con puestos repetidos',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: crearPuestos('A', '1', '30'),
+    esperar: (page) =>
+      expect(formularioCon(page, 'Fila').getByRole('alert')).toHaveText(PUESTOS_REPETIDOS),
+  },
+  {
+    nombre: 'sala con puestos recién añadidos',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: crearPuestos('B', '1', '2'),
+    esperar: async (page) => {
+      await esperarTexto(PUESTOS_CREADOS)(page);
+      await esperarTexto('B-02')(page);
+    },
+  },
+  {
+    nombre: 'sala con el cuadro de un puesto habilitado',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: abrirPuesto('A-01'),
+    esperar: esperarCuadroPuesto('Puesto A-01', 'Está habilitado.', [
+      'Deshabilitar',
+      'Eliminar puesto',
+    ]),
+  },
+  {
+    nombre: 'sala con el cuadro de un puesto deshabilitado',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: abrirPuesto('A-03 Deshabilitado'),
+    esperar: esperarCuadroPuesto('Puesto A-03', 'Está deshabilitado.', [
+      'Habilitar',
+      'Eliminar puesto',
+    ]),
+  },
+  {
+    nombre: 'sala con el cuadro para eliminar un puesto',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: pedirEliminarPuesto,
+    esperar: esperarCuadroPuesto('¿Eliminar el puesto A-01?', 'No se puede deshacer.', [
+      'Eliminar puesto',
+    ]),
+  },
+  {
+    nombre: 'sala con el cuadro de un puesto sin conexión',
+    ruta: RUTA_SALA,
+    preparar: (api) => {
+      conSalaCorta(api);
+      api.fallar(
+        'PATCH /api/administracion/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
+        'sin_conexion',
+      );
+    },
+    actuar: async (page) => {
+      await abrirPuesto('A-01')(page);
+      await cuadro(page).getByRole('button', { name: 'Deshabilitar' }).click();
+    },
+    esperar: async (page) => {
+      await esperarCuadroPuesto('Puesto A-01', 'Está habilitado.', [
+        'Deshabilitar',
+        'Eliminar puesto',
+      ])(page);
+      await expect(cuadro(page).getByRole('alert')).toHaveText(SIN_CONEXION);
+    },
+  },
+  {
+    nombre: 'sala tras eliminar un puesto',
+    ruta: RUTA_SALA,
+    preparar: conSalaCorta,
+    actuar: async (page) => {
+      await pedirEliminarPuesto(page);
+      await cuadro(page).getByRole('button', { name: 'Eliminar puesto' }).click();
+    },
+    esperar: esperarTexto('Puesto A-01 eliminado'),
   },
   {
     nombre: 'sala con el cuadro de confirmación abierto',
@@ -683,6 +819,14 @@ export const PAGINAS: readonly Pagina[] = [
       ...NAVEGACION_ADMINISTRADOR,
       'enlace Administración',
       'enlace Central',
+      ...SALA_LARGA.puestos.map(
+        ({ fila, numero, habilitado }) =>
+          `botón ${fila}-${String(numero).padStart(2, '0')}${habilitado ? '' : ' Deshabilitado'}`,
+      ),
+      'campo Fila',
+      'campo Primer número',
+      'campo Último número',
+      'botón Añadir puestos',
       'campo Nombre',
       'botón Guardar nombre',
       'botón Eliminar sala',

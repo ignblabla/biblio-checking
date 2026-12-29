@@ -1,5 +1,5 @@
 import { Biblioteca, DetalleBiblioteca, DetalleSala } from 'compartido/administracion';
-import type { DatosSala } from 'compartido/catalogo';
+import type { DatosHabilitado, DatosPuestos, DatosSala } from 'compartido/catalogo';
 import { type CodigoError, RespuestaError } from 'compartido/errores';
 import { esRechazoDeSesion } from './administracion.ts';
 import { fetchConLimite } from './peticion.ts';
@@ -118,4 +118,43 @@ export function renombrarSala(
 /** Elimina una sala y sus puestos (CA-F02-05.2). */
 export function eliminarSala(id: string, idSala: string): Promise<ResultadoCambio> {
   return enviarCambio('DELETE', `/api/administracion/bibliotecas/${id}/salas/${idSala}`);
+}
+
+/** Añade a una sala los puestos de una fila, todos o ninguno (CA-F02-03.1, CA-F02-03.3). */
+export function crearPuestos(
+  id: string,
+  idSala: string,
+  { fila, primero, ultimo }: DatosPuestos,
+): Promise<ResultadoCambio> {
+  return enviarCambio('POST', `/api/administracion/bibliotecas/${id}/salas/${idSala}/puestos`, {
+    fila,
+    primero,
+    ultimo,
+  });
+}
+
+/** Deshabilita un puesto o vuelve a habilitarlo (CA-F02-04.2, CA-F02-04.3). */
+export function actualizarPuesto(
+  id: string,
+  idSala: string,
+  idPuesto: string,
+  { habilitado }: DatosHabilitado,
+): Promise<ResultadoCambio> {
+  return enviarCambio(
+    'PATCH',
+    `/api/administracion/bibliotecas/${id}/salas/${idSala}/puestos/${idPuesto}`,
+    { habilitado },
+  );
+}
+
+/** Elimina un puesto (CA-F02-05.1). */
+export function eliminarPuesto(
+  id: string,
+  idSala: string,
+  idPuesto: string,
+): Promise<ResultadoCambio> {
+  return enviarCambio(
+    'DELETE',
+    `/api/administracion/bibliotecas/${id}/salas/${idSala}/puestos/${idPuesto}`,
+  );
 }

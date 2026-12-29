@@ -18,14 +18,16 @@ import {
 test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 
 /** Escritas aquí, y no sacadas de estados.ts: si allí faltara una página, los recorridos fallan. */
+const RUTA_BIBLIOTECA = '/administracion/bibliotecas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01';
+const RUTA_SALA = `${RUTA_BIBLIOTECA}/salas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7b01`;
 const RUTAS = [
   '/',
   '/registro',
   '/iniciar-sesion',
   '/perfil',
   '/administracion',
-  '/administracion/bibliotecas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01',
-  '/administracion/bibliotecas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01/salas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7b01',
+  RUTA_BIBLIOTECA,
+  RUTA_SALA,
   '/no-existe',
 ];
 
@@ -39,7 +41,54 @@ const INICIO: readonly EstadoPagina[] = PAGINAS.filter(({ ruta }) => ruta === '/
     },
   }),
 );
-const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 39 };
+const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 47 };
+
+/**
+ * El mismo recorrido, en partes, para los tests que pasan por cada control: enteros se acercaban al límite de tiempo. Cada
+ * estado entra en una parte por cómo empieza su nombre. `rutas`: donde terminan sus estados.
+ */
+const PARTES = [
+  {
+    parte: 'las páginas sin sesión',
+    patron: /^(inicio|registro|página)/,
+    total: 10,
+    rutas: ['/', '/registro', '/iniciar-sesion', '/no-existe'],
+  },
+  {
+    parte: 'el perfil y la administración',
+    patron: /^(perfil|administración)/,
+    total: 10,
+    rutas: ['/perfil', '/administracion'],
+  },
+  { parte: 'la biblioteca', patron: /^biblioteca/, total: 10, rutas: [RUTA_BIBLIOTECA] },
+  { parte: 'la sala con más puestos', patron: /^sala con filas/, total: 1, rutas: [RUTA_SALA] },
+  {
+    parte: 'los demás estados de la sala',
+    patron: /^sala (?!con filas|con el cuadro)/,
+    total: 10,
+    rutas: [RUTA_SALA],
+  },
+  { parte: 'los cuadros de la sala', patron: /^sala con el cuadro/, total: 6, rutas: [RUTA_SALA] },
+].map((datos) => ({
+  ...datos,
+  estados: RECORRIDO.estados.filter(({ nombre }) => datos.patron.test(nombre)),
+}));
+
+test('CA-RNF-F10-03.1, CA-RNF-F10-05.1, CA-RNF-F10-06.1: las partes del recorrido suman todos los estados, sin que falte ni se repita ninguno', () => {
+  const listarRepartidos = (nombres: readonly string[]) =>
+    PARTES.flatMap(({ patron }) => nombres.filter((nombre) => patron.test(nombre))).sort();
+  const nombres = RECORRIDO.estados.map(({ nombre }) => nombre).sort();
+
+  expect(nombres).toHaveLength(RECORRIDO.total);
+  expect(new Set(nombres).size).toBe(RECORRIDO.total);
+  expect(listarRepartidos(nombres)).toEqual(nombres);
+  expect(PARTES.flatMap(({ estados }) => estados)).toHaveLength(RECORRIDO.total);
+  expect(PARTES.reduce((suma, { total }) => suma + total, 0)).toBe(RECORRIDO.total);
+  expect(new Set(PARTES.flatMap(({ rutas }) => rutas))).toEqual(new Set(RUTAS));
+
+  // Control: un estado que no entra en ninguna parte falta en el reparto, y la comparación de arriba fallaría.
+  expect(listarRepartidos([...nombres, 'reserva nueva'])).toEqual(nombres);
+});
 
 /** Todo lo que se puede pulsar o rellenar. */
 const CONTROLES = 'a[href], button, input, select, textarea, summary, [tabindex="0"]';
@@ -248,45 +297,48 @@ test.describe('RNF-F10-05 · Tamaño para tocar', () => {
   /** Enlaces sueltos: alto y ancho (D-F01-13). */
   const MINIMO_ENLACE = 24;
 
-  test('CA-RNF-F10-05.1: a 320 px, los botones, los campos y los enlaces de la navegación miden al menos 44 px de alto, y los enlaces sueltos, 24 × 24', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    /** Los únicos sin mínimo son los de ENLACES_EN_FRASE (C-09): un enlace nuevo no queda exento. */
-    const exentos = new Set<string>();
+  for (const recorrido of PARTES) {
+    test(`CA-RNF-F10-05.1: a 320 px, en ${recorrido.parte}, los botones, los campos y los enlaces de la navegación miden al menos 44 px de alto, y los enlaces sueltos, 24 × 24`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      /** Los únicos sin mínimo son los de ENLACES_EN_FRASE (C-09): un enlace nuevo no queda exento. */
+      const exentos = new Set<string>();
 
-    await recorrer(page, RECORRIDO, async (estado) => {
-      await abrirEstado(page, estado);
-      const medidos: string[] = [];
-      const problemas: string[] = [];
-      for (const control of await listarControles(page)) {
-        const nombre = await control.evaluate(describir);
-        const { ancho, alto, esEnlaceSuelto } = await control.evaluate((e) => {
-          const { width, height } = e.getBoundingClientRect();
-          return {
-            ancho: width,
-            alto: height,
-            esEnlaceSuelto: e.tagName === 'A' && e.closest('nav') === null,
-          };
-        });
-        if (esEnlaceSuelto && ENLACES_EN_FRASE.includes(nombre)) {
-          exentos.add(nombre);
-          continue;
+      await recorrer(page, recorrido, async (estado) => {
+        await abrirEstado(page, estado);
+        const medidos: string[] = [];
+        const problemas: string[] = [];
+        for (const control of await listarControles(page)) {
+          const nombre = await control.evaluate(describir);
+          const { ancho, alto, esEnlaceSuelto } = await control.evaluate((e) => {
+            const { width, height } = e.getBoundingClientRect();
+            return {
+              ancho: width,
+              alto: height,
+              esEnlaceSuelto: e.tagName === 'A' && e.closest('nav') === null,
+            };
+          });
+          if (esEnlaceSuelto && ENLACES_EN_FRASE.includes(nombre)) {
+            exentos.add(nombre);
+            continue;
+          }
+          medidos.push(nombre);
+          const cumple = esEnlaceSuelto
+            ? alto >= MINIMO_ENLACE && ancho >= MINIMO_ENLACE
+            : alto >= MINIMO_CONTROL;
+          if (!cumple) {
+            problemas.push(`${nombre}: ${ancho.toFixed(1)} × ${alto.toFixed(1)} px (ancho × alto)`);
+          }
         }
-        medidos.push(nombre);
-        const cumple = esEnlaceSuelto
-          ? alto >= MINIMO_ENLACE && ancho >= MINIMO_ENLACE
-          : alto >= MINIMO_CONTROL;
-        if (!cumple) {
-          problemas.push(`${nombre}: ${ancho.toFixed(1)} × ${alto.toFixed(1)} px (ancho × alto)`);
-        }
-      }
-      return { medidos, problemas };
+        return { medidos, problemas };
+      });
+
+      // Ninguna exención sobra. Los dos enlaces están en el registro y en el inicio de sesión, y en ninguna otra parte.
+      const esperados = recorrido.rutas.includes('/registro') ? ENLACES_EN_FRASE : [];
+      expect(exentos).toEqual(new Set(esperados));
     });
-
-    // Ninguna exención sobra.
-    expect(exentos).toEqual(new Set(ENLACES_EN_FRASE));
-  });
+  }
 });
 
 // --- Foco -------------------------------------------------------------------------------------------------------------
@@ -473,15 +525,17 @@ test.describe('RNF-F10-03 · Foco visible', () => {
     { width: 320, height: 568 },
     { width: 1280, height: 720 },
   ]) {
-    test(`CA-RNF-F10-03.1: a ${tamano.width} px, cada parada del tabulador muestra su contorno entero, de 2 px o más`, async ({
-      page,
-    }) => {
-      await page.setViewportSize(tamano);
-      await recorrer(page, RECORRIDO, async (estado) => {
-        await abrirEstado(page, estado);
-        return revisarParadas(page, 'Tab');
+    for (const recorrido of PARTES) {
+      test(`CA-RNF-F10-03.1: a ${tamano.width} px, en ${recorrido.parte}, cada parada del tabulador muestra su contorno entero, de 2 px o más`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(tamano);
+        await recorrer(page, recorrido, async (estado) => {
+          await abrirEstado(page, estado);
+          return revisarParadas(page, 'Tab');
+        });
       });
-    });
+    }
 
     // Hacia atrás, el borde de la ventana que puede cortar el contorno es el de arriba. Bastan las páginas largas: sin
     // `scroll-padding-block`, lo corta en "perfil" a 320 px y en "perfil con errores" a 1280.
@@ -577,32 +631,34 @@ test.describe('RNF-F10-06 · Movimiento', () => {
     return [...new Set(largas.map(({ nombre, ms }) => `${nombre}: ${ms} ms`))];
   }
 
-  test('CA-RNF-F10-06.1: con movimiento reducido, ningún elemento tiene transiciones ni animaciones', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await recorrer(page, RECORRIDO, async (estado) => {
-      await abrirEstado(page, estado);
-      const medidas = await medirEnCadaEstado(page);
-      return {
-        medidos: medidas.map(({ nombre }) => nombre),
-        problemas: listarProblemas(medidas, 0),
-      };
+  for (const recorrido of PARTES) {
+    test(`CA-RNF-F10-06.1: con movimiento reducido, en ${recorrido.parte}, ningún elemento tiene transiciones ni animaciones`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await recorrer(page, recorrido, async (estado) => {
+        await abrirEstado(page, estado);
+        const medidas = await medirEnCadaEstado(page);
+        return {
+          medidos: medidas.map(({ nombre }) => nombre),
+          problemas: listarProblemas(medidas, 0),
+        };
+      });
     });
-  });
 
-  test('RNF-F10-06: sin esa preferencia, ningún cambio dura más de 200 ms, y en cada página hay alguno', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await recorrer(page, RECORRIDO, async (estado) => {
-      await abrirEstado(page, estado);
-      const medidas = await medirEnCadaEstado(page);
-      return {
-        // Control: solo cuentan los que duran algo. Si no hubiera ninguno, el test anterior no probaría nada.
-        medidos: medidas.filter(({ ms }) => ms > 0).map(({ nombre }) => nombre),
-        problemas: listarProblemas(medidas, 200),
-      };
+    test(`RNF-F10-06: sin esa preferencia, en ${recorrido.parte}, ningún cambio dura más de 200 ms, y en cada página hay alguno`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await recorrer(page, recorrido, async (estado) => {
+        await abrirEstado(page, estado);
+        const medidas = await medirEnCadaEstado(page);
+        return {
+          // Control: solo cuentan los que duran algo. Si no hubiera ninguno, el test anterior no probaría nada.
+          medidos: medidas.filter(({ ms }) => ms > 0).map(({ nombre }) => nombre),
+          problemas: listarProblemas(medidas, 200),
+        };
+      });
     });
-  });
+  }
 });

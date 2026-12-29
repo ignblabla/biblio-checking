@@ -3,6 +3,20 @@ import { type ApiSimulada, type Fallo, type Operacion, test, USUARIO } from './a
 import { CENTRAL, formarRuta, NORTE, SALA_LECTURA, SALA_SILENCIOSA } from './catalogo-de-prueba.ts';
 import { encabezado } from './cuentas-de-prueba.ts';
 import { botonReintentar, estadoPagina, SIN_CONEXION } from './esperas.ts';
+import {
+  agotarEnvio,
+  apartado,
+  botonCancelar,
+  botonConfirmar,
+  contenido,
+  cuadro,
+  enviarSinRespuesta,
+  esperarCuadroListo,
+  esperarPintado,
+  migas,
+  moverEnHistorial,
+  pararReloj,
+} from './gestion.ts';
 
 // Crear, renombrar y eliminar salas con la API simulada (T-F02-10): resultado, foco, avisos, envíos cortados y sesión.
 
@@ -28,24 +42,17 @@ const YA_NO_EXISTE = 'Ya no existe';
 const RUTA_CENTRAL = formarRuta(CENTRAL);
 const RUTA_LECTURA = formarRuta(CENTRAL, SALA_LECTURA);
 
-const contenido = (page: Page) => page.getByRole('main');
-const apartado = (page: Page, titulo: string) =>
-  contenido(page)
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { level: 2, name: titulo, exact: true }) });
 const enlacesSalas = (page: Page) => apartado(page, 'Salas').getByRole('link');
-const migas = (page: Page) => page.getByRole('navigation', { name: 'Ruta de navegación' });
 const campoNombre = (page: Page) => contenido(page).getByLabel('Nombre', { exact: true });
+/** El de crear o renombrar: en una sala también está el de añadir puestos. */
+const formulario = (page: Page) =>
+  page.locator('form').filter({ has: page.getByLabel('Nombre', { exact: true }) });
 /** Por su tipo: su texto cambia durante el envío. */
-const botonEnvio = (page: Page) => page.locator('button[type="submit"]');
-const estadoFormulario = (page: Page) => page.locator('form').getByRole('status');
-const avisoFormulario = (page: Page) => page.locator('form').getByRole('alert');
+const botonEnvio = (page: Page) => formulario(page).locator('button[type="submit"]');
+const estadoFormulario = (page: Page) => formulario(page).getByRole('status');
+const avisoFormulario = (page: Page) => formulario(page).getByRole('alert');
 const botonAbrir = (page: Page) =>
   apartado(page, 'Eliminar la sala').locator('> button', { hasText: 'Eliminar sala' });
-const cuadro = (page: Page) => page.getByRole('dialog');
-const botonCancelar = (page: Page) => cuadro(page).getByRole('button', { name: 'Cancelar' });
-/** El segundo: su texto cambia durante el envío. */
-const botonConfirmar = (page: Page) => cuadro(page).getByRole('button').nth(1);
 
 test.beforeEach(({ api }) => {
   api.tieneSesion = true;
@@ -66,30 +73,7 @@ async function abrirLectura(page: Page): Promise<void> {
 
 async function abrirCuadro(page: Page): Promise<void> {
   await botonAbrir(page).click();
-  await expect(cuadro(page)).toBeVisible();
-}
-
-/** Dos fotogramas: lo que la web fuera a mostrar tras la última acción ya está pintado. */
-async function esperarPintado(page: Page): Promise<void> {
-  await page.evaluate(
-    () => new Promise((resolver) => requestAnimationFrame(() => requestAnimationFrame(resolver))),
-  );
-}
-
-/** Para el reloj con la página ya cargada: desde aquí el tiempo solo avanza con `runFor`. */
-async function pararReloj(page: Page): Promise<void> {
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
-}
-
-/** Agota los 15 s de un envío que ha llegado a la API y cuya respuesta no llega. */
-async function agotarEnvio(page: Page, api: ApiSimulada, operacion: Operacion): Promise<void> {
-  await expect.poll(() => api.contar(operacion)).toBe(1);
-  // En dos pasos: un mensaje que saliera antes de los 14 s habría tenido tiempo de pintarse.
-  await page.clock.runFor(14_000);
-  await page.clock.runFor(900);
-  await expect(contenido(page).getByText(SIN_CONEXION)).toHaveCount(0);
-  await page.clock.runFor(100);
-  await expect(contenido(page).getByText(SIN_CONEXION, { exact: true })).toBeVisible();
+  await esperarCuadroListo(page);
 }
 
 test.describe('RF-F02-02 · Crear una sala', () => {
@@ -763,32 +747,6 @@ test.describe('D-F02-22 · Salir de la página durante un envío', () => {
     await migas(page).getByRole('link', { name: 'Central' }).click();
     await enlacesSalas(page).filter({ hasText: 'Sala de lectura' }).click();
     await expect(encabezado(page)).toHaveText('Sala de lectura');
-  }
-
-  const moverEnHistorial = (page: Page, pasos: number) =>
-    page.evaluate((n) => history.go(n), pasos);
-
-  /** Hace el cambio, cuya respuesta queda retenida. Devuelve cómo entregarla y esperar a que la web la procese. */
-  async function enviarSinRespuesta(
-    page: Page,
-    api: ApiSimulada,
-    operacion: Operacion,
-    preparar: (page: Page) => Promise<void>,
-  ): Promise<() => Promise<void>> {
-    const entregar = api.retener(operacion);
-    await preparar(page);
-    const enviada = page.waitForRequest(
-      (peticion) => peticion.method() === operacion.split(' ')[0],
-    );
-    await page.keyboard.press('Enter');
-    const peticion = await enviada;
-    await expect.poll(() => api.contar(operacion)).toBe(1);
-    return async () => {
-      entregar();
-      // `null` si se ha cortado.
-      await peticion.response();
-      await esperarPintado(page);
-    };
   }
 
   const [crear, renombrar, eliminar] = CAMBIOS as [Cambio, Cambio, Cambio];

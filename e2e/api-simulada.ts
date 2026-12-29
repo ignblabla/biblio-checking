@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Route, expect, test as base } from '@playwright/test';
 import { DetalleBiblioteca, DetalleSala, ListaBibliotecas } from 'compartido/administracion';
-import { DatosSala } from 'compartido/catalogo';
+import { DatosHabilitado, DatosPuestos, DatosSala, formarCodigoPuesto } from 'compartido/catalogo';
 import { CuentaDemo, type Rol } from 'compartido/cuentas';
 import { type CampoError, type CodigoError, RespuestaError } from 'compartido/errores';
 import { RespuestaSalud } from 'compartido/salud';
@@ -47,6 +47,9 @@ const OPERACIONES = [
   'POST /api/administracion/bibliotecas/:id/salas',
   'PATCH /api/administracion/bibliotecas/:id/salas/:idSala',
   'DELETE /api/administracion/bibliotecas/:id/salas/:idSala',
+  'POST /api/administracion/bibliotecas/:id/salas/:idSala/puestos',
+  'PATCH /api/administracion/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
+  'DELETE /api/administracion/bibliotecas/:id/salas/:idSala/puestos/:idPuesto',
   'GET /api/cuentas-demo',
 ] as const;
 
@@ -114,6 +117,33 @@ function leerNombreSala(route: Route): string | ErrorSimulado {
     mensaje: 'Revisa los datos marcados',
     campos: [{ campo: String(primero?.path[0]), mensaje: primero?.message ?? '' }],
   };
+}
+
+/** Rechazo de unos datos, con el primer mensaje de cada campo, como la API. */
+function crearErrorDatos(
+  motivos: ReadonlyArray<{ path: readonly PropertyKey[]; message: string }>,
+): Respuesta {
+  const campos = new Map<string, string>();
+  for (const { path, message } of motivos) {
+    const campo = String(path[0]);
+    if (!campos.has(campo)) campos.set(campo, message);
+  }
+  return crearError({
+    estado: 400,
+    codigo: 'DATOS_NO_VALIDOS',
+    mensaje: 'Revisa los datos marcados',
+    campos: [...campos].map(([campo, mensaje]) => ({ campo, mensaje })),
+  });
+}
+
+/** Nombra los cinco primeros puestos repetidos y cuenta los demás (plan de F02, §5). */
+function crearErrorPuestoRepetido(codigos: string[]): Respuesta {
+  const restantes = codigos.length > 5 ? ` y ${codigos.length - 5} más` : '';
+  return crearError({
+    estado: 409,
+    codigo: 'PUESTO_REPETIDO',
+    mensaje: `Ya existen estos puestos: ${codigos.slice(0, 5).join(', ')}${restantes}`,
+  });
 }
 
 const esMismoNombre = (uno: string, otro: string) =>
@@ -237,6 +267,39 @@ export class ApiSimulada {
     );
   }
 
+  /** Cambia los puestos de una sala, y con ellos el recuento de su biblioteca. */
+  #cambiarPuestos(sala: DetalleSala, puestos: DetalleSala['puestos']): void {
+    this.salas = this.salas.map((otra) => (otra === sala ? { ...sala, puestos } : otra));
+    const habilitados = puestos.filter(({ habilitado }) => habilitado).length;
+    this.#cambiarSalas(sala.biblioteca.id, (salas) =>
+      salas.map((otra) =>
+        otra.id === sala.id ? { ...otra, puestos: puestos.length, habilitados } : otra,
+      ),
+    );
+  }
+
+  /** Todos o ninguno (CA-F02-03.3). */
+  #crearPuestos(sala: DetalleSala, route: Route): Respuesta {
+    const datos = DatosPuestos.safeParse(route.request().postDataJSON());
+    if (!datos.success) return crearErrorDatos(datos.error.issues);
+    const { fila, primero, ultimo } = datos.data;
+    const numeros = Array.from({ length: ultimo - primero + 1 }, (_, i) => primero + i);
+    const repetidos = numeros.filter((numero) =>
+      sala.puestos.some((puesto) => puesto.fila === fila && puesto.numero === numero),
+    );
+    if (repetidos.length > 0) {
+      return crearErrorPuestoRepetido(repetidos.map((numero) => formarCodigoPuesto(fila, numero)));
+    }
+    const creados = numeros.map((numero) => ({ id: randomUUID(), fila, numero, habilitado: true }));
+    this.#cambiarPuestos(
+      sala,
+      [...sala.puestos, ...creados].toSorted(
+        (uno, otro) => uno.fila.localeCompare(otro.fila, 'es') || uno.numero - otro.numero,
+      ),
+    );
+    return { status: 201, json: { creados: creados.length } };
+  }
+
   /** El máximo se mira antes que el nombre repetido, como en la API (D-F02-19). */
   #crearSala(id: string | undefined, route: Route): Respuesta {
     const detalle = this.detalles.find((biblioteca) => biblioteca.id === id);
@@ -261,7 +324,11 @@ export class ApiSimulada {
     return { status: 201, json: { id: creada.id } };
   }
 
-  #procesar(operacion: Operacion, [id, idSala]: readonly string[], route: Route): Respuesta {
+  #procesar(
+    operacion: Operacion,
+    [id, idSala, idPuesto]: readonly string[],
+    route: Route,
+  ): Respuesta {
     switch (operacion) {
       case 'GET /api/salud':
         return {
@@ -325,6 +392,36 @@ export class ApiSimulada {
         if (sala === undefined) return crearError(NO_ENCONTRADO);
         this.salas = this.salas.filter((otra) => otra !== sala);
         this.#cambiarSalas(id, (salas) => salas.filter((otra) => otra.id !== idSala));
+        return { status: 204 };
+      }
+      case 'POST /api/administracion/bibliotecas/:id/salas/:idSala/puestos': {
+        const sala = this.#buscarSala(id, idSala);
+        return sala === undefined ? crearError(NO_ENCONTRADO) : this.#crearPuestos(sala, route);
+      }
+      case 'PATCH /api/administracion/bibliotecas/:id/salas/:idSala/puestos/:idPuesto': {
+        const sala = this.#buscarSala(id, idSala);
+        if (!sala?.puestos.some((puesto) => puesto.id === idPuesto)) {
+          return crearError(NO_ENCONTRADO);
+        }
+        const datos = DatosHabilitado.safeParse(route.request().postDataJSON());
+        if (!datos.success) return crearErrorDatos(datos.error.issues);
+        this.#cambiarPuestos(
+          sala,
+          sala.puestos.map((puesto) =>
+            puesto.id === idPuesto ? { ...puesto, ...datos.data } : puesto,
+          ),
+        );
+        return { status: 204 };
+      }
+      case 'DELETE /api/administracion/bibliotecas/:id/salas/:idSala/puestos/:idPuesto': {
+        const sala = this.#buscarSala(id, idSala);
+        if (!sala?.puestos.some((puesto) => puesto.id === idPuesto)) {
+          return crearError(NO_ENCONTRADO);
+        }
+        this.#cambiarPuestos(
+          sala,
+          sala.puestos.filter((puesto) => puesto.id !== idPuesto),
+        );
         return { status: 204 };
       }
       case 'GET /api/cuentas-demo':

@@ -11,6 +11,7 @@
   overflow-wrap: anywhere;
 }
 
+/* Puesto deshabilitado. Acompaña siempre a un texto que lo dice (D-F02-13). */
 .discontinuo {
   border-style: dashed;
 }

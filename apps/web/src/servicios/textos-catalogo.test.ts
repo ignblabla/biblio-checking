@@ -1,5 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { describirEliminacionSala, describirHorario, describirPuestos } from './textos-catalogo.ts';
+import {
+  describirCambioPuesto,
+  describirEliminacionSala,
+  describirEstadoPuesto,
+  describirHorario,
+  describirPuestos,
+} from './textos-catalogo.ts';
+
+describe('describirEstadoPuesto', () => {
+  it.each([
+    [true, 'Está habilitado.'],
+    [false, 'Está deshabilitado.'],
+  ])('D-F02-23: habilitado %s → "%s"', (habilitado, texto) => {
+    expect(describirEstadoPuesto(habilitado)).toBe(texto);
+  });
+});
+
+describe('describirCambioPuesto', () => {
+  it.each([
+    ['habilitado', 'Puesto A-05 habilitado'],
+    ['deshabilitado', 'Puesto A-05 deshabilitado'],
+    ['eliminado', 'Puesto A-05 eliminado'],
+  ] as const)('D-F02-23: %s → "%s"', (cambio, texto) => {
+    expect(describirCambioPuesto({ fila: 'A', numero: 5 }, cambio)).toBe(texto);
+  });
+});
 
 describe('describirEliminacionSala', () => {
   it.each([

@@ -39,6 +39,11 @@ export type Consulta<Recurso> = {
   recargar: (aviso: string) => Promise<void>;
   /** Vuelve a pedir los datos cuando **no se sabe** si el cambio se guardó. Si la consulta falla, no cambia nada. */
   actualizar: () => Promise<void>;
+  /**
+   * Como `actualizar`, pero si el recurso ya no existe lo anota como `anotarInexistente`, y dice qué ha pasado (D-F02-23).
+   * `null`: se ha salido de la página, o después se ha pedido otra vez.
+   */
+  comprobar: () => Promise<'encontrado' | 'ya_no_existe' | 'sin_conexion' | null>;
   /** El recurso ha dejado de existir mientras se veía (CA-F02-05.4). */
   anotarInexistente: () => void;
 };
@@ -107,6 +112,12 @@ export function useConsulta<Recurso>(
     );
   }
 
+  function anotarInexistente(): void {
+    if (actual?.resultado?.estado === 'encontrado') {
+      modificar({ resultado: { estado: 'ya_no_existe', datos: actual.resultado.datos } });
+    }
+  }
+
   return {
     resultado: actual?.resultado,
     esReintento: intento > 0,
@@ -127,11 +138,18 @@ export function useConsulta<Recurso>(
       const resultado = await pedir();
       if (resultado !== null && resultado.estado !== 'sin_conexion') modificar({ resultado });
     },
-    anotarInexistente: () => {
-      if (actual?.resultado?.estado === 'encontrado') {
-        modificar({ resultado: { estado: 'ya_no_existe', datos: actual.resultado.datos } });
+    comprobar: async () => {
+      const resultado = await pedir();
+      if (resultado === null) return null;
+      if (resultado.estado === 'sin_conexion') return 'sin_conexion';
+      if (resultado.estado === 'no_encontrado') {
+        anotarInexistente();
+        return 'ya_no_existe';
       }
+      modificar({ resultado });
+      return 'encontrado';
     },
+    anotarInexistente,
   };
 }
 

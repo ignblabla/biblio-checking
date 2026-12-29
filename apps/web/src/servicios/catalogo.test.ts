@@ -166,6 +166,8 @@ function leerPeticion(opciones: RequestInit | undefined): Peticion {
 }
 
 const RUTA_SALAS = `/api/administracion/bibliotecas/${ID}/salas`;
+const RUTA_PUESTOS = `${RUTA_SALAS}/${ID_SALA}/puestos`;
+const ID_PUESTO = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const CON_NOMBRE = { cuerpo: '{"nombre":"Sala Azul"}', tipo: 'application/json' };
 
 const CAMBIOS = [
@@ -191,6 +193,36 @@ const CAMBIOS = [
     exito: async () => new Response(null, { status: 204 }),
     enviar: () => catalogo.eliminarSala(ID, ID_SALA),
   },
+  {
+    nombre: 'crearPuestos',
+    ruta: RUTA_PUESTOS,
+    peticion: {
+      metodo: 'POST',
+      cuerpo: '{"fila":"A","primero":1,"ultimo":12}',
+      tipo: 'application/json',
+    },
+    exito: async () => Response.json({ creados: 12 }, { status: 201 }),
+    enviar: () => catalogo.crearPuestos(ID, ID_SALA, { fila: 'A', primero: 1, ultimo: 12 }),
+  },
+  // Un booleano de verdad: la API rechaza `"false"` (nota de T-F02-05).
+  ...[false, true].map((habilitado) => ({
+    nombre: `actualizarPuesto (${habilitado ? 'habilitar' : 'deshabilitar'})`,
+    ruta: `${RUTA_PUESTOS}/${ID_PUESTO}`,
+    peticion: {
+      metodo: 'PATCH',
+      cuerpo: `{"habilitado":${habilitado}}`,
+      tipo: 'application/json',
+    },
+    exito: async () => new Response(null, { status: 204 }),
+    enviar: () => catalogo.actualizarPuesto(ID, ID_SALA, ID_PUESTO, { habilitado }),
+  })),
+  {
+    nombre: 'eliminarPuesto',
+    ruta: `${RUTA_PUESTOS}/${ID_PUESTO}`,
+    peticion: { metodo: 'DELETE', cuerpo: undefined, tipo: null },
+    exito: async () => new Response(null, { status: 204 }),
+    enviar: () => catalogo.eliminarPuesto(ID, ID_SALA, ID_PUESTO),
+  },
 ];
 
 const SIN_CONEXION = {
@@ -201,7 +233,7 @@ const SIN_CONEXION = {
 };
 
 describe.each(CAMBIOS)('$nombre', ({ ruta, peticion, exito, enviar }) => {
-  it('RF-F02-02, RF-F02-05: envía una sola petición, con su método, su cuerpo y su tipo', async () => {
+  it('RF-F02-02 a RF-F02-05: envía una sola petición, con su método, su cuerpo y su tipo', async () => {
     const recibidas: Peticion[] = [];
     const rutas = simularApi((opciones) => {
       recibidas.push(leerPeticion(opciones));
@@ -248,11 +280,12 @@ describe.each(CAMBIOS)('$nombre', ({ ruta, peticion, exito, enviar }) => {
   it.each<[number, string, { campo: string; mensaje: string }[]]>([
     [409, 'SALA_REPETIDA', [{ campo: 'nombre', mensaje: 'Mensaje' }]],
     [409, 'LIMITE_SALAS', []],
+    [409, 'PUESTO_REPETIDO', []],
     [404, 'NO_ENCONTRADO', []],
     [403, 'PETICION_NO_VALIDA', []],
     [500, 'ERROR_INTERNO', []],
   ])(
-    'CA-F02-02.2, CA-F02-02.6, CA-F02-05.4: %i %s conserva su código y su mensaje, y solo el nombre repetido va en el campo',
+    'CA-F02-02.2, CA-F02-02.6, CA-F02-03.3, CA-F02-05.4: %i %s conserva su código y su mensaje, y solo el nombre repetido va en el campo',
     async (estado, codigo, campos) => {
       const rutas = simularApi(responderError(estado, codigo));
 

@@ -484,7 +484,7 @@ test.describe('CA-F02-07.4 y CA-F02-07.5 · Aviso de la demo', () => {
 
 test.describe('D-F02-13 · Puestos', () => {
   const tejuelo = (page: Page, texto: string) =>
-    contenido(page).getByRole('listitem').locator('span').getByText(texto, { exact: true });
+    contenido(page).getByRole('listitem').getByRole('button', { name: texto, exact: true });
   const leerBorde = (elemento: Locator) =>
     elemento.evaluate((e) => {
       const { borderTopStyle, borderRightStyle, borderBottomStyle, borderLeftStyle } =
@@ -492,7 +492,7 @@ test.describe('D-F02-13 · Puestos', () => {
       return [borderTopStyle, borderRightStyle, borderBottomStyle, borderLeftStyle];
     });
 
-  test('D-F02-13: un puesto deshabilitado se distingue por su texto y por su borde discontinuo, y ninguno es todavía un botón', async ({
+  test('D-F02-13: un puesto deshabilitado se distingue por su texto y por su borde discontinuo, y todos son botones con su nombre', async ({
     page,
   }) => {
     await page.goto(formarRuta(CENTRAL, SALA_LECTURA));
@@ -501,11 +501,17 @@ test.describe('D-F02-13 · Puestos', () => {
       .getByRole('listitem')
       .filter({ hasText: 'Deshabilitado' });
     await expect(deshabilitado).toHaveText(['B-07 Deshabilitado']);
-    expect(await leerBorde(deshabilitado.locator('> span'))).toEqual(Array(4).fill('dashed'));
+    // El texto es parte del nombre del botón: también lo dice el lector de pantalla.
+    await expect(deshabilitado.getByRole('button')).toHaveAccessibleName('B-07 Deshabilitado');
+    expect(await leerBorde(deshabilitado.getByRole('button'))).toEqual(Array(4).fill('dashed'));
     expect(await leerBorde(tejuelo(page, 'B-08'))).toEqual(Array(4).fill('solid'));
-    const puestos = contenido(page).locator('section').filter({ hasText: 'Puestos' });
-    await expect(puestos.getByRole('listitem')).toHaveCount(32);
-    await expect(puestos.getByRole('button')).toHaveCount(0);
+    // Sin las migas, que también son una lista.
+    const puestos = contenido(page).locator('section').getByRole('listitem');
+    await expect(puestos).toHaveCount(32);
+    await expect(puestos.getByRole('button')).toHaveCount(32);
+    for (const boton of await puestos.getByRole('button').all()) {
+      await expect(boton).toHaveAccessibleName(/^[A-C]-\d\d( Deshabilitado)?$/);
+    }
   });
 
   test('CA-RNF-F02-05.1 (sala): a 320 px, dos filas de 30 puestos se ven enteras, sin desplazamiento horizontal', async ({

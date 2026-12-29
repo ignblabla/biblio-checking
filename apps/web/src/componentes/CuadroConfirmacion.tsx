@@ -1,4 +1,11 @@
-import { type SyntheticEvent, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type MouseEvent,
+  type SyntheticEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { crearEnvioUnico } from '../servicios/envio-unico.ts';
 import type { ResultadoEnvio } from '../servicios/sesion.ts';
 import estilosBoton from './Boton.module.css';
@@ -6,8 +13,16 @@ import estilos from './CuadroConfirmacion.module.css';
 import estilosFormulario from './Formulario.module.css';
 
 /**
- * Pide confirmación antes de eliminar algo (RF-F02-05, D-F02-14, D-F02-22). Está abierto mientras está en la página: quien lo
- * usa lo retira en `alCancelar`, y ahí devuelve el foco al botón que lo abrió.
+ * Al abrirse, el cuadro no atiende al ratón ni al toque durante este tiempo (D-F02-23). El segundo clic de un doble clic cae
+ * en lo que acaba de aparecer debajo, y no todos los móviles lo cuentan como segundo (`detail`). 500 ms es lo que Windows
+ * espera como máximo, si no se cambia, entre los dos clics. Se miden con el reloj de la página (`performance.now()`).
+ */
+const ESPERA_TRAS_ABRIR_MS = 500;
+
+/**
+ * Pide confirmación antes de eliminar algo (RF-F02-05, D-F02-14, D-F02-22), o muestra las acciones de un puesto (D-F02-23):
+ * la principal, que se envía desde aquí, y si hay otra, `accionSecundaria`, que no envía nada. Está abierto mientras está en la
+ * página: quien lo usa lo retira en `alCancelar`, y ahí devuelve el foco al botón que lo abrió.
  *
  * Mientras se envía no se puede cerrar. Si el envío falla, el mensaje sale aquí y se reintenta con el mismo botón. Si es
  * correcto, sigue en "Enviando…" hasta que `enviar` cambie la página.
@@ -17,6 +32,7 @@ export function CuadroConfirmacion({
   texto,
   textoConfirmar,
   enviar,
+  accionSecundaria,
   alCancelar,
 }: {
   titulo: string;
@@ -24,12 +40,15 @@ export function CuadroConfirmacion({
   /** Dice lo que hace: "Eliminar sala". */
   textoConfirmar: string;
   enviar: () => Promise<ResultadoEnvio>;
+  /** Tercer botón. Durante el envío no hace nada, como "Cancelar". */
+  accionSecundaria?: { texto: string; alPulsar: () => void };
   alCancelar: () => void;
 }) {
   const id = useId();
   const cuadro = useRef<HTMLDialogElement>(null);
   const botonCancelar = useRef<HTMLButtonElement>(null);
   const botonConfirmar = useRef<HTMLButtonElement>(null);
+  const instanteApertura = useRef(0);
   const [enviarUnaVez] = useState(() => crearEnvioUnico());
   const [estaEnviando, setEstaEnviando] = useState(false);
   const [mensajeFallo, setMensajeFallo] = useState('');
@@ -37,10 +56,25 @@ export function CuadroConfirmacion({
   useLayoutEffect(() => {
     const elemento = cuadro.current;
     elemento?.showModal();
+    instanteApertura.current = performance.now();
     // Así, Intro no elimina nada sin querer.
     botonCancelar.current?.focus();
     return () => elemento?.close();
   }, []);
+
+  /**
+   * El segundo clic de un doble clic, o el segundo toque, no llega a ningún botón, tampoco a "Cancelar" (D-F02-23). Al bajar el
+   * botón del ratón, además, no mueve el foco: en "Eliminar puesto", el Intro siguiente eliminaría.
+   */
+  function ignorarSegundoClic(evento: MouseEvent): void {
+    // Sin puntero: con el teclado o con un lector de pantalla. Nunca se ignora.
+    if (evento.detail === 0) return;
+    const esSegundo = evento.detail > 1;
+    const esReciente = performance.now() - instanteApertura.current < ESPERA_TRAS_ABRIR_MS;
+    if (!esSegundo && !esReciente) return;
+    evento.stopPropagation();
+    evento.preventDefault();
+  }
 
   async function confirmar(): Promise<void> {
     const resultado = await enviarUnaVez(() => {
@@ -77,6 +111,8 @@ export function CuadroConfirmacion({
       aria-labelledby={`${id}-titulo`}
       aria-describedby={`${id}-texto`}
       className={estilos.cuadro}
+      onMouseDownCapture={ignorarSegundoClic}
+      onClickCapture={ignorarSegundoClic}
       onCancel={impedirCierre}
       onClose={alCerrarse}
     >
@@ -110,6 +146,18 @@ export function CuadroConfirmacion({
         >
           {estaEnviando ? 'Enviando…' : textoConfirmar}
         </button>
+        {accionSecundaria === undefined ? null : (
+          <button
+            type="button"
+            aria-disabled={estaEnviando ? true : undefined}
+            className={`${estilosBoton.boton} ${estilosBoton.secundario}`}
+            onClick={() => {
+              if (!estaEnviando) accionSecundaria.alPulsar();
+            }}
+          >
+            {accionSecundaria.texto}
+          </button>
+        )}
       </div>
       <p role="status" className={estilosFormulario.soloLector}>
         {estaEnviando ? 'Enviando…' : null}

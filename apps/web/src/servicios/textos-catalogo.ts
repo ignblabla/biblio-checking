@@ -1,4 +1,5 @@
 import type { DetalleBiblioteca } from 'compartido/administracion';
+import { formarCodigoPuesto } from 'compartido/catalogo';
 import type { Dato } from '../componentes/Datos.tsx';
 
 // Textos del catálogo (D-F02-21).
@@ -28,6 +29,19 @@ export function describirEliminacionSala(puestos: number): string {
   return puestos === 1
     ? `Se eliminará también su puesto. ${NO_SE_PUEDE_DESHACER}`
     : `Se eliminarán también sus ${puestos} puestos. ${NO_SE_PUEDE_DESHACER}`;
+}
+
+/** Estado de un puesto en su cuadro (D-F02-23). */
+export function describirEstadoPuesto(habilitado: boolean): string {
+  return habilitado ? 'Está habilitado.' : 'Está deshabilitado.';
+}
+
+/** Aviso de lo que ha pasado con un puesto, como "Puesto A-05 eliminado" (D-F02-23). */
+export function describirCambioPuesto(
+  { fila, numero }: { fila: string; numero: number },
+  cambio: 'habilitado' | 'deshabilitado' | 'eliminado',
+): string {
+  return `Puesto ${formarCodigoPuesto(fila, numero)} ${cambio}`;
 }
 
 /** Cuántos puestos tiene una sala y cuántos están habilitados (CA-F02-01.2). */

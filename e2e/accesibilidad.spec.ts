@@ -38,7 +38,7 @@ async function recorrerConTabulador(page: Page): Promise<string[]> {
   const enfocado = page.locator(':focus');
   const recorridos: string[] = [];
   // El máximo solo evita un bucle sin fin: ninguna página tiene tantas paradas.
-  while (recorridos.length < 30) {
+  while (recorridos.length < 100) {
     await page.keyboard.press('Tab');
     if ((await enfocado.count()) === 0) break;
     const nombre = await enfocado.evaluate(describir);

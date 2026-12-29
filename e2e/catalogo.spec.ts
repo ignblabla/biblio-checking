@@ -238,4 +238,87 @@ test.describe('D-F01-16 · API simulada', () => {
     expect(simulada.contar('DELETE /api/administracion/bibliotecas/:id/salas/:idSala')).toBe(2);
     expect(simulada.noPrevistas).toEqual([]);
   });
+
+  test('D-F01-16: añadir, deshabilitar, habilitar y eliminar puestos, y sus rechazos, son iguales en la API real y en la simulada', async ({
+    page,
+    otroDispositivo,
+  }) => {
+    const simulada = new ApiSimulada();
+    simulada.tieneSesion = true;
+    simulada.detalles = [NORTE];
+    await otroDispositivo.route('**/api/**', (route) => simulada.responder(route));
+    await otroDispositivo.goto('/');
+
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Norte');
+    const rutaNorte = new URL(page.url()).pathname;
+
+    /** Los mismos envíos, en el mismo orden, en una sala nueva. Al terminar, la biblioteca queda como estaba. */
+    async function recorrerEnvios(pagina: Page, biblioteca: string): Promise<Respuesta[]> {
+      const creada = await pedir(pagina, `${biblioteca}/salas`, {
+        metodo: 'POST',
+        cuerpo: { nombre: 'Sala de los puestos' },
+      });
+      const sala = `${biblioteca}/salas/${(creada.cuerpo as { id: string }).id}`;
+      const crear = (cuerpo: object, ruta = sala) =>
+        pedir(pagina, `${ruta}/puestos`, { metodo: 'POST', cuerpo });
+      /** Cómo cuenta los puestos su biblioteca. Solo de esta sala: las demás de Norte no son iguales en la simulada. */
+      const pedirRecuento = async (): Promise<Respuesta> => {
+        const { estado, cuerpo } = await pedir(pagina, biblioteca);
+        const { salas } = cuerpo as { salas: { nombre: string }[] };
+        return { estado, cuerpo: salas.find(({ nombre }) => nombre === 'Sala de los puestos') };
+      };
+      const cambiar = (idPuesto: string, cuerpo: object, ruta = sala) =>
+        pedir(pagina, `${ruta}/puestos/${idPuesto}`, { metodo: 'PATCH', cuerpo });
+      const eliminar = (idPuesto: string, ruta = sala) =>
+        pedir(pagina, `${ruta}/puestos/${idPuesto}`, { metodo: 'DELETE' });
+
+      const respuestas = [
+        await crear({ fila: 'b', primero: 1, ultimo: 12 }),
+        await crear({ fila: 'A', primero: 30, ultimo: 30 }),
+        await crear({ fila: 'B', primero: 12, ultimo: 14 }),
+        await crear({ fila: 'B', primero: 1, ultimo: 30 }),
+        await crear({ fila: 'Ñ', primero: 0, ultimo: 31 }),
+        await crear({ fila: 'C', primero: 5, ultimo: 4 }),
+        await crear({ fila: 'C', primero: '1', ultimo: 2 }),
+      ];
+      const conPuestos = await pedir(pagina, sala);
+      const { puestos } = conPuestos.cuerpo as { puestos: { id: string }[] };
+      const [primero, segundo] = puestos.map(({ id }) => id) as [string, string];
+      const otraSala = `${biblioteca}/salas/${NO_EXISTE}`;
+      respuestas.push(
+        conPuestos,
+        await cambiar(primero, { habilitado: false }),
+        await cambiar(primero, { habilitado: false }),
+        await cambiar(primero, { habilitado: 'false' }),
+        await pedirRecuento(),
+        await cambiar(primero, { habilitado: true }),
+        await eliminar(segundo),
+        await eliminar(segundo),
+        await cambiar(segundo, { habilitado: false }),
+        await cambiar('abc', { habilitado: false }),
+        await cambiar(primero, { habilitado: false }, otraSala),
+        await eliminar(primero, otraSala),
+        await crear({ fila: 'A', primero: 1, ultimo: 1 }, otraSala),
+        await pedir(pagina, sala),
+        await pedir(pagina, sala, { metodo: 'DELETE' }),
+      );
+      return respuestas;
+    }
+
+    const anterior = await pedir(page, rutaNorte);
+    const reales = await recorrerEnvios(page, rutaNorte);
+    expect(await pedir(page, rutaNorte)).toEqual(anterior);
+
+    const simuladas = await recorrerEnvios(otroDispositivo, formarRuta(NORTE));
+    expect(reales.map(({ estado }) => estado)).toEqual([
+      201, 201, 409, 409, 400, 400, 400, 200, 204, 204, 400, 200, 204, 204, 404, 404, 404, 404, 404,
+      404, 200, 204,
+    ]);
+    expect(quitarIds(simuladas)).toEqual(quitarIds(reales));
+    expect(
+      simulada.contar('DELETE /api/administracion/bibliotecas/:id/salas/:idSala/puestos/:idPuesto'),
+    ).toBe(3);
+    expect(simulada.noPrevistas).toEqual([]);
+  });
 });
