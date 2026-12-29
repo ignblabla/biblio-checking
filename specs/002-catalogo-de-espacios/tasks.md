@@ -19,7 +19,7 @@
 | T-F02-08 | Separar el envío de los formularios | 🤖 | 07 | Técnica (RNF-F02-06) | ✅ |
 | T-F02-09 | Web: páginas de biblioteca y de sala | 🤖 | 08 | RF-F02-01, RF-F02-04, RF-F02-06, RF-F02-07 | ✅ |
 | T-F02-10 | Web: crear, renombrar y eliminar salas | 🤖 | 09 | RF-F02-02, RF-F02-05, RNF-F02-04, RNF-F02-06 | ✅ |
-| T-F02-11 | Web: puestos | 🤖 | 10 | RF-F02-03, RF-F02-04, RF-F02-05, RNF-F02-04 | ⬜ |
+| T-F02-11 | Web: puestos | 🤖 | 10 | RF-F02-03, RF-F02-04, RF-F02-05, RNF-F02-04 | ✅ |
 | T-F02-12 | Web: cambiar el horario | 🤖 | 11 | RF-F02-06, RNF-F02-06 | ⬜ |
 | T-F02-13 | Recorridos E2E, accesibilidad y anchos | 🤖 | 12 | RNF-F02-04 a RNF-F02-06 | ⬜ |
 | T-F02-14 | Revisión manual | 🧑 | 13 | RNF-F02-04, RF-F02-06 | ⬜ |
