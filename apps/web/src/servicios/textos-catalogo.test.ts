@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { describirHorario, describirPuestos } from './textos-catalogo.ts';
+import { describirEliminacionSala, describirHorario, describirPuestos } from './textos-catalogo.ts';
+
+describe('describirEliminacionSala', () => {
+  it.each([
+    [0, 'No tiene puestos. No se puede deshacer.'],
+    [1, 'Se eliminará también su puesto. No se puede deshacer.'],
+    [2, 'Se eliminarán también sus 2 puestos. No se puede deshacer.'],
+    [12, 'Se eliminarán también sus 12 puestos. No se puede deshacer.'],
+  ])('CA-F02-05.2: con %i puestos → "%s"', (puestos, texto) => {
+    expect(describirEliminacionSala(puestos)).toBe(texto);
+  });
+});
 
 describe('describirPuestos', () => {
   it.each([

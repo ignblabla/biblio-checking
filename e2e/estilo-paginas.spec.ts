@@ -39,10 +39,16 @@ const INICIO: readonly EstadoPagina[] = PAGINAS.filter(({ ruta }) => ruta === '/
     },
   }),
 );
-const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 30 };
+const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 39 };
 
 /** Todo lo que se puede pulsar o rellenar. */
 const CONTROLES = 'a[href], button, input, select, textarea, summary, [tabindex="0"]';
+
+/**
+ * Cuadro modal abierto. Si lo hay, se mide solo él: lo de detrás queda tapado y no se puede usar, y ya se mide en su propio
+ * estado (T-F02-10).
+ */
+const CUADRO = 'dialog[open]';
 
 type Medicion = {
   /** Lo que se ha medido: vacío, el recorrido no probaría nada. */
@@ -104,7 +110,9 @@ async function abrirEstado(page: Page, { ruta, actuar, esperar }: EstadoPagina):
 /** Controles que se ven, en el orden del documento. El email oculto del perfil no cuenta. */
 async function listarControles(page: Page): Promise<Locator[]> {
   const visibles: Locator[] = [];
-  for (const control of await page.locator(CONTROLES).all()) {
+  const tieneCuadro = (await page.locator(CUADRO).count()) > 0;
+  const lugar = page.locator(tieneCuadro ? CUADRO : 'body');
+  for (const control of await lugar.locator(CONTROLES).all()) {
     if (await control.isVisible()) visibles.push(control);
   }
   return visibles;
@@ -120,7 +128,8 @@ const estaEnfocado = (elemento: Locator) => elemento.evaluate((e) => e === docum
  */
 const revisarAnchos = (page: Page, ancho: number): Promise<Medicion> =>
   page.evaluate(
-    ({ ancho, selector }) => {
+    ({ ancho, selector, selectorCuadro }) => {
+      const lugar = document.querySelector(selectorCuadro) ?? document.body;
       /** Por el redondeo del navegador. */
       const MARGEN = 0.5;
       const problemas = new Set<string>();
@@ -129,7 +138,7 @@ const revisarAnchos = (page: Page, ancho: number): Promise<Medicion> =>
       const anchoDocumento = document.documentElement.scrollWidth;
       if (anchoDocumento > ancho) problemas.add(`el documento mide ${anchoDocumento} px de ancho`);
 
-      for (const elemento of document.body.querySelectorAll('*')) {
+      for (const elemento of lugar.querySelectorAll('*')) {
         if (getComputedStyle(elemento).visibility !== 'visible') continue;
         // Cada línea del texto propio, sin el de sus hijos. Lo que no se pinta no tiene cajas.
         const textos = [...elemento.childNodes].filter(
@@ -166,12 +175,13 @@ const revisarAnchos = (page: Page, ancho: number): Promise<Medicion> =>
           const { overflowX, overflowY, clipPath } = getComputedStyle(caja);
           if (overflowX === 'visible' && overflowY === 'visible' && clipPath === 'none') continue;
           const limite = caja.getBoundingClientRect();
+          // En vertical, a lo que no cabe en un cuadro se llega desplazándolo, como en la página.
+          const seDesplaza = caja.matches(selectorCuadro) && overflowY === 'auto';
           const estaCortado = cajas.some(
             ({ left, top, right, bottom }) =>
               left < limite.left - MARGEN ||
               right > limite.right + MARGEN ||
-              top < limite.top - MARGEN ||
-              bottom > limite.bottom + MARGEN,
+              (!seDesplaza && (top < limite.top - MARGEN || bottom > limite.bottom + MARGEN)),
           );
           if (estaCortado) problemas.add(`${nombre}: queda cortado por ${caja.tagName}`);
         }
@@ -192,7 +202,7 @@ const revisarAnchos = (page: Page, ancho: number): Promise<Medicion> =>
       }
       return { medidos: piezas.map(({ nombre }) => nombre), problemas: [...problemas] };
     },
-    { ancho, selector: CONTROLES },
+    { ancho, selector: CONTROLES, selectorCuadro: CUADRO },
   );
 
 test.describe('RNF-F10-04 · Adaptación', () => {
@@ -386,18 +396,22 @@ async function revisarContorno(page: Page, elemento: Locator): Promise<string[]>
 }
 
 /**
- * El siguiente tabulador irá al primer control de la página o, hacia atrás, al último, también después de enviar un
- * formulario. El navegador recuerda el sitio de un elemento enfocado aunque se retire.
+ * El siguiente tabulador irá al primer control de la página, o del cuadro abierto, o, hacia atrás, al último, también
+ * después de enviar un formulario. El navegador recuerda el sitio de un elemento enfocado aunque se retire.
  */
 const irAlExtremo = (page: Page, extremo: 'principio' | 'final') =>
-  page.evaluate((lugar) => {
-    const marca = document.createElement('span');
-    marca.tabIndex = -1;
-    if (lugar === 'principio') document.body.prepend(marca);
-    else document.body.append(marca);
-    marca.focus();
-    marca.remove();
-  }, extremo);
+  page.evaluate(
+    ({ lugar, selectorCuadro }) => {
+      const contenedor = document.querySelector(selectorCuadro) ?? document.body;
+      const marca = document.createElement('span');
+      marca.tabIndex = -1;
+      if (lugar === 'principio') contenedor.prepend(marca);
+      else contenedor.append(marca);
+      marca.focus();
+      marca.remove();
+    },
+    { lugar: extremo, selectorCuadro: CUADRO },
+  );
 
 /** Pasa por todos los controles con el tabulador, en su orden o hacia atrás, y revisa el contorno de cada uno. */
 async function revisarParadas(page: Page, tecla: 'Tab' | 'Shift+Tab'): Promise<Medicion> {

@@ -20,6 +20,16 @@ export function describirHorario(horario: DetalleBiblioteca['horario']): Dato[] 
   });
 }
 
+export const NO_SE_PUEDE_DESHACER = 'No se puede deshacer.';
+
+/** Lo que se pierde al eliminar una sala, según sus puestos (CA-F02-05.2, D-F02-22). */
+export function describirEliminacionSala(puestos: number): string {
+  if (puestos === 0) return `No tiene puestos. ${NO_SE_PUEDE_DESHACER}`;
+  return puestos === 1
+    ? `Se eliminará también su puesto. ${NO_SE_PUEDE_DESHACER}`
+    : `Se eliminarán también sus ${puestos} puestos. ${NO_SE_PUEDE_DESHACER}`;
+}
+
 /** Cuántos puestos tiene una sala y cuántos están habilitados (CA-F02-01.2). */
 export function describirPuestos({
   puestos,

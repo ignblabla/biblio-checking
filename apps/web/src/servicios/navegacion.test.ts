@@ -37,6 +37,33 @@ function conSesion(rol: 'estudiante' | 'administrador'): EstadoSesion {
   };
 }
 
+describe('aviso de la página anterior', () => {
+  it('D-F02-15, D-F02-22: se ve solo en la página a la que se navega', () => {
+    navegacion.anotarAviso('Sala eliminada');
+    expect(navegacion.obtenerAviso()).toBe('');
+    navegacion.anotarNavegacion();
+    expect(navegacion.obtenerAviso()).toBe('Sala eliminada');
+    // Leerlo no lo retira: la página lo lee cada vez que se pinta.
+    expect(navegacion.obtenerAviso()).toBe('Sala eliminada');
+    navegacion.anotarNavegacion();
+    expect(navegacion.obtenerAviso()).toBe('');
+  });
+
+  it('D-F02-22: otro cambio lo retira, y no vuelve al navegar ni al recargar', async () => {
+    navegacion.anotarAviso('Sala eliminada');
+    navegacion.anotarNavegacion();
+    navegacion.retirarAviso();
+    expect(navegacion.obtenerAviso()).toBe('');
+    navegacion.anotarNavegacion();
+    expect(navegacion.obtenerAviso()).toBe('');
+
+    navegacion.anotarAviso('Sala eliminada');
+    navegacion.anotarNavegacion();
+    await recargar();
+    expect(navegacion.obtenerAviso()).toBe('');
+  });
+});
+
 describe('decidirAcceso', () => {
   const sinCierre = { esCierreEnCurso: false };
 

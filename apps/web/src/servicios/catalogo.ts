@@ -1,8 +1,9 @@
 import { Biblioteca, DetalleBiblioteca, DetalleSala } from 'compartido/administracion';
-import { RespuestaError } from 'compartido/errores';
+import type { DatosSala } from 'compartido/catalogo';
+import { type CodigoError, RespuestaError } from 'compartido/errores';
 import { esRechazoDeSesion } from './administracion.ts';
 import { fetchConLimite } from './peticion.ts';
-import { repetirConsultaSesion } from './sesion.ts';
+import { interpretarError, repetirConsultaSesion, type ResultadoEnvio } from './sesion.ts';
 
 export type ResultadoConsulta<Recurso> =
   | { estado: 'encontrado'; datos: Recurso }
@@ -64,4 +65,57 @@ export async function obtenerSala(
 ): Promise<ResultadoConsulta<DetalleSala>> {
   if (!esId(id) || !esId(idSala)) return { estado: 'no_encontrado' };
   return consultar(`/api/administracion/bibliotecas/${id}/salas/${idSala}`, DetalleSala);
+}
+
+// --- Cambios --------------------------------------------------------------------------------------------------------
+
+/** Resultado de un cambio. `codigo` es `null` si no ha habido respuesta de la API: no se sabe si se ha guardado. */
+export type ResultadoCambio =
+  | Extract<ResultadoEnvio, { esCorrecto: true }>
+  | (Extract<ResultadoEnvio, { esCorrecto: false }> & { codigo: CodigoError | null });
+
+/**
+ * Envía un cambio del catálogo (D-F02-17, D-F02-22). Nunca rechaza. Los 15 segundos los pone `fetchConLimite`. Sin cuerpo no
+ * lleva `Content-Type`: Fastify rechazaría la petición con un 400. Un rechazo de la sesión o del rol, como en `consultar`.
+ */
+async function enviarCambio(
+  metodo: 'POST' | 'PATCH' | 'DELETE',
+  ruta: string,
+  cuerpo?: object,
+): Promise<ResultadoCambio> {
+  let error: RespuestaError['error'] | null = null;
+  try {
+    const respuesta = await fetchConLimite(ruta, {
+      method: metodo,
+      ...(cuerpo === undefined
+        ? {}
+        : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }),
+    });
+    if (respuesta.ok) return { esCorrecto: true };
+    const rechazo: unknown = await respuesta.json();
+    if (esRechazoDeSesion(rechazo)) await repetirConsultaSesion();
+    error = RespuestaError.safeParse(rechazo).data?.error ?? null;
+  } catch {
+    // Error de red, tiempo agotado (aborto) o cuerpo que no es JSON: no hay error de la API.
+  }
+  return { ...interpretarError(error), codigo: error?.codigo ?? null };
+}
+
+/** Crea una sala sin puestos (CA-F02-02.1). */
+export function crearSala(id: string, { nombre }: DatosSala): Promise<ResultadoCambio> {
+  return enviarCambio('POST', `/api/administracion/bibliotecas/${id}/salas`, { nombre });
+}
+
+/** Cambia el nombre de una sala (CA-F02-02.4). */
+export function renombrarSala(
+  id: string,
+  idSala: string,
+  { nombre }: DatosSala,
+): Promise<ResultadoCambio> {
+  return enviarCambio('PATCH', `/api/administracion/bibliotecas/${id}/salas/${idSala}`, { nombre });
+}
+
+/** Elimina una sala y sus puestos (CA-F02-05.2). */
+export function eliminarSala(id: string, idSala: string): Promise<ResultadoCambio> {
+  return enviarCambio('DELETE', `/api/administracion/bibliotecas/${id}/salas/${idSala}`);
 }

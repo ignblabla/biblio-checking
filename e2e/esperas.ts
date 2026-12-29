@@ -10,6 +10,8 @@ export const SIN_CONEXION = 'No se puede conectar con el servidor';
 const REINTENTAR = 'Reintentar';
 
 export const estado = (page: Page) => page.getByRole('main').getByRole('status');
+/** La región de la página, y no las de sus formularios ni la de un cuadro de confirmación. */
+export const estadoPagina = (page: Page) => page.locator('main > [role="status"]');
 export const botonReintentar = (page: Page) => page.getByRole('button', { name: REINTENTAR });
 
 // --- Reloj parado: el tiempo de la página solo avanza con `runFor` ----------------------------------------------------

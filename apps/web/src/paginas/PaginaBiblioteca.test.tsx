@@ -27,7 +27,10 @@ const AVISO =
 const pintar = (cambios: Partial<DetalleBiblioteca> = {}) =>
   renderToStaticMarkup(
     <MemoryRouter>
-      <VistaBiblioteca biblioteca={{ ...CENTRAL, ...cambios }} />
+      <VistaBiblioteca
+        biblioteca={{ ...CENTRAL, ...cambios }}
+        enviarSala={() => Promise.resolve({ esCorrecto: true })}
+      />
     </MemoryRouter>,
   );
 
@@ -62,10 +65,19 @@ describe('VistaBiblioteca', () => {
     expect(html).not.toContain(SIN_SALAS);
   });
 
-  it('CA-F02-01.3 (texto): sin salas lo dice, y no hay ninguna lista', () => {
+  it('CA-F02-01.3: sin salas lo dice, no hay ninguna lista y se puede crear la primera', () => {
     const html = pintar({ salas: [] });
     expect(html).toContain(`<p>${SIN_SALAS}</p>`);
     expect(html).not.toContain('<ul');
+    expect(html).toContain('>Crear sala</button>');
+  });
+
+  it('D-F02-22: el formulario para crear una sala va después de las salas', () => {
+    expect(extraer(pintar(), /<h2>(.*?)<\/h2>/g)).toEqual([
+      ['Horario'],
+      ['Salas'],
+      ['Crear una sala'],
+    ]);
   });
 
   it('CA-F02-07.4, CA-F02-07.5: el aviso solo aparece en la demo, antes de los datos', () => {

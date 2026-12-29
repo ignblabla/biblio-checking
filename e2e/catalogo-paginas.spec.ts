@@ -16,6 +16,7 @@ import {
   comprobarReintentos,
   esperarPeticiones,
   estado,
+  estadoPagina,
   SIN_CONEXION,
 } from './esperas.ts';
 
@@ -130,7 +131,7 @@ for (const pagina of PAGINAS) {
 
       await expect(encabezado(page)).toHaveText(titulo);
       await expect(buscarDato(page, dato)).toBeVisible();
-      await expect(estado(page)).toHaveText('');
+      await expect(estadoPagina(page)).toHaveText('');
     });
 
     test(`CA-F02-01.5: ${nombre}: con un 500 muestra el mensaje sin esperar, y no "Página no encontrada"`, async ({
@@ -502,7 +503,9 @@ test.describe('D-F02-13 · Puestos', () => {
     await expect(deshabilitado).toHaveText(['B-07 Deshabilitado']);
     expect(await leerBorde(deshabilitado.locator('> span'))).toEqual(Array(4).fill('dashed'));
     expect(await leerBorde(tejuelo(page, 'B-08'))).toEqual(Array(4).fill('solid'));
-    await expect(contenido(page).getByRole('button')).toHaveCount(0);
+    const puestos = contenido(page).locator('section').filter({ hasText: 'Puestos' });
+    await expect(puestos.getByRole('listitem')).toHaveCount(32);
+    await expect(puestos.getByRole('button')).toHaveCount(0);
   });
 
   test('CA-RNF-F02-05.1 (sala): a 320 px, dos filas de 30 puestos se ven enteras, sin desplazamiento horizontal', async ({

@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { ApiSimulada } from './api-simulada.ts';
-import { CENTRAL, formarRuta, SALA_LECTURA } from './catalogo-de-prueba.ts';
+import { CENTRAL, formarRuta, NORTE, SALA_LECTURA } from './catalogo-de-prueba.ts';
 import {
   encabezado,
   enlaceAdministracion,
@@ -9,7 +9,9 @@ import {
   test,
 } from './cuentas-de-prueba.ts';
 
-// Catálogo de F02 con la API real y los datos iniciales. Solo lee: los demás tests ven el mismo catálogo.
+// Catálogo de F02 con la API real y los datos iniciales. Los demás tests ven el mismo catálogo: solo cambia algo el contrato
+// de los envíos, en Norte, y lo deja como estaba. Va en este archivo porque Playwright ejecuta los tests de un mismo archivo
+// de uno en uno: así no coincide con los que leen Central y Norte.
 // Una biblioteca ajena no se puede abrir aquí, porque la API nunca revela su id: que responde lo mismo que una que no existe
 // lo prueba la matriz de permisos de la API (CA-RNF-F02-01.1).
 
@@ -117,11 +119,28 @@ test.describe('RF-F02-01 y RF-F02-04 · Ver el catálogo', () => {
 test.describe('D-F01-16 · API simulada', () => {
   type Respuesta = { estado: number; cuerpo: unknown };
 
-  const pedir = (page: Page, ruta: string): Promise<Respuesta> =>
-    page.evaluate(async (direccion) => {
-      const respuesta = await fetch(`/api${direccion}`);
-      return { estado: respuesta.status, cuerpo: (await respuesta.json()) as unknown };
-    }, ruta);
+  /** Un cuerpo vacío, como el de un `204`, es `null`. */
+  const pedir = (
+    page: Page,
+    ruta: string,
+    envio: { metodo?: string; cuerpo?: object } = {},
+  ): Promise<Respuesta> =>
+    page.evaluate(
+      async ({ ruta, metodo, cuerpo }) => {
+        const respuesta = await fetch(`/api${ruta}`, {
+          method: metodo ?? 'GET',
+          ...(cuerpo === undefined
+            ? {}
+            : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }),
+        });
+        const texto = await respuesta.text();
+        return {
+          estado: respuesta.status,
+          cuerpo: texto === '' ? null : (JSON.parse(texto) as unknown),
+        };
+      },
+      { ruta, ...envio },
+    );
 
   /** Sin los valores que cambian en cada base de datos o petición. */
   const quitarIds = (valor: unknown): unknown =>
@@ -166,6 +185,57 @@ test.describe('D-F01-16 · API simulada', () => {
     // Las simuladas las ha respondido `ApiSimulada`, y ninguna ha llegado a la API real.
     expect(simulada.contar('GET /api/administracion/bibliotecas/:id')).toBe(2);
     expect(simulada.contar('GET /api/administracion/bibliotecas/:id/salas/:idSala')).toBe(1);
+    expect(simulada.noPrevistas).toEqual([]);
+  });
+
+  test('D-F01-16: crear, renombrar y eliminar una sala, y sus rechazos, son iguales en la API real y en la simulada', async ({
+    page,
+    otroDispositivo,
+  }) => {
+    const simulada = new ApiSimulada();
+    simulada.tieneSesion = true;
+    simulada.detalles = [NORTE];
+    await otroDispositivo.route('**/api/**', (route) => simulada.responder(route));
+    await otroDispositivo.goto('/');
+
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Norte');
+    const rutaNorte = new URL(page.url()).pathname;
+
+    /** Los mismos envíos, en el mismo orden. Al terminar, la biblioteca queda como estaba. */
+    async function recorrerEnvios(pagina: Page, biblioteca: string): Promise<Respuesta[]> {
+      const salas = `${biblioteca}/salas`;
+      const crear = (nombre: string) => ({ metodo: 'POST', cuerpo: { nombre } });
+      const renombrar = (nombre: string) => ({ metodo: 'PATCH', cuerpo: { nombre } });
+
+      const creada = await pedir(pagina, salas, crear(' Sala del contrato '));
+      const sala = `${salas}/${(creada.cuerpo as { id: string }).id}`;
+      return [
+        creada,
+        await pedir(pagina, salas, crear('SALA DEL CONTRATO')),
+        await pedir(pagina, salas, crear('  ')),
+        await pedir(pagina, salas, crear('a'.repeat(61))),
+        await pedir(pagina, sala, renombrar('Sala del Contrato')),
+        await pedir(pagina, sala, renombrar('sala de estudio')),
+        await pedir(pagina, sala, renombrar('')),
+        await pedir(pagina, sala),
+        await pedir(pagina, sala, { metodo: 'DELETE' }),
+        await pedir(pagina, sala, { metodo: 'DELETE' }),
+        await pedir(pagina, sala, renombrar('Sala del contrato')),
+        await pedir(pagina, `/administracion/bibliotecas/${NO_EXISTE}/salas`, crear('Sala')),
+      ];
+    }
+
+    const anterior = await pedir(page, rutaNorte);
+    const reales = await recorrerEnvios(page, rutaNorte);
+    expect(await pedir(page, rutaNorte)).toEqual(anterior);
+
+    const simuladas = await recorrerEnvios(otroDispositivo, formarRuta(NORTE));
+    expect(reales.map(({ estado }) => estado)).toEqual([
+      201, 409, 400, 400, 204, 409, 400, 200, 204, 404, 404, 404,
+    ]);
+    expect(quitarIds(simuladas)).toEqual(quitarIds(reales));
+    expect(simulada.contar('DELETE /api/administracion/bibliotecas/:id/salas/:idSala')).toBe(2);
     expect(simulada.noPrevistas).toEqual([]);
   });
 });

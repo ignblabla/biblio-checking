@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { type Route, expect, test as base } from '@playwright/test';
 import { DetalleBiblioteca, DetalleSala, ListaBibliotecas } from 'compartido/administracion';
+import { DatosSala } from 'compartido/catalogo';
 import { CuentaDemo, type Rol } from 'compartido/cuentas';
 import { type CampoError, type CodigoError, RespuestaError } from 'compartido/errores';
 import { RespuestaSalud } from 'compartido/salud';
@@ -42,6 +44,9 @@ const OPERACIONES = [
   'GET /api/administracion/bibliotecas',
   'GET /api/administracion/bibliotecas/:id',
   'GET /api/administracion/bibliotecas/:id/salas/:idSala',
+  'POST /api/administracion/bibliotecas/:id/salas',
+  'PATCH /api/administracion/bibliotecas/:id/salas/:idSala',
+  'DELETE /api/administracion/bibliotecas/:id/salas/:idSala',
   'GET /api/cuentas-demo',
 ] as const;
 
@@ -61,7 +66,8 @@ export type Fallo =
   | ErrorSimulado
   | { /** `200` con un cuerpo que incumple el contrato, a propósito. */ cuerpoNoValido: unknown };
 
-type Respuesta = { status: number; json: unknown };
+/** Sin `json`, un `204`. */
+type Respuesta = { status: number; json?: unknown };
 
 function crearError({ estado, ...error }: ErrorSimulado): Respuesta {
   return {
@@ -84,6 +90,34 @@ const NO_ENCONTRADO: ErrorSimulado = {
   codigo: 'NO_ENCONTRADO',
   mensaje: 'Recurso no encontrado',
 };
+
+const SALA_REPETIDA: ErrorSimulado = {
+  estado: 409,
+  codigo: 'SALA_REPETIDA',
+  mensaje: 'Ya existe una sala con ese nombre en esta biblioteca',
+};
+
+const LIMITE_SALAS: ErrorSimulado = {
+  estado: 409,
+  codigo: 'LIMITE_SALAS',
+  mensaje: 'Una biblioteca admite 50 salas como máximo',
+};
+
+/** Nombre de sala del cuerpo, con las reglas compartidas, o el error de la API. */
+function leerNombreSala(route: Route): string | ErrorSimulado {
+  const datos = DatosSala.safeParse(route.request().postDataJSON());
+  if (datos.success) return datos.data.nombre;
+  const [primero] = datos.error.issues;
+  return {
+    estado: 400,
+    codigo: 'DATOS_NO_VALIDOS',
+    mensaje: 'Revisa los datos marcados',
+    campos: [{ campo: String(primero?.path[0]), mensaje: primero?.message ?? '' }],
+  };
+}
+
+const esMismoNombre = (uno: string, otro: string) =>
+  uno.toLocaleLowerCase('es') === otro.toLocaleLowerCase('es');
 
 export class ApiSimulada {
   tieneSesion = false;
@@ -178,6 +212,55 @@ export class ApiSimulada {
     return { status: 200, json: fallo.cuerpoNoValido };
   }
 
+  #buscarSala(id: string | undefined, idSala: string | undefined): DetalleSala | undefined {
+    return this.salas.find((sala) => sala.biblioteca.id === id && sala.id === idSala);
+  }
+
+  #listarSalas(id: string | undefined): DetalleBiblioteca['salas'] {
+    return this.detalles.find((biblioteca) => biblioteca.id === id)?.salas ?? [];
+  }
+
+  /** Cambia las salas de una biblioteca, siempre por nombre. Crea objetos nuevos: los de prueba los comparten los tests. */
+  #cambiarSalas(
+    id: string | undefined,
+    cambiar: (salas: DetalleBiblioteca['salas']) => DetalleBiblioteca['salas'],
+  ): void {
+    this.detalles = this.detalles.map((biblioteca) =>
+      biblioteca.id === id
+        ? {
+            ...biblioteca,
+            salas: cambiar(biblioteca.salas).toSorted((una, otra) =>
+              una.nombre.localeCompare(otra.nombre, 'es'),
+            ),
+          }
+        : biblioteca,
+    );
+  }
+
+  /** El máximo se mira antes que el nombre repetido, como en la API (D-F02-19). */
+  #crearSala(id: string | undefined, route: Route): Respuesta {
+    const detalle = this.detalles.find((biblioteca) => biblioteca.id === id);
+    if (detalle === undefined) return crearError(NO_ENCONTRADO);
+    const nombre = leerNombreSala(route);
+    if (typeof nombre !== 'string') return crearError(nombre);
+    if (detalle.salas.length >= 50) return crearError(LIMITE_SALAS);
+    if (detalle.salas.some((sala) => esMismoNombre(sala.nombre, nombre))) {
+      return crearError(SALA_REPETIDA);
+    }
+    const creada = { id: randomUUID(), nombre };
+    this.salas = [
+      ...this.salas,
+      {
+        ...creada,
+        biblioteca: { id: detalle.id, nombre: detalle.nombre },
+        esDemo: detalle.esDemo,
+        puestos: [],
+      },
+    ];
+    this.#cambiarSalas(id, (salas) => [...salas, { ...creada, puestos: 0, habilitados: 0 }]);
+    return { status: 201, json: { id: creada.id } };
+  }
+
   #procesar(operacion: Operacion, [id, idSala]: readonly string[], route: Route): Respuesta {
     switch (operacion) {
       case 'GET /api/salud':
@@ -215,12 +298,34 @@ export class ApiSimulada {
           : { status: 200, json: DetalleBiblioteca.parse(detalle) };
       }
       case 'GET /api/administracion/bibliotecas/:id/salas/:idSala': {
-        const sala = this.salas.find(
-          ({ biblioteca, ...propia }) => biblioteca.id === id && propia.id === idSala,
-        );
+        const sala = this.#buscarSala(id, idSala);
         return sala === undefined
           ? crearError(NO_ENCONTRADO)
           : { status: 200, json: DetalleSala.parse(sala) };
+      }
+      case 'POST /api/administracion/bibliotecas/:id/salas':
+        return this.#crearSala(id, route);
+      case 'PATCH /api/administracion/bibliotecas/:id/salas/:idSala': {
+        const sala = this.#buscarSala(id, idSala);
+        if (sala === undefined) return crearError(NO_ENCONTRADO);
+        const nombre = leerNombreSala(route);
+        if (typeof nombre !== 'string') return crearError(nombre);
+        const otras = this.#listarSalas(id).filter((otra) => otra.id !== idSala);
+        if (otras.some((otra) => esMismoNombre(otra.nombre, nombre))) {
+          return crearError(SALA_REPETIDA);
+        }
+        this.salas = this.salas.map((otra) => (otra === sala ? { ...sala, nombre } : otra));
+        this.#cambiarSalas(id, (salas) =>
+          salas.map((otra) => (otra.id === idSala ? { ...otra, nombre } : otra)),
+        );
+        return { status: 204 };
+      }
+      case 'DELETE /api/administracion/bibliotecas/:id/salas/:idSala': {
+        const sala = this.#buscarSala(id, idSala);
+        if (sala === undefined) return crearError(NO_ENCONTRADO);
+        this.salas = this.salas.filter((otra) => otra !== sala);
+        this.#cambiarSalas(id, (salas) => salas.filter((otra) => otra.id !== idSala));
+        return { status: 204 };
       }
       case 'GET /api/cuentas-demo':
         return this.cuentasDemo === null

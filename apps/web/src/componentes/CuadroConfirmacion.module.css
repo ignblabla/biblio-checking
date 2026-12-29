@@ -1,0 +1,38 @@
+/* Los `vw` limitan los márgenes en un móvil con la letra ampliada: si también crecieran, no quedaría sitio para el texto
+   (RNF-F10-04). A 320 px con la letra normal, los dos valores son iguales. */
+.cuadro {
+  box-sizing: border-box;
+  width: min(32rem, 100% - min(2rem, 10vw));
+  max-width: none;
+  padding: 1.5rem min(1.5rem, 7.5vw);
+  border: 1px solid var(--color-texto);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  /* Si no cabe, se desplaza: el borde no corta el contorno del foco (como en base.css). */
+  scroll-padding-block: 0.5rem;
+}
+
+.cuadro::backdrop {
+  background: var(--color-texto);
+  opacity: 0.5;
+}
+
+.titulo {
+  margin: 0 0 0.5rem;
+}
+
+.texto {
+  margin: 0 0 1.5rem;
+}
+
+/* Uno al lado del otro si caben; si no, uno encima de otro y a todo el ancho. */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.acciones button {
+  flex: 1 1 auto;
+  padding-inline: min(1.25rem, 6.25vw);
+}

@@ -40,6 +40,7 @@ type PeticionCliente = () => Promise<{ error: object | null }>;
 const CAMPO_POR_CODIGO: Partial<Record<CodigoError, string>> = {
   EMAIL_YA_REGISTRADO: 'email',
   CLAVE_ACTUAL_INCORRECTA: 'claveActual',
+  SALA_REPETIDA: 'nombre',
 };
 
 /**
@@ -53,7 +54,9 @@ function obtenerErrorApi(error: object): RespuestaError['error'] | null {
 }
 
 /** Convierte un error en un mensaje y sus campos. Sin error de la API, es que no se ha podido hablar con ella. */
-function interpretarError(error: RespuestaError['error'] | null): ResultadoEnvio {
+export function interpretarError(
+  error: RespuestaError['error'] | null,
+): Extract<ResultadoEnvio, { esCorrecto: false }> {
   if (error === null) {
     return { esCorrecto: false, mensaje: MENSAJE_SIN_CONEXION, campos: [] };
   }

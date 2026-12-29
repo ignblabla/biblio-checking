@@ -8,6 +8,7 @@ import {
   SALA_LARGA,
 } from './catalogo-de-prueba.ts';
 import { biblioteca, botonCierre, encabezado, enlaceInicioSesion } from './cuentas-de-prueba.ts';
+import { estadoPagina } from './esperas.ts';
 
 // Páginas y estados de la web con la API simulada, comunes a accesibilidad.spec.ts y estilo-paginas.spec.ts.
 
@@ -31,6 +32,12 @@ const SIN_SALAS = 'Esta biblioteca no tiene salas';
 const SIN_PUESTOS = 'Esta sala no tiene puestos';
 const CARGANDO_BIBLIOTECA = 'Cargando la biblioteca…';
 const CARGANDO_SALA = 'Cargando la sala…';
+// De la spec y del plan de F02 (D-F02-14, D-F02-15, D-F02-17 y D-F02-22):
+const SALA_REPETIDA = 'Ya existe una sala con ese nombre en esta biblioteca';
+const LIMITE_SALAS = 'Una biblioteca admite 50 salas como máximo';
+const SALA_CREADA = 'Sala creada';
+const SALA_ELIMINADA = 'Sala eliminada';
+const YA_NO_EXISTE = 'Ya no existe';
 
 export const CLAVE = 'una clave de prueba';
 
@@ -100,6 +107,51 @@ const sinConsulta = (operacion: Operacion) => (api: ApiSimulada) => {
   api.fallar(operacion, 'sin_conexion');
 };
 
+const conMaximoDeSalas = (api: ApiSimulada) => {
+  conCatalogo(api);
+  api.fallar('POST /api/administracion/bibliotecas/:id/salas', {
+    estado: 409,
+    codigo: 'LIMITE_SALAS',
+    mensaje: LIMITE_SALAS,
+  });
+};
+
+const conSalaEliminadaPorOtro = (api: ApiSimulada) => {
+  conCatalogo(api);
+  api.fallar('PATCH /api/administracion/bibliotecas/:id/salas/:idSala', {
+    estado: 404,
+    codigo: 'NO_ENCONTRADO',
+    mensaje: 'Recurso no encontrado',
+  });
+};
+
+// --- Acciones sobre las salas -----------------------------------------------------------------------------------------
+
+const crearSala = (nombre: string) => async (page: Page) => {
+  await rellenar(page, { Nombre: nombre });
+  await pulsar(page, 'Crear sala');
+};
+
+/** Crea la sala, pero sus datos ya no se pueden volver a pedir. */
+async function crearSalaSinConsulta(page: Page): Promise<void> {
+  await expect(page.getByRole('link', { name: NOMBRE_LARGO })).toBeVisible();
+  // Prevalece sobre la API simulada, y solo para la consulta.
+  await page.route(`**/api${RUTA_CENTRAL}`, (route) => route.abort('connectionrefused'));
+  await crearSala('Sala Azul')(page);
+}
+
+const cuadro = (page: Page) => page.getByRole('dialog');
+
+async function abrirCuadro(page: Page): Promise<void> {
+  await pulsar(page, 'Eliminar sala');
+  await expect(cuadro(page)).toBeVisible();
+}
+
+async function confirmarCuadro(page: Page): Promise<void> {
+  await abrirCuadro(page);
+  await cuadro(page).getByRole('button', { name: 'Eliminar sala' }).click();
+}
+
 // --- Esperas: el texto que define cada estado -------------------------------------------------------------------------
 
 /** La API ha respondido que no hay sesión: la navegación ya está completa. */
@@ -141,6 +193,14 @@ async function esperarBiblioteca(page: Page): Promise<void> {
 async function esperarSala(page: Page): Promise<void> {
   await esperarTexto('B-30')(page);
   await esperarTexto('A-30 Deshabilitado')(page);
+}
+
+const esperarEstadoPagina = (texto: string) => (page: Page) =>
+  expect(estadoPagina(page)).toHaveText(texto);
+
+async function esperarCuadro(page: Page): Promise<void> {
+  await expect(cuadro(page)).toBeVisible();
+  await expect(cuadro(page).getByRole('heading')).toHaveText(`¿Eliminar "${NOMBRE_LARGO}"?`);
 }
 
 async function esperarNoEncontrada(page: Page): Promise<void> {
@@ -352,6 +412,50 @@ export const ESTADOS: readonly EstadoPagina[] = [
     esperar: esperarNoEncontrada,
   },
   {
+    nombre: 'biblioteca con el nombre de la sala nueva repetido',
+    ruta: RUTA_CENTRAL,
+    preparar: conCatalogo,
+    actuar: crearSala(NOMBRE_LARGO),
+    esperar: async (page) => {
+      await esperarAviso(SALA_REPETIDA)(page);
+      await expect(camposErroneos(page)).toHaveCount(1);
+    },
+  },
+  {
+    nombre: 'biblioteca con el máximo de salas',
+    ruta: RUTA_CENTRAL,
+    preparar: conMaximoDeSalas,
+    actuar: crearSala('Sala Azul'),
+    esperar: esperarAviso(LIMITE_SALAS),
+  },
+  {
+    nombre: 'biblioteca con una sala recién creada',
+    ruta: RUTA_CENTRAL,
+    preparar: conCatalogo,
+    actuar: crearSala('Sala Azul'),
+    esperar: async (page) => {
+      await esperarTexto(SALA_CREADA)(page);
+      await expect(page.getByRole('link', { name: 'Sala Azul' })).toBeVisible();
+    },
+  },
+  {
+    nombre: 'biblioteca con una sala creada, sin poder volver a pedir los datos',
+    ruta: RUTA_CENTRAL,
+    preparar: conCatalogo,
+    actuar: crearSalaSinConsulta,
+    esperar: async (page) => {
+      await esperarEstadoPagina(`${SALA_CREADA}. ${SIN_CONEXION}`)(page);
+      await expect(page.getByRole('button', { name: REINTENTAR })).toBeVisible();
+    },
+  },
+  {
+    nombre: 'biblioteca tras eliminar una sala',
+    ruta: RUTA_SALA,
+    preparar: conCatalogo,
+    actuar: confirmarCuadro,
+    esperar: esperarEstadoPagina(SALA_ELIMINADA),
+  },
+  {
     nombre: 'sala con filas de 30 puestos',
     ruta: RUTA_SALA,
     preparar: conCatalogo,
@@ -362,6 +466,43 @@ export const ESTADOS: readonly EstadoPagina[] = [
     ruta: RUTA_SALA,
     preparar: conCatalogoVacio,
     esperar: esperarTexto(SIN_PUESTOS),
+  },
+  {
+    nombre: 'sala con un error al cambiar el nombre',
+    ruta: RUTA_SALA,
+    preparar: conCatalogo,
+    actuar: async (page) => {
+      await rellenar(page, { Nombre: ' ' });
+      await pulsar(page, 'Guardar nombre');
+    },
+    esperar: async (page) => {
+      await expect(page.getByRole('alert')).toContainText(REVISA_LOS_DATOS);
+      await expect(camposErroneos(page)).toHaveCount(1);
+    },
+  },
+  {
+    nombre: 'sala con el cuadro de confirmación abierto',
+    ruta: RUTA_SALA,
+    preparar: conCatalogo,
+    actuar: abrirCuadro,
+    esperar: esperarCuadro,
+  },
+  {
+    nombre: 'sala con el cuadro de confirmación sin conexión',
+    ruta: RUTA_SALA,
+    preparar: sinConsulta('DELETE /api/administracion/bibliotecas/:id/salas/:idSala'),
+    actuar: confirmarCuadro,
+    esperar: async (page) => {
+      await esperarCuadro(page);
+      await expect(cuadro(page).getByRole('alert')).toHaveText(SIN_CONEXION);
+    },
+  },
+  {
+    nombre: 'sala que ya no existe',
+    ruta: RUTA_SALA,
+    preparar: conSalaEliminadaPorOtro,
+    actuar: (page) => pulsar(page, 'Guardar nombre'),
+    esperar: esperarEstadoPagina(YA_NO_EXISTE),
   },
   {
     nombre: 'sala mientras se carga',
@@ -520,6 +661,8 @@ export const PAGINAS: readonly Pagina[] = [
       'enlace Administración',
       `enlace ${NOMBRE_LARGO}`,
       'enlace X',
+      'campo Nombre',
+      'botón Crear sala',
     ],
   },
   {
@@ -536,7 +679,14 @@ export const PAGINAS: readonly Pagina[] = [
     titulo: NOMBRE_LARGO,
     preparar: conCatalogo,
     esperar: esperarSala,
-    paradas: [...NAVEGACION_ADMINISTRADOR, 'enlace Administración', 'enlace Central'],
+    paradas: [
+      ...NAVEGACION_ADMINISTRADOR,
+      'enlace Administración',
+      'enlace Central',
+      'campo Nombre',
+      'botón Guardar nombre',
+      'botón Eliminar sala',
+    ],
   },
   {
     nombre: 'página no encontrada',

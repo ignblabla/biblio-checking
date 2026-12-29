@@ -25,6 +25,8 @@ let haNavegado = false;
 /** La llama el router en cada cambio de ruta (rutas.tsx). */
 export function anotarNavegacion(): void {
   haNavegado = true;
+  avisoActual = avisoSiguiente;
+  avisoSiguiente = '';
 }
 
 /** `true` hasta el primer cambio de ruta: al cargar la aplicación, el foco no se mueve (C-12, D-F01-13). */
@@ -57,6 +59,26 @@ export function esVueltaAtras(
   carga: { esPrimeraCarga: boolean; esDocumentoDeVueltaAtras: boolean },
 ): boolean {
   return tipoNavegacion === 'POP' && (!carga.esPrimeraCarga || carga.esDocumentoDeVueltaAtras);
+}
+
+// --- Aviso de un cambio hecho en la página anterior -----------------------------------------------------------------
+
+// En memoria, y no en el historial: allí volvería al recargar o con Atrás (D-F02-22).
+let avisoSiguiente = '';
+let avisoActual = '';
+
+/** Aviso que mostrará la página a la que se va a navegar, como "Sala eliminada" (D-F02-15). */
+export function anotarAviso(texto: string): void {
+  avisoSiguiente = texto;
+}
+
+/** Aviso para la página actual, o vacío. El siguiente cambio de ruta lo retira. */
+export function obtenerAviso(): string {
+  return avisoActual;
+}
+
+export function retirarAviso(): void {
+  avisoActual = '';
 }
 
 // --- Cierre de sesión -----------------------------------------------------------------------------------------------

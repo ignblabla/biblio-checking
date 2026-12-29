@@ -47,9 +47,11 @@ export const router = createBrowserRouter([
 
 // Fuera de React a propósito: el router avisa antes de que se pinte la página nueva. En un efecto de `Estructura` sería
 // tarde, porque los efectos de los hijos (el foco de `EncabezadoPagina`) se ejecutan antes que los del padre.
-const ubicacionInicial = router.state.location;
+// Una vez por cada cambio de ubicación: el aviso de `navegacion.ts` dura exactamente una página.
+let ubicacion = router.state.location;
 router.subscribe(({ location }) => {
-  if (location !== ubicacionInicial) {
+  if (location !== ubicacion) {
+    ubicacion = location;
     anotarNavegacion();
   }
 });

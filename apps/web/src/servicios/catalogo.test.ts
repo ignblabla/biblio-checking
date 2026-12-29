@@ -154,6 +154,138 @@ describe.each(CONSULTAS)('$nombre', ({ ruta, datos, consultar }) => {
   );
 });
 
+type Peticion = { metodo: string | undefined; cuerpo: unknown; tipo: string | null };
+
+/** Lo que se ha enviado, tal como lo recibiría la API. */
+function leerPeticion(opciones: RequestInit | undefined): Peticion {
+  return {
+    metodo: opciones?.method,
+    cuerpo: opciones?.body,
+    tipo: new Headers(opciones?.headers).get('content-type'),
+  };
+}
+
+const RUTA_SALAS = `/api/administracion/bibliotecas/${ID}/salas`;
+const CON_NOMBRE = { cuerpo: '{"nombre":"Sala Azul"}', tipo: 'application/json' };
+
+const CAMBIOS = [
+  {
+    nombre: 'crearSala',
+    ruta: RUTA_SALAS,
+    peticion: { metodo: 'POST', ...CON_NOMBRE },
+    exito: async () => Response.json({ id: ID_SALA }, { status: 201 }),
+    enviar: () => catalogo.crearSala(ID, { nombre: 'Sala Azul' }),
+  },
+  {
+    nombre: 'renombrarSala',
+    ruta: `${RUTA_SALAS}/${ID_SALA}`,
+    peticion: { metodo: 'PATCH', ...CON_NOMBRE },
+    exito: async () => new Response(null, { status: 204 }),
+    enviar: () => catalogo.renombrarSala(ID, ID_SALA, { nombre: 'Sala Azul' }),
+  },
+  {
+    // Fastify rechaza con 400 un `DELETE` sin cuerpo que diga ser JSON (nota de T-F02-04).
+    nombre: 'eliminarSala',
+    ruta: `${RUTA_SALAS}/${ID_SALA}`,
+    peticion: { metodo: 'DELETE', cuerpo: undefined, tipo: null },
+    exito: async () => new Response(null, { status: 204 }),
+    enviar: () => catalogo.eliminarSala(ID, ID_SALA),
+  },
+];
+
+const SIN_CONEXION = {
+  esCorrecto: false,
+  mensaje: 'No se puede conectar con el servidor',
+  campos: [],
+  codigo: null,
+};
+
+describe.each(CAMBIOS)('$nombre', ({ ruta, peticion, exito, enviar }) => {
+  it('RF-F02-02, RF-F02-05: envía una sola petición, con su método, su cuerpo y su tipo', async () => {
+    const recibidas: Peticion[] = [];
+    const rutas = simularApi((opciones) => {
+      recibidas.push(leerPeticion(opciones));
+      return exito();
+    });
+
+    await expect(enviar()).resolves.toEqual({ esCorrecto: true });
+    expect(rutas).toEqual([ruta]);
+    expect(recibidas).toEqual([peticion]);
+  });
+
+  it('CA-RNF-F02-06.1: a los 14 999 ms sigue esperando y a los 15 000 ms es un fallo de conexión', async () => {
+    vi.useFakeTimers();
+    simularApi(
+      (opciones) =>
+        new Promise((_resolver, rechazar) => {
+          opciones?.signal?.addEventListener('abort', () => rechazar(opciones.signal?.reason));
+        }),
+    );
+    let haTerminado = false;
+    const envio = enviar().finally(() => {
+      haTerminado = true;
+    });
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(haTerminado).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(haTerminado).toBe(true);
+    await expect(envio).resolves.toEqual(SIN_CONEXION);
+  });
+
+  it.each<[string, Responder]>([
+    ['la red falla', () => Promise.reject(new TypeError('fetch failed'))],
+    ['un proxy responde 502 vacío', async () => new Response(null, { status: 502 })],
+    ['un proxy responde 404 vacío', async () => new Response(null, { status: 404 })],
+    ['un 404 no tiene el formato de la API', async () => Response.json({}, { status: 404 })],
+  ])('D-F02-22: si %s es un fallo de conexión, no que ya no exista', async (_caso, responder) => {
+    const rutas = simularApi(responder);
+
+    await expect(enviar()).resolves.toEqual(SIN_CONEXION);
+    expect(rutas).toEqual([ruta]);
+  });
+
+  it.each<[number, string, { campo: string; mensaje: string }[]]>([
+    [409, 'SALA_REPETIDA', [{ campo: 'nombre', mensaje: 'Mensaje' }]],
+    [409, 'LIMITE_SALAS', []],
+    [404, 'NO_ENCONTRADO', []],
+    [403, 'PETICION_NO_VALIDA', []],
+    [500, 'ERROR_INTERNO', []],
+  ])(
+    'CA-F02-02.2, CA-F02-02.6, CA-F02-05.4: %i %s conserva su código y su mensaje, y solo el nombre repetido va en el campo',
+    async (estado, codigo, campos) => {
+      const rutas = simularApi(responderError(estado, codigo));
+
+      await expect(enviar()).resolves.toEqual({
+        esCorrecto: false,
+        mensaje: 'Mensaje',
+        campos,
+        codigo,
+      });
+      expect(rutas).toEqual([ruta]);
+    },
+  );
+
+  it.each<[number, string, unknown, object]>([
+    [401, 'NO_AUTENTICADO', null, { estado: 'sin_sesion' }],
+    [
+      403,
+      'PROHIBIDO',
+      { ...SESION_API, user: { ...JAVIER, rol: 'estudiante' } },
+      { estado: 'con_sesion', usuario: { rol: 'estudiante' } },
+    ],
+  ])(
+    'D-F02-21: con %i %s consulta la sesión una vez y conoce el cambio',
+    async (estado, codigo, sesionApi, esperado) => {
+      const rutas = simularApi(responderError(estado, codigo), sesionApi);
+
+      await expect(enviar()).resolves.toMatchObject({ esCorrecto: false, codigo });
+      expect(rutas).toEqual([ruta, RUTA_SESION]);
+      expect(leerSesion()).toMatchObject(esperado);
+    },
+  );
+});
+
 describe('identificadores', () => {
   // Con más de 100 caracteres, la API responde 414 y no 404 (D-F02-21).
   it.each(['', 'abc', '..', `${ID}0`, 'a'.repeat(101)])(

@@ -22,6 +22,32 @@
   }
 }
 
+/* Botón secundario, junto a `.boton`: "Cancelar" y el que abre un cuadro de confirmación (D-F02-22). */
+.secundario,
+.secundario:active {
+  border-color: currentColor;
+  background: var(--color-superficie);
+  color: var(--color-accion);
+}
+
+.secundario:active {
+  color: var(--color-accion-activa);
+}
+
+@media (hover: hover) {
+  .secundario:hover {
+    background: var(--color-superficie);
+    color: var(--color-accion-activa);
+  }
+}
+
+/* Atenuado, pero sin `disabled`: conserva el foco. Va al final para prevalecer sobre los cambios con el ratón. */
+.secundario[aria-disabled='true'] {
+  border-color: var(--color-linea);
+  color: var(--color-borde);
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .boton {
     transition: background-color var(--duracion-cambio);
