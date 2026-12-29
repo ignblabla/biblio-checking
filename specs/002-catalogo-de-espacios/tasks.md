@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.15** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre; v0.15: CA-F02-05.4 en T-F02-11) · Deriva de: `spec.md` v0.4 y `plan.md` v0.14
+> Estado: **v0.16** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre; v0.15: CA-F02-05.4 en T-F02-11; v0.16: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.15
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -203,12 +203,15 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los totales de páginas y estados coinciden con los que hay, y cada mutación falla por el motivo previsto.
 - **Nota de T-F02-09:** el recorrido que cambia el catálogo no puede coincidir con los tests de `catalogo.spec.ts`, que leen los datos
   exactos de Central y Norte en la misma base de datos.
+- **Nota de T-F02-11:** ya están hechos el contrato de la API simulada para salas y puestos, y los estados de la página de una
+  sala. Los recorridos de estilo se reparten en partes: al añadir estados, ninguna pasa de 45 s ni se sube el tiempo máximo.
 - **Commit:** `test: recorrer el catálogo de espacios de principio a fin`
 
 ### T-F02-14 · Revisión manual · 🧑 · validación
 - **Requisitos:** RNF-F02-04, CA-F02-06.5
 - **Alcance:** en local: teclado y Narrador en el cuadro de confirmación, en los puestos y en el horario; zoom al 200 %; y una
   ventana de móvil. Se anota lo que se ve y se oye, no solo "bien".
+- **Nota de T-F02-11:** en un móvil real, dos toques rápidos en un puesto y en "Eliminar puesto": el segundo no pulsa nada.
 - **Hecho cuando:** cada punto tiene una observación concreta para la matriz.
 - **Sin commit propio.**
 
