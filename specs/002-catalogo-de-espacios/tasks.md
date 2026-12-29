@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.12** · Fecha: 2026-12-28 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.11
+> Estado: **v0.13** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10) · Deriva de: `spec.md` v0.4 y `plan.md` v0.12
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -174,6 +174,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Hecho cuando:** los criterios en verde; "Deshabilitado" se lee en el nombre accesible del botón y se ve sin color.
 - **Nota de T-F02-01:** el esquema solo acepta números, no `"5"`: la web los convierte antes de validar. También recorta los
   espacios de la fila, porque el esquema rechaza `" A"`.
+- **Nota de T-F02-09:** al pasar a botones, los tejuelos necesitan 44 px de alto (RNF-F10-05).
+- **Nota de T-F02-10:** eliminar un puesto usa `CuadroConfirmacion`. La acción de deshabilitar de D-F02-13 se le añade aquí.
 - **Nota de T-F02-05:** `habilitado` se envía como booleano: `"false"` se rechaza.
 - **Commit:** `feat: gestionar los puestos de una sala en la web`
 
@@ -197,6 +199,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
   nuevos, con una sala de filas de 30 puestos; y el test de contrato de la API simulada, ampliado.
 - **Fuera:** funciones nuevas.
 - **Hecho cuando:** los totales de páginas y estados coinciden con los que hay, y cada mutación falla por el motivo previsto.
+- **Nota de T-F02-09:** el recorrido que cambia el catálogo no puede coincidir con los tests de `catalogo.spec.ts`, que leen los datos
+  exactos de Central y Norte en la misma base de datos.
 - **Commit:** `test: recorrer el catálogo de espacios de principio a fin`
 
 ### T-F02-14 · Revisión manual · 🧑 · validación
