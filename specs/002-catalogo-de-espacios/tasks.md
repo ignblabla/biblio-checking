@@ -1,6 +1,6 @@
 # F02 · Catálogo de espacios — Tareas
 
-> Estado: **v0.16** · Fecha: 2026-12-29 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre; v0.15: CA-F02-05.4 en T-F02-11; v0.16: notas de su cierre) · Deriva de: `spec.md` v0.4 y `plan.md` v0.15
+> Estado: **v0.17** · Fecha: 2026-12-30 (v0.2: notas de la preparación de T-F02-01; v0.3: notas de su cierre; v0.4: notas de T-F02-02; v0.5: notas de la preparación de T-F02-03; v0.6: notas de su cierre; v0.7: notas de T-F02-04; v0.8: nota de la preparación de T-F02-05; v0.9: decisiones para T-F02-07; v0.10: notas de su cierre; v0.11: tests previos de T-F02-08; v0.12: notas de su cierre; v0.13: notas de T-F02-09 y T-F02-10; v0.14: notas de su cierre; v0.15: CA-F02-05.4 en T-F02-11; v0.16: notas de su cierre; v0.17: decisiones para T-F02-12) · Deriva de: `spec.md` v0.4 y `plan.md` v0.16
 > Reglas: una tarea = un commit · cada tarea deja el repositorio en verde (tipos, lint, tests y E2E)
 > · ninguna tarea introduce decisiones de diseño nuevas (si aparece una, se vuelve a `plan.md`).
 > **Responsable:** 🤖 Claude Code (tú revisas) · 🧑 Tú, a mano (revisión visual, decisiones, verificación).
@@ -183,7 +183,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 
 ### T-F02-12 · Web: cambiar el horario · 🤖 · RF
 - **Requisitos:** CA-F02-06.1 a CA-F02-06.5; CA-RNF-F02-06.1 (horario)
-- **Plan:** D-F02-12, D-F02-16
+- **Plan:** D-F02-12, D-F02-16, D-F02-21, D-F02-22 (salir durante un envío), D-F02-24
 - **Alcance:** `PaginaHorario` y `FormularioHorario`: siete días, con la casilla "Abre" y dos listas de horas.
 - **Fuera:** copiar las horas de un día a otro.
 - **Hecho cuando:** los criterios en verde, también con el navegador en otra zona horaria; el error de un día aparece junto a ese
@@ -191,7 +191,7 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Nota de T-F02-06:** se envían solo los días que abren, y `[]` si cierra los siete.
 - **Nota de T-F02-08:** el resumen de errores, el botón y la región de estado se extraen de `Formulario`, para no escribirlos dos
   veces. El error y el foco de un día van al control cuyo `name` es `dia-N`. React no actualiza el `defaultValue` de un `<select>`
-  que ya está en la página: antes de empezar se decide si, tras guardar, se vuelve a la biblioteca o el usuario se queda.
+  que ya está en la página: por eso, tras guardar, se vuelve a la biblioteca (D-F02-24).
 - **Commit:** `feat: cambiar el horario de una biblioteca en la web`
 
 ### T-F02-13 · Recorridos E2E, accesibilidad y anchos · 🤖 · RNF
@@ -212,6 +212,8 @@ Primero los datos (01 y 02), después la API (03 a 07), después la web (08 a 12
 - **Alcance:** en local: teclado y Narrador en el cuadro de confirmación, en los puestos y en el horario; zoom al 200 %; y una
   ventana de móvil. Se anota lo que se ve y se oye, no solo "bien".
 - **Nota de T-F02-11:** en un móvil real, dos toques rápidos en un puesto y en "Eliminar puesto": el segundo no pulsa nada.
+- **Nota de T-F02-12:** con Narrador, que se sepa de qué día es cada lista; y con el alto contraste real de Windows, que se
+  distinga una casilla marcada de una sin marcar.
 - **Hecho cuando:** cada punto tiene una observación concreta para la matriz.
 - **Sin commit propio.**
 
