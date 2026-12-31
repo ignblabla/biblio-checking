@@ -53,6 +53,14 @@ describe('VistaBiblioteca', () => {
     ]);
   });
 
+  it('D-F02-24: el enlace "Cambiar el horario" va debajo de los siete días y antes de las salas', () => {
+    const html = pintar();
+    const enlace = /<a [^>]*href="([^"]*)"[^>]*>Cambiar el horario<\/a>/.exec(html);
+    expect(enlace?.[1]).toBe(`/administracion/bibliotecas/${ID}/horario`);
+    expect(enlace?.index).toBeGreaterThan(html.indexOf('<dt>Domingo</dt>'));
+    expect(enlace?.index).toBeLessThan(html.indexOf('<h2>Salas</h2>'));
+  });
+
   it('CA-F02-01.1, CA-F02-01.2: muestra las salas en el orden recibido, con su enlace y su recuento', () => {
     const html = pintar();
     const ruta = `/administracion/bibliotecas/${ID}/salas`;

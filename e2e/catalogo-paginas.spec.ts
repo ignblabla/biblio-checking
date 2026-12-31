@@ -20,8 +20,8 @@ import {
   SIN_CONEXION,
 } from './esperas.ts';
 
-// Páginas de biblioteca y de sala con la API simulada: esperas, fallos, sesión, foco y aspecto (D-F02-12, D-F02-13,
-// D-F02-21).
+// Páginas de biblioteca, de su horario y de sala con la API simulada: esperas, fallos, sesión, foco y aspecto (D-F02-12,
+// D-F02-13, D-F02-21, D-F02-24).
 
 const CONSULTA_SESION = 'GET /api/auth/get-session';
 const CONSULTA_BIBLIOTECA = 'GET /api/administracion/bibliotecas/:id';
@@ -46,6 +46,8 @@ test.beforeEach(({ api }) => {
   prepararCatalogo(api);
 });
 
+const formarRutaHorario = (biblioteca: { id: string }) => `${formarRuta(biblioteca)}/horario`;
+
 const PAGINAS = [
   {
     nombre: 'biblioteca',
@@ -57,6 +59,20 @@ const PAGINAS = [
     cargando: 'Cargando la biblioteca…',
     titulo: 'Central',
     dato: 'Calle del Marcapáginas, 12, Madrid',
+  },
+  {
+    nombre: 'horario',
+    ruta: formarRutaHorario(CENTRAL),
+    rutaAjena: formarRutaHorario({ id: ID_AJENO }),
+    rutasMalEscritas: [
+      formarRutaHorario({ id: 'abc' }),
+      formarRutaHorario({ id: 'a'.repeat(101) }),
+    ],
+    operacion: CONSULTA_BIBLIOTECA,
+    provisional: 'Horario',
+    cargando: 'Cargando el horario…',
+    titulo: 'Horario de Central',
+    dato: 'Las horas son las de la zona horaria de la biblioteca: Europe/Madrid.',
   },
   {
     nombre: 'sala',
@@ -233,9 +249,15 @@ for (const pagina of PAGINAS) {
   test.describe(`Página de ${nombre} · Título y foco`, () => {
     /** Llega a la página con un enlace, con la respuesta retenida. */
     async function llegarConEnlace(page: Page, api: ApiSimulada): Promise<() => void> {
-      await page.goto(nombre === 'sala' ? formarRuta(CENTRAL) : '/administracion');
+      await page.goto(nombre === 'biblioteca' ? '/administracion' : formarRuta(CENTRAL));
+      const enlacePagina = enlace(
+        contenido(page),
+        nombre === 'horario' ? 'Cambiar el horario' : titulo,
+      );
+      // Con la página anterior ya cargada: la del horario pide lo mismo, y se retendría su consulta.
+      await expect(enlacePagina).toBeVisible();
       const entregar = api.retener(operacion);
-      await enlace(contenido(page), titulo).click();
+      await enlacePagina.click();
       await expect(encabezado(page)).toHaveText(provisional);
       await expect(page).toHaveTitle(`${provisional} · SitioLibre`);
       await expect(encabezado(page)).toBeFocused();
@@ -462,7 +484,7 @@ test.describe('CA-F02-06.5 · Zona horaria', () => {
 });
 
 test.describe('CA-F02-07.4 y CA-F02-07.5 · Aviso de la demo', () => {
-  test('CA-F02-07.4, CA-F02-07.5: el aviso aparece en la demo y no fuera de ella, en las dos páginas', async ({
+  test('CA-F02-07.4, CA-F02-07.5: el aviso aparece en la demo y no fuera de ella, en las tres páginas', async ({
     page,
     api,
   }) => {

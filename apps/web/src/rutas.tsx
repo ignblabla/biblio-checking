@@ -2,6 +2,7 @@ import { createBrowserRouter, Outlet } from 'react-router';
 import { NavegacionPrincipal } from './componentes/NavegacionPrincipal.tsx';
 import { PaginaAdministracion } from './paginas/PaginaAdministracion.tsx';
 import { PaginaBiblioteca } from './paginas/PaginaBiblioteca.tsx';
+import { PaginaHorario } from './paginas/PaginaHorario.tsx';
 import { PaginaInicio } from './paginas/PaginaInicio.tsx';
 import { PaginaInicioSesion } from './paginas/PaginaInicioSesion.tsx';
 import { PaginaNoEncontrada } from './paginas/PaginaNoEncontrada.tsx';
@@ -12,6 +13,7 @@ import {
   anotarNavegacion,
   RUTA_ADMINISTRACION,
   RUTA_BIBLIOTECA,
+  RUTA_HORARIO,
   RUTA_INICIO,
   RUTA_INICIO_SESION,
   RUTA_PERFIL,
@@ -39,6 +41,7 @@ export const router = createBrowserRouter([
       { path: RUTA_PERFIL, element: <PaginaPerfil /> },
       { path: RUTA_ADMINISTRACION, element: <PaginaAdministracion /> },
       { path: RUTA_BIBLIOTECA, element: <PaginaBiblioteca /> },
+      { path: RUTA_HORARIO, element: <PaginaHorario /> },
       { path: RUTA_SALA, element: <PaginaSala /> },
       { path: '*', element: <PaginaNoEncontrada /> },
     ],

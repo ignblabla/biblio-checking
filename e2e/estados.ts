@@ -44,11 +44,15 @@ const YA_NO_EXISTE = 'Ya no existe';
 // Del plan de F02 (D-F02-23 y §5):
 const PUESTOS_CREADOS = 'Puestos añadidos';
 const PUESTOS_REPETIDOS = 'Ya existen estos puestos: A-01, A-02, A-03, A-04, A-05 y 1 más';
+// Del plan de F02 (D-F02-21 y D-F02-24):
+const CARGANDO_HORARIO = 'Cargando el horario…';
+const HORARIO_GUARDADO = 'Horario guardado';
 
 export const CLAVE = 'una clave de prueba';
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
-const camposErroneos = (page: Page) => page.locator('input[aria-invalid="true"]');
+const camposErroneos = (page: Page) =>
+  page.locator('input[aria-invalid="true"], select[aria-invalid="true"]');
 const pulsar = (page: Page, nombre: string) =>
   page.getByRole('main').getByRole('button', { name: nombre, exact: true }).click();
 
@@ -86,6 +90,7 @@ const sinConsultaBibliotecas = (api: ApiSimulada) => {
 };
 
 const RUTA_CENTRAL = formarRuta(CENTRAL);
+const RUTA_HORARIO = `${RUTA_CENTRAL}/horario`;
 const RUTA_SALA = formarRuta(CENTRAL, SALA_LARGA);
 const CONSULTA_BIBLIOTECA = 'GET /api/administracion/bibliotecas/:id';
 const CONSULTA_SALA = 'GET /api/administracion/bibliotecas/:id/salas/:idSala';
@@ -163,6 +168,14 @@ async function confirmarCuadro(page: Page): Promise<void> {
   await cuadro(page).getByRole('button', { name: 'Eliminar sala' }).click();
 }
 
+// --- Acciones sobre el horario ----------------------------------------------------------------------------------------
+
+/** Deja el cierre de esos días en la misma hora que su apertura, y guarda. */
+const guardarConErrores = (dias: readonly string[]) => async (page: Page) => {
+  for (const dia of dias) await campo(page, `Hora de cierre, ${dia}`).selectOption('08:00');
+  await pulsar(page, 'Guardar horario');
+};
+
 // --- Acciones sobre los puestos ---------------------------------------------------------------------------------------
 
 const crearPuestos =
@@ -221,6 +234,13 @@ async function esperarBiblioteca(page: Page): Promise<void> {
   await expect(page.getByRole('definition')).toHaveCount(9);
   await expect(page.getByRole('link', { name: NOMBRE_LARGO })).toBeVisible();
 }
+
+/** El formulario con ese número de días abiertos. */
+const esperarHorario = (abiertos: number) => async (page: Page) => {
+  await expect(page.getByRole('checkbox')).toHaveCount(7);
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(abiertos);
+  await expect(page.getByRole('combobox')).toHaveCount(2 * abiertos);
+};
 
 async function esperarSala(page: Page): Promise<void> {
   await esperarTexto('B-30')(page);
@@ -499,6 +519,60 @@ export const ESTADOS: readonly EstadoPagina[] = [
     preparar: conCatalogo,
     actuar: confirmarCuadro,
     esperar: esperarEstadoPagina(SALA_ELIMINADA),
+  },
+  {
+    nombre: 'biblioteca tras guardar el horario',
+    ruta: RUTA_HORARIO,
+    preparar: conCatalogo,
+    actuar: (page) => pulsar(page, 'Guardar horario'),
+    esperar: esperarEstadoPagina(HORARIO_GUARDADO),
+  },
+  {
+    nombre: 'horario con días abiertos y cerrados',
+    ruta: RUTA_HORARIO,
+    preparar: conCatalogo,
+    esperar: esperarHorario(6),
+  },
+  {
+    nombre: 'horario siempre cerrado',
+    ruta: RUTA_HORARIO,
+    preparar: conCatalogoVacio,
+    esperar: esperarHorario(0),
+  },
+  {
+    nombre: 'horario con errores en dos días',
+    ruta: RUTA_HORARIO,
+    preparar: conCatalogo,
+    actuar: guardarConErrores(['lunes', 'jueves']),
+    esperar: async (page) => {
+      await expect(page.getByRole('alert')).toContainText(REVISA_LOS_DATOS);
+      await expect(camposErroneos(page)).toHaveCount(2);
+    },
+  },
+  {
+    nombre: 'horario sin conexión al guardar',
+    ruta: RUTA_HORARIO,
+    preparar: sinConsulta('PUT /api/administracion/bibliotecas/:id/horario'),
+    actuar: (page) => pulsar(page, 'Guardar horario'),
+    esperar: esperarAviso(SIN_CONEXION),
+  },
+  {
+    nombre: 'horario mientras se carga',
+    ruta: RUTA_HORARIO,
+    preparar: conConsultaRetenida(CONSULTA_BIBLIOTECA),
+    esperar: esperarEstado(CARGANDO_HORARIO),
+  },
+  {
+    nombre: 'horario sin conexión',
+    ruta: RUTA_HORARIO,
+    preparar: sinConsulta(CONSULTA_BIBLIOTECA),
+    esperar: esperarReintentar,
+  },
+  {
+    nombre: 'horario no encontrado',
+    ruta: RUTA_HORARIO,
+    preparar: conSesion,
+    esperar: esperarNoEncontrada,
   },
   {
     nombre: 'sala con filas de 30 puestos',
@@ -795,6 +869,7 @@ export const PAGINAS: readonly Pagina[] = [
       ...NAVEGACION_ADMINISTRADOR,
       // El de las migas.
       'enlace Administración',
+      'enlace Cambiar el horario',
       `enlace ${NOMBRE_LARGO}`,
       'enlace X',
       'campo Nombre',
@@ -808,6 +883,27 @@ export const PAGINAS: readonly Pagina[] = [
     preparar: conSesion,
     esperar: esperarNoEncontrada,
     paradas: [...NAVEGACION_ADMINISTRADOR, 'enlace Ir a la página de inicio'],
+  },
+  {
+    nombre: 'horario',
+    ruta: RUTA_HORARIO,
+    titulo: 'Horario de Central',
+    preparar: conCatalogo,
+    esperar: esperarHorario(6),
+    paradas: [
+      ...NAVEGACION_ADMINISTRADOR,
+      'enlace Administración',
+      'enlace Central',
+      ...['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'].flatMap((dia) => [
+        `campo Abre, ${dia}`,
+        `lista Hora de apertura, ${dia}`,
+        `lista Hora de cierre, ${dia}`,
+      ]),
+      // Cerrado: sus listas están ocultas.
+      'campo Abre, domingo',
+      'botón Guardar horario',
+      'enlace Cancelar',
+    ],
   },
   {
     nombre: 'sala',
@@ -844,8 +940,10 @@ export const PAGINAS: readonly Pagina[] = [
 
 /** Se ejecuta en la página: qué es un elemento y cómo se llama. Un encabezado sería, p. ej., "H1 Perfil". */
 export function describir(elemento: Element): string {
-  if (elemento instanceof HTMLInputElement) {
-    return `campo ${elemento.labels?.[0]?.textContent ?? '(sin etiqueta)'}`;
+  if (elemento instanceof HTMLInputElement || elemento instanceof HTMLSelectElement) {
+    const nombre = elemento.getAttribute('aria-label') ?? elemento.labels?.[0]?.textContent;
+    const tipo = elemento instanceof HTMLSelectElement ? 'lista' : 'campo';
+    return `${tipo} ${nombre ?? '(sin etiqueta)'}`;
   }
   const tipos: Record<string, string> = { A: 'enlace', BUTTON: 'botón' };
   return `${tipos[elemento.tagName] ?? elemento.tagName} ${elemento.textContent}`;

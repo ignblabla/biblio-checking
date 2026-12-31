@@ -223,6 +223,18 @@ const CAMBIOS = [
     exito: async () => new Response(null, { status: 204 }),
     enviar: () => catalogo.eliminarPuesto(ID, ID_SALA, ID_PUESTO),
   },
+  // La lista tal cual, y vacía si cierra los siete días (nota de T-F02-06).
+  ...[[{ dia: 1, apertura: '08:00', cierre: '24:00' }], []].map((horario) => ({
+    nombre: `actualizarHorario (${horario.length} días)`,
+    ruta: `/api/administracion/bibliotecas/${ID}/horario`,
+    peticion: {
+      metodo: 'PUT',
+      cuerpo: horario.length === 0 ? '[]' : '[{"dia":1,"apertura":"08:00","cierre":"24:00"}]',
+      tipo: 'application/json',
+    },
+    exito: async () => new Response(null, { status: 204 }),
+    enviar: () => catalogo.actualizarHorario(ID, horario),
+  })),
 ];
 
 const SIN_CONEXION = {
@@ -233,7 +245,7 @@ const SIN_CONEXION = {
 };
 
 describe.each(CAMBIOS)('$nombre', ({ ruta, peticion, exito, enviar }) => {
-  it('RF-F02-02 a RF-F02-05: envía una sola petición, con su método, su cuerpo y su tipo', async () => {
+  it('RF-F02-02 a RF-F02-06: envía una sola petición, con su método, su cuerpo y su tipo', async () => {
     const recibidas: Peticion[] = [];
     const rutas = simularApi((opciones) => {
       recibidas.push(leerPeticion(opciones));

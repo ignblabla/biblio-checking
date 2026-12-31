@@ -11,6 +11,7 @@ import { obtenerTitulo, useConsulta, useFocoAlTitulo } from '../servicios/consul
 import { CAMPOS_SALA, validarSala } from '../servicios/formulario-sala.ts';
 import {
   formarRutaBiblioteca,
+  formarRutaHorario,
   formarRutaSala,
   RUTA_ADMINISTRACION,
 } from '../servicios/navegacion.ts';
@@ -44,6 +45,11 @@ export function VistaBiblioteca({
       <section className={estilos.horario}>
         <h2>Horario</h2>
         <Datos datos={describirHorario(horario)} />
+        <p className={estilos.cambio}>
+          <Link to={formarRutaHorario(id)} className={estilos.enlace}>
+            Cambiar el horario
+          </Link>
+        </p>
       </section>
       <section>
         <h2>Salas</h2>

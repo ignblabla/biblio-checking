@@ -6,12 +6,17 @@ export const RUTA_REGISTRO = '/registro';
 export const RUTA_INICIO_SESION = '/iniciar-sesion';
 export const RUTA_PERFIL = '/perfil';
 export const RUTA_ADMINISTRACION = '/administracion';
-/** Páginas del catálogo (D-F02-21). Para enlazar a una, `formarRutaBiblioteca` y `formarRutaSala`. */
+/** Páginas del catálogo (D-F02-21, D-F02-24). Para enlazar a una, las funciones `formarRuta…`. */
 export const RUTA_BIBLIOTECA = `${RUTA_ADMINISTRACION}/bibliotecas/:id`;
+export const RUTA_HORARIO = `${RUTA_BIBLIOTECA}/horario`;
 export const RUTA_SALA = `${RUTA_BIBLIOTECA}/salas/:idSala`;
 
 export function formarRutaBiblioteca(id: string): string {
   return `${RUTA_ADMINISTRACION}/bibliotecas/${encodeURIComponent(id)}`;
+}
+
+export function formarRutaHorario(id: string): string {
+  return `${formarRutaBiblioteca(id)}/horario`;
 }
 
 export function formarRutaSala(id: string, idSala: string): string {

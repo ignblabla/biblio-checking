@@ -1,9 +1,10 @@
 import { useEnvioFormulario, type ValoresFormulario } from '../servicios/envio-formulario.ts';
 import type { ResultadoEnvio } from '../servicios/sesion.ts';
 import type { ResultadoValidacion } from '../servicios/validacion.ts';
-import estilosBoton from './Boton.module.css';
+import { AccionesFormulario } from './AccionesFormulario.tsx';
 import { CampoFormulario, type DefinicionCampo } from './CampoFormulario.tsx';
 import estilos from './Formulario.module.css';
+import { ResumenErrores } from './ResumenErrores.tsx';
 
 /** Qué ocurre tras un envío correcto: se sale de la página o el usuario se queda en ella. */
 type TrasEnviar =
@@ -51,18 +52,11 @@ export function Formulario<Datos>({
       className={estilos.formulario}
       onSubmit={(evento) => void alPulsar(evento)}
     >
-      <div role="alert" className={estilos.resumen}>
-        {fallo === null ? null : <p>{fallo.mensaje}</p>}
-        {erroresDelResumen.length === 0 ? null : (
-          <ul>
-            {erroresDelResumen.map(({ campo, mensaje }) => (
-              <li key={campo}>
-                {campos.find(({ nombre }) => nombre === campo)?.etiqueta ?? campo}: {mensaje}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <ResumenErrores
+        mensaje={fallo?.mensaje}
+        errores={erroresDelResumen}
+        obtenerEtiqueta={(campo) => campos.find(({ nombre }) => nombre === campo)?.etiqueta}
+      />
       {/* Sin `name`, no entra en el envío. `hidden` lo quita de la vista, del tabulador y del lector de pantalla. */}
       {cuenta === undefined ? null : (
         <input type="email" autoComplete="username" value={cuenta} readOnly hidden />
@@ -75,19 +69,11 @@ export function Formulario<Datos>({
           error={buscarError(campo.nombre)}
         />
       ))}
-      <div className={estilos.acciones}>
-        {/* No se deshabilita durante el envío: perdería el foco (C-15). */}
-        <button type="submit" className={estilosBoton.boton}>
-          {estaEnviando ? 'Enviando…' : textoBoton}
-        </button>
-        <div className={estilos.linea}>
-          {/* La misma región siempre. La confirmación sí se ve, y es un elemento nuevo cada vez: así se anuncia aunque se repita. */}
-          <p role="status" className={esExitoVisible ? estilos.confirmacion : estilos.soloLector}>
-            {estaEnviando ? 'Enviando…' : null}
-            {esExitoVisible ? <span key={guardados}>{mensajeExito}</span> : null}
-          </p>
-        </div>
-      </div>
+      <AccionesFormulario
+        textoBoton={textoBoton}
+        estaEnviando={estaEnviando}
+        confirmacion={esExitoVisible ? { mensaje: mensajeExito, clave: guardados } : null}
+      />
     </form>
   );
 }

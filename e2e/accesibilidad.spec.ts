@@ -144,7 +144,7 @@ test.describe('D-F01-13 · Tamaño mínimo', () => {
 
       const medidos: string[] = [];
       const pequenos: string[] = [];
-      for (const elemento of await page.locator('a, button, input').all()) {
+      for (const elemento of await page.locator('a, button, input, select').all()) {
         // El campo del gestor de contraseñas está oculto: no tiene tamaño.
         const caja = await elemento.boundingBox();
         if (caja === null) continue;

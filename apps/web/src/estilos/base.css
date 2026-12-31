@@ -24,7 +24,8 @@ body {
 
 /* El navegador no les pasa la letra de la página. */
 button,
-input {
+input,
+select {
   font: inherit;
 }
 

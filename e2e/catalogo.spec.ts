@@ -239,6 +239,67 @@ test.describe('D-F01-16 · API simulada', () => {
     expect(simulada.noPrevistas).toEqual([]);
   });
 
+  test('D-F01-16: cambiar el horario, y sus rechazos, son iguales en la API real y en la simulada', async ({
+    page,
+    otroDispositivo,
+  }) => {
+    const simulada = new ApiSimulada();
+    simulada.tieneSesion = true;
+    simulada.detalles = [NORTE];
+    await otroDispositivo.route('**/api/**', (route) => simulada.responder(route));
+    await otroDispositivo.goto('/');
+
+    await abrirAdministracion(page);
+    await seguirEnlace(page, 'Norte');
+    const rutaNorte = new URL(page.url()).pathname;
+
+    /** Los mismos envíos, en el mismo orden. Al terminar, la biblioteca queda como estaba. */
+    async function recorrerEnvios(pagina: Page, biblioteca: string): Promise<Respuesta[]> {
+      const guardar = (cuerpo: object, ruta = biblioteca) =>
+        pedir(pagina, `${ruta}/horario`, { metodo: 'PUT', cuerpo });
+      /** Solo el horario: las salas de Norte no son iguales en la simulada. */
+      const leerHorario = async (): Promise<Respuesta> => {
+        const { estado, cuerpo } = await pedir(pagina, biblioteca);
+        return { estado, cuerpo: (cuerpo as { horario: unknown }).horario };
+      };
+      const lunes = { dia: 1, apertura: '08:00', cierre: '24:00' };
+
+      return [
+        await guardar([{ dia: 3, apertura: '10:00', cierre: '10:30' }, lunes]),
+        await leerHorario(),
+        // Con campo: uno por día, aunque también haya algo que no es de ningún día.
+        await guardar([
+          lunes,
+          { dia: 2, apertura: '10:00', cierre: '10:00' },
+          { dia: 4, apertura: '08:15', cierre: '21:00' },
+          { dia: 8, apertura: '08:00', cierre: '21:00' },
+        ]),
+        await guardar([lunes, lunes]),
+        // Sin campo.
+        await guardar([{ dia: 8, apertura: '08:00', cierre: '21:00' }]),
+        await guardar({}),
+        await leerHorario(),
+        await guardar([]),
+        await leerHorario(),
+        await guardar([lunes], `/administracion/bibliotecas/${NO_EXISTE}`),
+        await guardar(NORTE.horario),
+        await leerHorario(),
+      ];
+    }
+
+    const anterior = await pedir(page, rutaNorte);
+    const reales = await recorrerEnvios(page, rutaNorte);
+    expect(await pedir(page, rutaNorte)).toEqual(anterior);
+
+    const simuladas = await recorrerEnvios(otroDispositivo, formarRuta(NORTE));
+    expect(reales.map(({ estado }) => estado)).toEqual([
+      204, 200, 400, 400, 400, 400, 200, 204, 200, 404, 204, 200,
+    ]);
+    expect(quitarIds(simuladas)).toEqual(quitarIds(reales));
+    expect(simulada.contar('PUT /api/administracion/bibliotecas/:id/horario')).toBe(8);
+    expect(simulada.noPrevistas).toEqual([]);
+  });
+
   test('D-F01-16: añadir, deshabilitar, habilitar y eliminar puestos, y sus rechazos, son iguales en la API real y en la simulada', async ({
     page,
     otroDispositivo,

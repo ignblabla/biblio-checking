@@ -8,7 +8,7 @@ export const AVISO_DEMO =
   'Esta es una demo: el catálogo se restablece solo, como mucho una hora después de un cambio.';
 
 /** De 1 (lunes) a 7 (domingo), como en ISO 8601. */
-const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
 /** Los siete días, con su periodo de apertura o "Cerrado". Las horas se muestran tal como llegan, sin convertirlas. */
 export function describirHorario(horario: DetalleBiblioteca['horario']): Dato[] {

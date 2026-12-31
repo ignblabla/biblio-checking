@@ -3,6 +3,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cambio {
+  margin-block: 0.5rem 0;
+}
+
 /* Una fila por sala, con las líneas y las columnas de Datos. */
 .salas {
   margin: 0;

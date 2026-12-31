@@ -1,5 +1,5 @@
 import { Biblioteca, DetalleBiblioteca, DetalleSala } from 'compartido/administracion';
-import type { DatosHabilitado, DatosPuestos, DatosSala } from 'compartido/catalogo';
+import type { DatosHabilitado, DatosPuestos, DatosSala, Horario } from 'compartido/catalogo';
 import { type CodigoError, RespuestaError } from 'compartido/errores';
 import { esRechazoDeSesion } from './administracion.ts';
 import { fetchConLimite } from './peticion.ts';
@@ -79,7 +79,7 @@ export type ResultadoCambio =
  * lleva `Content-Type`: Fastify rechazaría la petición con un 400. Un rechazo de la sesión o del rol, como en `consultar`.
  */
 async function enviarCambio(
-  metodo: 'POST' | 'PATCH' | 'DELETE',
+  metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   ruta: string,
   cuerpo?: object,
 ): Promise<ResultadoCambio> {
@@ -118,6 +118,11 @@ export function renombrarSala(
 /** Elimina una sala y sus puestos (CA-F02-05.2). */
 export function eliminarSala(id: string, idSala: string): Promise<ResultadoCambio> {
   return enviarCambio('DELETE', `/api/administracion/bibliotecas/${id}/salas/${idSala}`);
+}
+
+/** Guarda el horario de los siete días: solo lleva los que abre (CA-F02-06.1). */
+export function actualizarHorario(id: string, horario: Horario): Promise<ResultadoCambio> {
+  return enviarCambio('PUT', `/api/administracion/bibliotecas/${id}/horario`, horario);
 }
 
 /** Añade a una sala los puestos de una fila, todos o ninguno (CA-F02-03.1, CA-F02-03.3). */

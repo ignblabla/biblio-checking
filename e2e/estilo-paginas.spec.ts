@@ -20,6 +20,7 @@ test.describe.configure({ mode: 'parallel', timeout: 120_000 });
 /** Escritas aquí, y no sacadas de estados.ts: si allí faltara una página, los recorridos fallan. */
 const RUTA_BIBLIOTECA = '/administracion/bibliotecas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7a01';
 const RUTA_SALA = `${RUTA_BIBLIOTECA}/salas/5f0c8a52-6d0e-4c57-9a55-0d6f3f1f7b01`;
+const RUTA_HORARIO = `${RUTA_BIBLIOTECA}/horario`;
 const RUTAS = [
   '/',
   '/registro',
@@ -27,6 +28,7 @@ const RUTAS = [
   '/perfil',
   '/administracion',
   RUTA_BIBLIOTECA,
+  RUTA_HORARIO,
   RUTA_SALA,
   '/no-existe',
 ];
@@ -41,7 +43,7 @@ const INICIO: readonly EstadoPagina[] = PAGINAS.filter(({ ruta }) => ruta === '/
     },
   }),
 );
-const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 47 };
+const RECORRIDO = { estados: [...INICIO, ...ESTADOS], total: 55 };
 
 /**
  * El mismo recorrido, en partes, para los tests que pasan por cada control: enteros se acercaban al límite de tiempo. Cada
@@ -60,7 +62,8 @@ const PARTES = [
     total: 10,
     rutas: ['/perfil', '/administracion'],
   },
-  { parte: 'la biblioteca', patron: /^biblioteca/, total: 10, rutas: [RUTA_BIBLIOTECA] },
+  { parte: 'la biblioteca', patron: /^biblioteca/, total: 11, rutas: [RUTA_BIBLIOTECA] },
+  { parte: 'el horario', patron: /^horario/, total: 7, rutas: [RUTA_HORARIO] },
   { parte: 'la sala con más puestos', patron: /^sala con filas/, total: 1, rutas: [RUTA_SALA] },
   {
     parte: 'los demás estados de la sala',
@@ -564,7 +567,7 @@ test.describe('RNF-F10-03 · Foco visible', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await recorrer(page, { estados: PAGINAS, total: 12 }, async (pagina) => {
+    await recorrer(page, { estados: PAGINAS, total: 13 }, async (pagina) => {
       await navegarConTeclado(page, pagina);
       const fallos = await revisarContorno(page, encabezado(page));
       return { medidos: [pagina.titulo], problemas: fallos.map((fallo) => `encabezado: ${fallo}`) };

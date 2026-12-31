@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { type Route, expect, test as base } from '@playwright/test';
 import { DetalleBiblioteca, DetalleSala, ListaBibliotecas } from 'compartido/administracion';
-import { DatosHabilitado, DatosPuestos, DatosSala, formarCodigoPuesto } from 'compartido/catalogo';
+import {
+  DatosHabilitado,
+  DatosPuestos,
+  DatosSala,
+  formarCodigoPuesto,
+  Horario,
+} from 'compartido/catalogo';
 import { CuentaDemo, type Rol } from 'compartido/cuentas';
 import { type CampoError, type CodigoError, RespuestaError } from 'compartido/errores';
 import { RespuestaSalud } from 'compartido/salud';
@@ -44,6 +50,7 @@ const OPERACIONES = [
   'GET /api/administracion/bibliotecas',
   'GET /api/administracion/bibliotecas/:id',
   'GET /api/administracion/bibliotecas/:id/salas/:idSala',
+  'PUT /api/administracion/bibliotecas/:id/horario',
   'POST /api/administracion/bibliotecas/:id/salas',
   'PATCH /api/administracion/bibliotecas/:id/salas/:idSala',
   'DELETE /api/administracion/bibliotecas/:id/salas/:idSala',
@@ -135,6 +142,12 @@ function crearErrorDatos(
     campos: [...campos].map(([campo, mensaje]) => ({ campo, mensaje })),
   });
 }
+
+const PETICION_NO_VALIDA: ErrorSimulado = {
+  estado: 400,
+  codigo: 'PETICION_NO_VALIDA',
+  mensaje: 'Petición no válida',
+};
 
 /** Nombra los cinco primeros puestos repetidos y cuenta los demás (plan de F02, §5). */
 function crearErrorPuestoRepetido(codigos: string[]): Respuesta {
@@ -300,6 +313,21 @@ export class ApiSimulada {
     return { status: 201, json: { creados: creados.length } };
   }
 
+  /** Sustituye los siete días. Un error que no es de ningún día no lleva campo (D-F02-18). */
+  #actualizarHorario(id: string | undefined, route: Route): Respuesta {
+    if (!this.detalles.some((biblioteca) => biblioteca.id === id)) return crearError(NO_ENCONTRADO);
+    const datos = Horario.safeParse(route.request().postDataJSON());
+    if (!datos.success) {
+      const conCampo = datos.error.issues.filter(({ path }) => path.length > 0);
+      return conCampo.length === 0 ? crearError(PETICION_NO_VALIDA) : crearErrorDatos(conCampo);
+    }
+    const horario = datos.data.toSorted((uno, otro) => uno.dia - otro.dia);
+    this.detalles = this.detalles.map((biblioteca) =>
+      biblioteca.id === id ? { ...biblioteca, horario } : biblioteca,
+    );
+    return { status: 204 };
+  }
+
   /** El máximo se mira antes que el nombre repetido, como en la API (D-F02-19). */
   #crearSala(id: string | undefined, route: Route): Respuesta {
     const detalle = this.detalles.find((biblioteca) => biblioteca.id === id);
@@ -370,6 +398,8 @@ export class ApiSimulada {
           ? crearError(NO_ENCONTRADO)
           : { status: 200, json: DetalleSala.parse(sala) };
       }
+      case 'PUT /api/administracion/bibliotecas/:id/horario':
+        return this.#actualizarHorario(id, route);
       case 'POST /api/administracion/bibliotecas/:id/salas':
         return this.#crearSala(id, route);
       case 'PATCH /api/administracion/bibliotecas/:id/salas/:idSala': {
